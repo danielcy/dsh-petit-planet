@@ -26,7 +26,8 @@
   "scripts": {
     "build": "node build.mjs",
     "test": "node --test test/*.test.mjs",
-    "catalog": "node tools/build-catalog.mjs"
+    "catalog": "node tools/build-catalog.mjs",
+    "build:flowers": "node tools/build-flowers.mjs"
   },
   "dsh": {
     "bundle": {
