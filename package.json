@@ -5,17 +5,33 @@
   "description": "星布谷地档案：米游社扫码绑定，展示入住天数、露卡树、万象收藏与友邻。",
   "type": "module",
   "main": "./index.js",
-  "files": ["index.js", "lib", "assets", "cordis.patch.yml", "icon.svg"],
+  "files": [
+    "index.js",
+    "lib",
+    "assets",
+    "data",
+    "cordis.patch.yml",
+    "icon.svg"
+  ],
   "exports": {
     ".": "./index.js",
     "./client": "./lib/client.js",
     "./icon": "./icon.svg",
     "./package.json": "./package.json"
   },
-  "engines": { "dsh": ">=0.3.0-rc.1", "node": ">=20" },
-  "scripts": { "build": "node build.mjs" },
+  "engines": {
+    "dsh": ">=0.3.0-rc.1",
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test test/*.test.mjs",
+    "catalog": "node tools/build-catalog.mjs"
+  },
   "dsh": {
-    "bundle": { "patch": "./cordis.patch.yml" },
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
     "client": {
       "platform": "web",
       "inject": [
@@ -26,6 +42,12 @@
     },
     "manifestVersion": 1
   },
-  "devDependencies": { "esbuild": "0.25.12" },
-  "dependencies": { "qrcode": "1.5.4" }
+  "devDependencies": {
+    "esbuild": "0.25.12",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "dependencies": {
+    "qrcode": "1.5.4"
+  }
 }
