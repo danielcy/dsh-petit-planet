@@ -3,18 +3,21 @@
 import { randomUUID } from 'node:crypto'
 
 import { ASSET_PREFIX, PLUGIN_ID, ROUTE_PREFIX } from './constants.js'
+import { createCatalogStore } from './catalog.js'
+import { registerCodexTools } from './codex-tool.js'
 import { log } from './log.js'
 import { createApiHandler, createAssetHandler } from './routes.js'
 
 export const name = PLUGIN_ID
-export const inject = ['webServer', 'credentials']
+export const inject = ['webServer', 'credentials', 'tools']
 
 /**
  * @param {import('@deepseek-ai/cordis').Context} ctx
  */
 export function apply(ctx) {
   const deviceId = randomUUID()
-  const api = createApiHandler(ctx, { deviceId })
+  const catalogStore = createCatalogStore({ log })
+  const api = createApiHandler(ctx, { deviceId, catalogStore })
   const assets = createAssetHandler(ctx)
 
   ctx.effect(
@@ -37,6 +40,8 @@ export function apply(ctx) {
     () => ctx.webServer.register({ kind: 'prefix', path: ASSET_PREFIX, handler: assets }),
     'petit-planet: static assets',
   )
+
+  ctx.effect(() => registerCodexTools(ctx, { store: catalogStore }), 'petit-planet: codex tools')
 
   log.info('plugin.ready', { route: ROUTE_PREFIX, assets: ASSET_PREFIX })
 }

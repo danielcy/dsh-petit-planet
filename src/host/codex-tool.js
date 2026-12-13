@@ -1,0 +1,228 @@
+/**
+ * Model-facing tools over the 图鉴 snapshot.
+ *
+ * The panel can browse the catalog; these tools let the agent answer 星布谷地
+ * questions from the same data instead of guessing. Registration is plain
+ * objects (no `@deepseek-ai/dsh-tools` import) because the plugin ships as a
+ * standalone host bundle resolved from the profile.
+ */
+
+import { categorySummary, resolveEntry, searchCatalog } from '../shared/codex-search.js'
+import { log as hostLog } from './log.js'
+
+const SOURCE_NOTE = '数据来自社区整理的星布谷地图鉴快照，不是官方实时数据。'
+
+/** @param {unknown} value */
+function oneLine(value) {
+  return String(value ?? '').replace(/\s+/g, ' ').trim()
+}
+
+/** @param {string} value */
+function clip(value, max = 110) {
+  const text = oneLine(value)
+  return text.length > max ? `${text.slice(0, max)}…` : text
+}
+
+/** @param {any} item */
+function itemLine(item, index) {
+  const where = [item.category, item.subcategory].filter(Boolean).join(' / ')
+  const quality = item.quality ? ` · 品质 ${item.quality}` : ''
+  const head = `${index}. ${item.name}（${where}${quality}）`
+  const body = clip(item.description, 110)
+  return body ? `${head}\n   ${body}` : head
+}
+
+/** @param {any} neighbor */
+function neighborLine(neighbor, index) {
+  const bits = [neighbor.job, neighbor.origin, neighbor.birthday && `生日 ${neighbor.birthday}`].filter(Boolean)
+  const head = `${index}. ${neighbor.name}（友邻${bits.length ? ` · ${bits.join(' · ')}` : ''}）`
+  const body = clip(neighbor.introTitle || neighbor.introText, 90)
+  return body ? `${head}\n   ${body}` : head
+}
+
+/** @param {any} entry */
+function renderEntry(entry) {
+  if (entry.kind === 'neighbor') {
+    const lines = [
+      `${entry.name}｜友邻`,
+      [entry.job, entry.origin, entry.birthday && `生日 ${entry.birthday}`].filter(Boolean).join(' · '),
+      entry.introTitle ? `一句话：${oneLine(entry.introTitle)}` : '',
+      entry.introText ? `介绍：${oneLine(entry.introText)}` : '',
+    ]
+    const likes = Array.isArray(entry.likes) ? entry.likes.map((like) => like?.name).filter(Boolean) : []
+    if (likes.length) lines.push(`喜欢：${likes.join('、')}`)
+    if (entry.giftGuide && typeof entry.giftGuide === 'object') {
+      const guide = Object.entries(entry.giftGuide).map(([key, value]) => `${key} ${oneLine(value)}`).join('；')
+      if (guide) lines.push(`礼物指南：${guide}`)
+    }
+    lines.push(SOURCE_NOTE)
+    return lines.filter(Boolean).join('\n')
+  }
+
+  const lines = [
+    `${entry.name}｜${[entry.category, entry.subcategory].filter(Boolean).join(' / ')}`,
+    [entry.quality && `品质 ${entry.quality}`].filter(Boolean).join(''),
+    entry.description ? `描述：${oneLine(entry.description)}` : '',
+  ]
+  if (Array.isArray(entry.facts)) {
+    for (const fact of entry.facts) {
+      if (fact?.label) lines.push(`${fact.label}：${oneLine(fact.value)}`)
+    }
+  }
+  lines.push(SOURCE_NOTE)
+  return lines.filter(Boolean).join('\n')
+}
+
+/**
+ * @param {object} deps
+ * @param {{load: () => Promise<{catalog: any, etag: string}>}} deps.store
+ * @param {{info: Function, warn: Function, error: Function}} [deps.log]
+ */
+export function createCodexTools({ store, log = hostLog }) {
+  /** @param {string} reason */
+  async function loadCatalog(reason) {
+    const startedAt = Date.now()
+    const { catalog } = await store.load()
+    log.info('tool.catalog.load', { reason, ms: Date.now() - startedAt })
+    return catalog
+  }
+
+  /** @type {import('@deepseek-ai/dsh-tools').ToolDefinition} */
+  const search = {
+    name: 'planet_codex_search',
+    description:
+      '查询《星布谷地》游戏百科图鉴，返回匹配条目（名称、分类、品质、简介）。'
+      + '凡是用户问到星布谷地里的动物、植物、菜肴、家具、服饰、发型、露卡果实、杂物或友邻（NPC）时，'
+      + '都应先用这个工具查证再回答，不要凭印象编造。'
+      + '可按关键词、分类或子类过滤；需要某条的完整资料再用 planet_codex_entry。',
+    parameters: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', description: '关键词，如「绵朵莉」「苹果」「水生」。可留空只按分类浏览。' },
+        category: { type: 'string', description: '分类名或 id：家具、服饰、生物、植物、菜肴、发型、露卡果实、杂物、友邻。' },
+        subcategory: { type: 'string', description: '子类名，如「水生」「功能家具」。' },
+        limit: { type: 'integer', description: '返回条数，1-20，默认 6。' },
+        offset: { type: 'integer', description: '分页偏移，默认 0。' },
+      },
+      additionalProperties: false,
+    },
+    output: {
+      schema: { type: 'string' },
+      render: (_args, value) => [{ type: 'text', text: String(value) }],
+    },
+    execute: async (args) => {
+      const catalog = await loadCatalog('search')
+      const query = String(args?.query ?? '')
+      const category = String(args?.category ?? '')
+      if (!query.trim() && !category.trim()) {
+        const summary = categorySummary(catalog)
+        return [
+          `图鉴共 ${summary.length} 个分类：${summary.map((item) => `${item.name} ${item.count}`).join('、')}。`,
+          '请给出关键词或分类后再查。',
+        ].join('\n')
+      }
+      const result = searchCatalog(catalog, {
+        query,
+        category,
+        subcategory: String(args?.subcategory ?? ''),
+        limit: args?.limit,
+        offset: args?.offset,
+      })
+      log.info('tool.search', { query, category, hits: result.total, returned: result.items.length })
+      if (result.total === 0) {
+        const summary = categorySummary(catalog)
+        return [
+          `没有找到与「${query || category}」匹配的图鉴条目。`,
+          `现有分类：${summary.map((item) => item.name).join('、')}。`,
+          '可以换个更短的关键词，或先去分类里看看。',
+        ].join('\n')
+      }
+      const lines = [`图鉴命中 ${result.total} 条（第 ${result.offset + 1}-${result.offset + result.items.length} 条）`]
+      result.items.forEach((entry, index) => {
+        lines.push(entry.kind === 'neighbor'
+          ? neighborLine(entry, result.offset + index + 1)
+          : itemLine(entry, result.offset + index + 1))
+      })
+      if (result.total > result.offset + result.items.length) {
+        lines.push(`还有 ${result.total - result.offset - result.items.length} 条，可用 offset 继续翻。`)
+      }
+      lines.push('需要完整资料（描述、材质、获取方式、喜好礼物）时用 planet_codex_entry。')
+      return lines.join('\n')
+    },
+  }
+
+  /** @type {import('@deepseek-ai/dsh-tools').ToolDefinition} */
+  const entry = {
+    name: 'planet_codex_entry',
+    description:
+      '读取《星布谷地》图鉴里单个条目的完整资料：物品的分类、品质、描述、颜色材质、获取方式等 facts，'
+      + '或友邻的职业、生日、来历、介绍、喜好与礼物指南。名称可以是全名、简称或拼音 id。'
+      + '同名歧义时会返回候选列表。',
+    parameters: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', description: '条目名称或 id，如「板栗木陶瓷马桶」「云果」「yunguo」。' },
+      },
+      required: ['name'],
+      additionalProperties: false,
+    },
+    output: {
+      schema: { type: 'string' },
+      render: (_args, value) => [{ type: 'text', text: String(value) }],
+    },
+    execute: async (args) => {
+      const catalog = await loadCatalog('entry')
+      const name = String(args?.name ?? '')
+      const { entry: found, ambiguous } = resolveEntry(catalog, name)
+      log.info('tool.entry', { name, found: Boolean(found), ambiguous: ambiguous.length })
+      if (found) return renderEntry(found)
+      if (ambiguous.length === 0) return `图鉴里没有叫「${name}」的条目，可以先用 planet_codex_search 搜关键词。`
+      return [
+        `「${name}」有 ${ambiguous.length} 个候选，请用更完整的名字重查：`,
+        ...ambiguous.map((candidate, index) => `${index + 1}. ${candidate.name}（${[candidate.category, candidate.subcategory].filter(Boolean).join(' / ') || '友邻'}）`),
+      ].join('\n')
+    },
+  }
+
+  /** @type {import('@deepseek-ai/dsh-tools').ToolDefinition} */
+  const catalog = {
+    name: 'planet_codex_catalog',
+    description:
+      '列出《星布谷地》图鉴的全部分类、每类条目数、子类，以及快照版本。'
+      + '在不知道某个东西属于哪一类、或需要告诉用户图鉴覆盖范围时使用。',
+    parameters: { type: 'object', properties: {}, additionalProperties: false },
+    output: {
+      schema: { type: 'string' },
+      render: (_args, value) => [{ type: 'text', text: String(value) }],
+    },
+    execute: async () => {
+      const data = await loadCatalog('catalog')
+      const summary = categorySummary(data)
+      const total = summary.reduce((sum, item) => sum + (Number(item.count) || 0), 0)
+      const lines = [
+        `星布谷地图鉴：${summary.length} 个分类，约 ${total} 条（快照版本 ${data.version ?? '未知'}${data.generatedAt ? `，生成于 ${data.generatedAt}` : ''}）`,
+        ...summary.map((item) => `- ${item.name}（${item.count}）${item.subcategories.length ? `：${item.subcategories.join('、')}` : ''}`),
+        '用 planet_codex_search 按关键词或分类查条目。',
+        SOURCE_NOTE,
+      ]
+      log.info('tool.catalog', { categories: summary.length, total })
+      return lines.join('\n')
+    },
+  }
+
+  return [search, entry, catalog]
+}
+
+/**
+ * Register the three tools on the host context.
+ * @param {{tools: {register: (tool: any) => () => void}}} ctx
+ * @param {object} deps
+ */
+export function registerCodexTools(ctx, deps) {
+  const tools = createCodexTools(deps)
+  const disposers = tools.map((tool) => ctx.tools.register(tool))
+  hostLog.info('tools.registered', { count: tools.length, names: tools.map((tool) => tool.name).join(',') })
+  return () => {
+    for (const dispose of disposers.reverse()) dispose()
+  }
+}
