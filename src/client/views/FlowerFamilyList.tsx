@@ -14,15 +14,10 @@ import type { FlowerColor, FlowerFamily, FlowerSnapshot } from './flower-styles.
 import { FlowerImg } from './flower-styles.js'
 import { FlowerStyles } from './flower-styles.js'
 import { FlowerLayouts } from './flower-layouts.js'
+import { FLOWER_LIMITS, FLOWER_RULES } from '../../shared/flower-rules.js'
 
 const RULES_TITLE = '怎么杂交 · 同种相邻、留空位、每天浇水'
 
-const RULES = [
-  '同品种相邻：两株同一花种并排种下。',
-  '旁边留空地：给新芽留出生长位置。',
-  '每天浇两株：每天给两株各浇一次水。',
-  '友邻浇水提高概率：请友邻帮忙更易成功。',
-]
 
 function emptyColorById(flowers: FlowerSnapshot | null | undefined): Map<string, FlowerColor> {
   const colors = Array.isArray(flowers?.colors) ? flowers.colors : []
@@ -114,11 +109,11 @@ export function FlowerFamilyList({
           {rulesOpen ? (
             <div className="pp-flower-rules-body" data-flower-rules-body="true">
               <ul className="pp-flower-rules-list">
-                {RULES.map(rule => <li key={rule}>{rule}</li>)}
+                {FLOWER_RULES.map(rule => <li key={rule.title}>{rule.title}：{rule.text}</li>)}
               </ul>
               <FlowerLayouts />
               <p className="pp-flower-rules-note">
-                每日蓝花上限 10 朵；同一花种杂交次数多了会退化：蓝 7 次、紫 6 次、金 5 次。
+                {FLOWER_LIMITS}
               </p>
             </div>
           ) : null}

@@ -242,7 +242,7 @@ test('花种列表渲染每族一张卡与「N 色」', () => {
   assert.match(markup, /referrerpolicy="no-referrer"/i)
 })
 
-test('规则条默认收起，rulesOpenDefault 可展开四条规则与退化说明', () => {
+test('规则条默认收起，rulesOpenDefault 可展开六条规则与退化说明', () => {
   const collapsed = render(familyList.FlowerFamilyList, { flowers, onPickFamily: noop })
   assert.ok(collapsed.includes('怎么杂交 · 同种相邻、留空位、每天浇水'))
   assert.ok(!collapsed.includes('data-flower-rules-body'))
@@ -259,7 +259,9 @@ test('规则条默认收起，rulesOpenDefault 可展开四条规则与退化说
     '同品种相邻',
     '旁边留空地',
     '每天浇两株',
-    '友邻浇水提高概率',
+    '次日 06:00',
+    '同色也能自交',
+    '以配方表为准',
     '每日蓝花上限 10',
     '蓝 7 次',
     '紫 6 次',

@@ -9,6 +9,7 @@
  */
 
 import { TIERS, TIER_LABELS, chainFor, recipesForFamily, resultOfPair } from '../shared/flower-guide.js'
+import { FLOWER_LAYOUTS, FLOWER_LIMITS, FLOWER_RULES, layoutById, layoutRows } from '../shared/flower-rules.js'
 import { log as hostLog } from './log.js'
 
 const SOURCE_NOTE = '数据来自社区整理的星布谷地鲜花杂交攻略，不是官方实时数据。'
@@ -268,7 +269,76 @@ export function createFlowerTools({ store, log = hostLog }) {
     },
   }
 
-  return [guide]
+
+/** @param {any} layout */
+function renderLayout(layout) {
+  const group = layout.group === 'rare' ? '稀有一方太少时' : '常规摆法'
+  const rows = layoutRows(layout).map(line => `  ${line}`).join('\n')
+  return [
+    `${layout.title}（${group} · ${layout.fit}）`,
+    '',
+    rows,
+    '',
+    layout.note,
+    '',
+    '图例：A / B = 两株亲本花，稀 = 稀有亲本，· = 空地（新花只会长在这里）。',
+    SOURCE_NOTE,
+  ].join('\n')
+}
+
+function renderRulesIndex() {
+  return [
+    '鲜花杂交的基础规则：',
+    ...FLOWER_RULES.map((rule, index) => `${index + 1}. ${rule.title}：${rule.text}`),
+    '',
+    FLOWER_LIMITS,
+    '',
+    '栽种摆法（传 layout 查看示意格与说明）：',
+    ...FLOWER_LAYOUTS.map(layout => `- ${layout.id}｜${layout.title}：${layout.fit}`),
+    '',
+    '传 layout 可以只看某一种：strips / checker / self / rare-single / rare-row。',
+    SOURCE_NOTE,
+  ].join('\n')
+}
+
+  const rules = {
+    name: 'planet_flower_rules',
+    description:
+      '查询《星布谷地》鲜花杂交的通用规则（相邻、留空、浇水、结算时间、自交、退化与上限）'
+      + '和五种栽种摆法。不传参数返回规则清单与摆法目录；传 layout 返回该摆法的示意格与适合场景。'
+      + '稀有一方太少时用 rare-single / rare-row，不要把稀有花摊开平铺。',
+    parameters: {
+      type: 'object',
+      properties: {
+        layout: {
+          type: 'string',
+          enum: FLOWER_LAYOUTS.map(layout => layout.id),
+          description: '摆法 id；不传则返回规则与摆法目录。',
+        },
+      },
+      additionalProperties: false,
+    },
+    output: {
+      schema: { type: 'string' },
+      render: (_args, value) => [{ type: 'text', text: String(value) }],
+    },
+    execute: async (args) => {
+      const layoutId = oneLine(args?.layout)
+      if (layoutId === '') {
+        log.info('tool.flower.rules', { layout: 'index', count: FLOWER_LAYOUTS.length })
+        return renderRulesIndex()
+      }
+      const layout = layoutById(layoutId)
+      if (!layout) {
+        log.info('tool.flower.rules.missing', { layout: layoutId })
+        return `没有找到「${layoutId}」这个摆法。可用：${FLOWER_LAYOUTS.map(item => item.id).join(' / ')}。`
+      }
+      log.info('tool.flower.rules', { layout: layout.id, group: layout.group })
+      return renderLayout(layout)
+    },
+  }
+
+  return [guide, rules]
 }
 
 /**
