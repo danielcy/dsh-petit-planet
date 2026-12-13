@@ -75,7 +75,7 @@ const BASE = '/petit-planet/api'
  */
 let catalogCache: { etag: string; catalog: Catalog } | null = null
 
-/** The flower snapshot is ~90 KB; same ETag trick, but a separate cache entry. */
+/** The flower snapshot is ~42 KB (about 28 KB on the wire); same ETag trick, separate cache entry. */
 let flowersCache: { etag: string; flowers: Flowers } | null = null
 
 async function call<T>(path: string, init?: RequestInit): Promise<Envelope<T>> {

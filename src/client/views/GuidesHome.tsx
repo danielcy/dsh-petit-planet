@@ -34,6 +34,10 @@ export function GuidesHome({ onOpenModule }: { onOpenModule: () => void }): Reac
           </span>
           <span className="pp-flower-module-go" aria-hidden="true">›</span>
         </button>
+
+        <p className="pp-flower-sub" style={{ margin: '14px 4px 0', lineHeight: 1.7 }}>
+          点开花种，按「基础色 → 蓝色 → 紫色 → 金色」看每一代配方；再点任意花色卡，会高亮它从基础色一路配过来的整条培育链。
+        </p>
       </div>
     </div>
   )

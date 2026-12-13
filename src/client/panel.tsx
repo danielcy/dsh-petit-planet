@@ -1,11 +1,11 @@
 /**
  * Panel shell: one state machine over "checking / unbound / ready / failed",
- * plus a two-tab surface (档案 / 图鉴).
+ * plus a three-tab surface (档案 / 图鉴 / 攻略).
  *
- * Both tabs stay mounted. The 图鉴 tab owns its own navigation and scroll
- * memory, so hiding it with CSS is what keeps "open a category, go to the
- * archive, come back" on the same spot. Its snapshot is fetched the first time
- * the tab is opened (and cached by ETag afterwards).
+ * All three panes stay mounted. The 图鉴 and 攻略 panes own their own
+ * navigation and scroll memory, so hiding them with CSS is what keeps "open a
+ * category, go to the archive, come back" on the same spot. Their snapshots are
+ * fetched the first time each tab is opened (and cached by ETag afterwards).
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
@@ -302,6 +302,7 @@ const PANEL_TAB_STYLES = `
   background:rgba(18,35,60,.38);border:1px solid rgba(211,188,142,.45);}
 .pp-tab{appearance:none;border:0;background:transparent;color:rgba(251,243,226,.72);
   font:inherit;font-size:11.5px;line-height:1;letter-spacing:.6px;padding:6px 11px;border-radius:99px;cursor:pointer;
+  white-space:nowrap;
   transition:background .18s ease,color .18s ease;}
 .pp-tab:hover{color:#FBF3E2;}
 .pp-tab[data-active="true"]{background:rgba(245,200,75,.14);color:#FBF3E2;font-weight:700;

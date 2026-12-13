@@ -141,6 +141,34 @@ test('flowers 请求带 If-None-Match，304 时复用缓存', async () => {
   assert.equal(calls[1].headers['if-none-match'], '"f1"')
 })
 
+test('flowers force 刷新跳过缓存并带 no-store', async () => {
+  const apiFile = join(dir, 'api-flowers-force.mjs')
+  buildSync({
+    entryPoints: ['src/client/api.ts'],
+    bundle: true,
+    format: 'esm',
+    platform: 'node',
+    external: ['react', 'react-dom', 'react/jsx-runtime'],
+    outfile: apiFile,
+    logLevel: 'silent',
+  })
+  const { api } = await import(pathToFileURL(apiFile).href)
+  const seen = []
+  globalThis.fetch = async (url, init) => {
+    seen.push({ url: String(url), cache: init?.cache, headers: init?.headers ?? {} })
+    return new Response(JSON.stringify({ ok: true, flowers: { version: 2, families: [], colors: [] } }), {
+      status: 200,
+      headers: { etag: '"f2"' },
+    })
+  }
+
+  const result = await api.flowers(true)
+  assert.equal(result.ok, true)
+  assert.equal(result.flowers.version, 2)
+  assert.equal(seen[0].cache, 'no-store')
+  assert.equal(seen[0].headers['if-none-match'], undefined)
+})
+
 test('攻略首页渲染鲜花杂交入口，未就绪时不抛错', async () => {
   const guideFile = join(dir, 'guide.mjs')
   buildSync({
@@ -158,4 +186,27 @@ test('攻略首页渲染鲜花杂交入口，未就绪时不抛错', async () =>
   assert.match(html, /pp-flower-module/)
   assert.match(html, /鲜花杂交/)
   assert.match(html, /攻略/)
+})
+
+test('花种列表在有 onHome 时渲染回攻略首页按钮', async () => {
+  const listFile = join(dir, 'flower-list.mjs')
+  buildSync({
+    entryPoints: ['src/client/views/FlowerFamilyList.tsx'],
+    bundle: true,
+    format: 'esm',
+    platform: 'node',
+    jsx: 'automatic',
+    external: ['react', 'react-dom', 'react/jsx-runtime'],
+    outfile: listFile,
+    logLevel: 'silent',
+  })
+  const { FlowerFamilyList } = await import(pathToFileURL(listFile).href)
+  const withHome = renderToStaticMarkup(
+    createElement(FlowerFamilyList, { flowers: null, onPickFamily: () => {}, onHome: () => {} }),
+  )
+  const withoutHome = renderToStaticMarkup(
+    createElement(FlowerFamilyList, { flowers: null, onPickFamily: () => {} }),
+  )
+  assert.match(withHome, /data-flower-home="true"/)
+  assert.doesNotMatch(withoutHome, /data-flower-home="true"/)
 })

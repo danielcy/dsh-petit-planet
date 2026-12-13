@@ -62,10 +62,12 @@ function FlowerEmpty(props: { kind: string; title: string; hint: string }): Reac
 export function FlowerFamilyList({
   flowers,
   onPickFamily,
+  onHome,
   rulesOpenDefault = false,
 }: {
   flowers: FlowerSnapshot | null | undefined
   onPickFamily: (familyId: string) => void
+  onHome?: () => void
   rulesOpenDefault?: boolean
 }): ReactNode {
   const [rulesOpen, setRulesOpen] = useState(rulesOpenDefault)
@@ -77,6 +79,17 @@ export function FlowerFamilyList({
     <div className="pp-flower-root">
       <FlowerStyles />
       <div className="pp-flower-head">
+        {onHome ? (
+          <button
+            type="button"
+            className="pp-flower-back"
+            data-flower-home="true"
+            aria-label="回到攻略首页"
+            onClick={onHome}
+          >
+            ←
+          </button>
+        ) : null}
         <span className="pp-flower-heading">
           <h2 className="pp-flower-title">鲜花杂交</h2>
           <span className="pp-flower-sub">

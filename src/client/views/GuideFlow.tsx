@@ -13,7 +13,6 @@ import type { ReactNode } from 'react'
 import { FlowerFamilyList } from './FlowerFamilyList.js'
 import { FlowerFamilyView } from './FlowerFamilyView.js'
 import { GuidesHome } from './GuidesHome.js'
-import { FlowerStyles } from './flower-styles.js'
 import type { FlowerSnapshot } from './flower-styles.js'
 
 type Stage = 'home' | 'list' | 'family'
@@ -26,6 +25,7 @@ export function GuideFlow({ flowers }: GuideFlowProps): ReactNode {
   const [stage, setStage] = useState<Stage>('home')
   const [familyId, setFamilyId] = useState('')
 
+  const showHome = useCallback(() => setStage('home'), [])
   const showList = useCallback(() => setStage('list'), [])
 
   const pickFamily = useCallback((id: string) => {
@@ -34,11 +34,10 @@ export function GuideFlow({ flowers }: GuideFlowProps): ReactNode {
   }, [])
 
   return (
-    <div className="pp-flower-root pp-flower-flow">
-      <FlowerStyles />
+    <div className="pp-flower-root">
       {stage === 'home' ? <GuidesHome onOpenModule={showList} /> : null}
       {stage === 'list' ? (
-        <FlowerFamilyList flowers={flowers} onPickFamily={pickFamily} />
+        <FlowerFamilyList flowers={flowers} onPickFamily={pickFamily} onHome={showHome} />
       ) : null}
       {stage === 'family' ? (
         <FlowerFamilyView
