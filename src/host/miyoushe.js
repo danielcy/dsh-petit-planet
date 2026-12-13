@@ -11,6 +11,8 @@ import {
   CARD_DS_SALT,
   GAME_BIZ,
   GAME_ROLES_URL,
+  NPC_BASIC_URL,
+  RECORD_CARD_FALLBACK_URL,
   RECORD_CARD_URL,
   RECORD_DS_SALT,
   REGION,
@@ -109,6 +111,9 @@ export function createMiyousheClient(options) {
       return {
         nickname: data.nickname,
         galaxyName: data.galaxy_name,
+        planetName: typeof data.main_land_name === 'string' ? data.main_land_name : undefined,
+        avatarUrl: typeof data.avatar === 'string' && data.avatar !== '' ? data.avatar : undefined,
+        isOnline: typeof data.is_online === 'boolean' ? data.is_online : undefined,
         treeLevel: asNumber(data.planet_tree_level),
         loginDays: asNumber(data.cumulative_login_days),
       }
@@ -138,16 +143,42 @@ export function createMiyousheClient(options) {
       }
     },
 
-    /** @param {string} mysUid */
-    async getRecordCard(mysUid) {
-      const url = `${RECORD_CARD_URL}?uid=${encodeURIComponent(mysUid)}`
-      const data = await get(url, {
-        dsSalt: CARD_DS_SALT,
-        headers: { referer: 'https://www.miyoushe.com/', origin: 'https://www.miyoushe.com' },
-      })
-      const cards = Array.isArray(data.list) ? data.list : []
-      const card = cards.find(item => Number(item.game_id) === 10) ?? cards[0]
-      if (!card) return null
+    /** @param {string} uid */
+    async getResidents(uid) {
+      const url = `${NPC_BASIC_URL}?uid=${encodeURIComponent(uid)}&region=${encodeURIComponent(REGION)}`
+      const data = await get(url, { dsSalt: RECORD_DS_SALT })
+      const list = Array.isArray(data.nap_list) ? data.nap_list : []
+      log.info('residents.loaded', { count: list.length })
+      return list
+        .map(item => ({
+          id: String(item.id ?? ''),
+          name: typeof item.name_mi18n === 'string' && item.name_mi18n !== '' ? item.name_mi18n : undefined,
+          level: asNumber(item.favor_level),
+          icon: typeof item.icon === 'string' && item.icon !== '' ? item.icon : undefined,
+        }))
+        .filter(item => item.id !== '' || item.name !== undefined)
+    },
+
+    /** @param {string} mysUid @param {string} [roleId] */
+    async getRecordCard(mysUid, roleId) {
+      const pick = data => {
+        const cards = Array.isArray(data.list) ? data.list : []
+        return (
+          cards.find(item => Number(item.game_id) === 10 && String(item.game_role_id) === String(roleId)) ??
+          cards.find(item => Number(item.game_id) === 10) ??
+          null
+        )
+      }
+      const request = url =>
+        get(url, {
+          dsSalt: CARD_DS_SALT,
+          headers: { referer: 'https://www.miyoushe.com/', origin: 'https://www.miyoushe.com' },
+        })
+      let card = pick(await request(`${RECORD_CARD_URL}?uid=${encodeURIComponent(mysUid)}`).catch(() => ({ list: [] })))
+      if (card === null) {
+        card = pick(await request(`${RECORD_CARD_FALLBACK_URL}?uid=${encodeURIComponent(mysUid)}`).catch(() => ({ list: [] })))
+      }
+      if (card === null) return null
       const stats = Array.isArray(card.data) ? card.data : []
       return {
         roleId: card.game_role_id ? String(card.game_role_id) : undefined,

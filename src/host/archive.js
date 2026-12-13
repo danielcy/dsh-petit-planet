@@ -28,10 +28,11 @@ export async function loadArchive(client, input) {
   const startedMs = now.getTime()
   log.info('archive.load.start', { uid, hasMysUid: Boolean(mysUid) })
 
-  const [profileResult, indexResult, cardResult, bbsResult] = await Promise.allSettled([
+  const [profileResult, indexResult, residentsResult, cardResult, bbsResult] = await Promise.allSettled([
     client.getRoleProfile(uid),
     client.getArchiveIndex(uid),
-    mysUid ? client.getRecordCard(mysUid) : Promise.resolve(null),
+    client.getResidents(uid),
+    mysUid ? client.getRecordCard(mysUid, uid) : Promise.resolve(null),
     mysUid ? client.getUserProfile(mysUid) : Promise.resolve(null),
   ])
 
@@ -47,6 +48,7 @@ export async function loadArchive(client, input) {
 
   const profile = take('profile', profileResult)
   const index = take('index', indexResult)
+  const residents = take('residents', residentsResult)
   const card = take('card', cardResult)
   const bbs = take('bbs', bbsResult)
 
@@ -56,15 +58,17 @@ export async function loadArchive(client, input) {
       uid,
       nickname: profile?.nickname ?? bound.nickname,
       galaxyName: profile?.galaxyName ?? bound.galaxyName,
+      planetName: profile?.planetName,
+      isOnline: profile?.isOnline,
       treeLevel: profile?.treeLevel,
       loginDays: profile?.loginDays,
       level: bound.level,
       regionName: bound.regionName,
-      avatarUrl: bbs?.avatarUrl ?? bound.avatarUrl,
+      avatarUrl: profile?.avatarUrl ?? bbs?.avatarUrl ?? bound.avatarUrl,
     },
     companions: {
-      count: index ? index.npcs.length : undefined,
-      items: index ? index.npcs.slice(0, 12) : [],
+      count: residents?.length ?? index?.npcs.length,
+      items: (residents ?? index?.npcs ?? []).slice(0, 12),
     },
     codex: index?.codex ?? null,
     card,

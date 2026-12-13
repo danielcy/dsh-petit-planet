@@ -46,6 +46,7 @@ export function Archive({ archive, busy, onRefresh, onLogout }: ArchiveViewProps
         <div className="pp-hero-main">
           <div className="pp-name">{account.nickname ?? '星布谷地旅行者'}</div>
           <div className="pp-sub">
+            {account.planetName === undefined ? null : <span className="pp-pill gold">{account.planetName}</span>}
             {account.galaxyName === undefined ? null : <span className="pp-pill">星系 · {account.galaxyName}</span>}
             {account.regionName === undefined ? null : <span className="pp-pill sky">{account.regionName}</span>}
           </div>
@@ -136,8 +137,15 @@ export function Archive({ archive, busy, onRefresh, onLogout }: ArchiveViewProps
           <div className="pp-chips">
             {companions.items.map(item => (
               <span className="pp-chip" key={item.id === '' ? String(item.name) : item.id}>
-                <span className="pp-chip-initial">{initialOf(item.name)}</span>
+                <span className="pp-chip-initial">
+                  {item.icon === undefined ? (
+                    initialOf(item.name)
+                  ) : (
+                    <img src={item.icon} alt="" referrerPolicy="no-referrer" />
+                  )}
+                </span>
                 {item.name ?? '神秘友邻'}
+                {item.level === undefined ? null : <span className="pp-chip-lv">好感 {item.level}</span>}
               </span>
             ))}
             {companions.count !== undefined && companions.count > companions.items.length ? (

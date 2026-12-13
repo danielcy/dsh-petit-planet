@@ -102,7 +102,11 @@ const CSS = `
   background:${C.paper};border:1px solid rgba(211,188,142,.9);color:${C.ink};font-size:12px;font-weight:600;
   box-shadow:0 3px 8px rgba(6,12,24,.22);}
 .pp-chip-initial{width:22px;height:22px;flex:none;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:800;
-  color:${C.cream};background:linear-gradient(150deg,${C.sky},${C.blue});}
+  color:${C.cream};background:linear-gradient(150deg,${C.sky},${C.blue});overflow:hidden;}
+.pp-chip-initial img{width:100%;height:100%;object-fit:cover;display:block;}
+.pp-chip-lv{font-size:10px;font-weight:700;color:${C.brown};background:rgba(245,200,75,.18);
+  border-radius:99px;padding:1px 6px;letter-spacing:.02em;}
+.pp-pill.gold{color:${C.ink};background:linear-gradient(180deg,#FFE9A8,${C.gold});border-color:rgba(181,119,49,.45);font-weight:800;}
 .pp-chip.more{color:${C.cream};background:rgba(251,243,226,.1);border-color:rgba(251,243,226,.25);box-shadow:none;padding:6px 11px;}
 
 .pp-cardgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;}

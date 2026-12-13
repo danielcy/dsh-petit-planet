@@ -31,10 +31,15 @@ export interface CodexCategory {
 export interface ArchiveView {
   fetchedAt: string
   account: AccountView & {
+    planetName?: string
+    isOnline?: boolean
     treeLevel?: number
     loginDays?: number
   }
-  companions: { count?: number; items: Array<{ id: string; name?: string }> }
+  companions: {
+    count?: number
+    items: Array<{ id: string; name?: string; level?: number; icon?: string }>
+  }
   codex: {
     score?: number
     cur?: number
