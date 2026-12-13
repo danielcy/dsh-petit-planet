@@ -92,6 +92,30 @@ function makeLinearChain(depth) {
   }
 }
 
+/**
+ * Non-base self-crosses: 白 → (白 × 白) 蓝 → (蓝 × 蓝) 紫, plus the ordinary
+ * cross 紫 × 蓝 → 金 whose parent chain already contains 蓝. Before dedupe the
+ * merged chains repeated 蓝 once for every self-cross above it.
+ */
+function makeNonBaseSelfCrossFixture() {
+  return {
+    families: [
+      {
+        id: 'self',
+        name: '自交',
+        colorCount: 4,
+        tiers: { base: ['self:1'], blue: ['self:2'], purple: ['self:3'], gold: ['self:4'] },
+      },
+    ],
+    colors: [
+      makeColor('self:1', '自白', 'self', 'base', '白色'),
+      makeColor('self:2', '自蓝', 'self', 'blue', '蓝色', { parents: ['self:1', 'self:1'], self: true }),
+      makeColor('self:3', '自紫', 'self', 'purple', '紫色', { parents: ['self:2', 'self:2'], self: true }),
+      makeColor('self:4', '自金', 'self', 'gold', '金色', { parents: ['self:3', 'self:2'], self: false }),
+    ],
+  }
+}
+
 test('tierOf maps the four catalog qualities and rejects unknown values', () => {
   assert.deepEqual(TIERS, ['base', 'blue', 'purple', 'gold'])
   assert.deepEqual(TIER_LABELS, { base: '基础色', blue: '蓝色', purple: '紫色', gold: '金色' })
@@ -122,6 +146,28 @@ test('recipesForFamily sorts by result tier then name and marks self-crosses', (
   const rose = recipesForFamily(makeFixture(), 'rose')
   assert.deepEqual(rose.map((entry) => entry.color.name), ['蓝月季', '金月季'])
   assert.deepEqual(rose.map((entry) => entry.color.tier), ['blue', 'gold'])
+
+  // Two recipes on the same tier sort by Chinese name (黑 < 星), not insertion order.
+  const sameTier = {
+    families: [
+      {
+        id: 'tone',
+        name: '同层',
+        colorCount: 4,
+        tiers: { base: ['tone:1', 'tone:2'], blue: [], purple: [], gold: ['tone:3', 'tone:4'] },
+      },
+    ],
+    colors: [
+      makeColor('tone:1', '同白一', 'tone', 'base', '白色'),
+      makeColor('tone:2', '同白二', 'tone', 'base', '白色'),
+      makeColor('tone:3', '星金', 'tone', 'gold', '金色', { parents: ['tone:1', 'tone:2'], self: false }),
+      makeColor('tone:4', '黑金', 'tone', 'gold', '金色', { parents: ['tone:1', 'tone:1'], self: true }),
+    ],
+  }
+  assert.deepEqual(
+    recipesForFamily(sameTier, 'tone').map((entry) => entry.color.name),
+    ['黑金', '星金'],
+  )
 
   assert.deepEqual(recipesForFamily(makeFixture(), 'missing'), [])
 })
@@ -155,6 +201,30 @@ test('chainFor returns steps from base colors, empty for a base target', () => {
   assert.equal(chainFor(fixture, 'xinggu:missing'), null)
   assert.equal(chainFor(fixture, '不存在'), null)
   assert.equal(chainFor(undefined, 'xinggu:1'), null)
+})
+
+test('chainFor lists every step once when a parent is a non-base self-cross', () => {
+  const fixture = makeNonBaseSelfCrossFixture()
+
+  const purple = chainFor(fixture, '自紫')
+  assert.equal(purple.steps.length, 2)
+  assert.deepEqual(
+    purple.steps.map((step) => step.result.name),
+    ['自蓝', '自紫'],
+  )
+
+  // Ordinary cross whose parent chain (自紫) already contains the other parent (自蓝).
+  const gold = chainFor(fixture, '自金')
+  assert.equal(gold.steps.length, 3)
+  assert.deepEqual(
+    gold.steps.map((step) => step.result.name),
+    ['自蓝', '自紫', '自金'],
+  )
+
+  for (const chain of [purple, gold]) {
+    const ids = chain.steps.map((step) => step.result.id)
+    assert.equal(new Set(ids).size, ids.length, `${chain.color.name} 的培育链含重复步骤`)
+  }
 })
 
 test('chainFor survives cycles and rejects chains longer than eight steps', () => {
@@ -194,29 +264,34 @@ test('resultOfPair is order-independent and misses unknown parents', () => {
 })
 
 test('validateFlowers accepts the fixture and names each broken rule', () => {
-  assert.deepEqual(validateFlowers(makeFixture()), { ok: true, errors: [] })
+  // Default is the real fourteen-species catalog; fixtures must opt out by count or `null`.
+  const defaultCount = validateFlowers(makeFixture())
+  assert.equal(defaultCount.ok, false)
+  assert.ok(defaultCount.errors.some((message) => message.includes(`花种数量应为 ${EXPECTED_FAMILY_COUNT}`)))
+
   assert.deepEqual(validateFlowers(makeFixture(), { expectedFamilies: 2 }), { ok: true, errors: [] })
+  assert.deepEqual(validateFlowers(makeFixture(), { expectedFamilies: null }), { ok: true, errors: [] })
 
   // A parent may be declared after the color that uses it.
   const reordered = makeFixture()
   reordered.colors.reverse()
-  assert.deepEqual(validateFlowers(reordered), { ok: true, errors: [] })
+  assert.deepEqual(validateFlowers(reordered, { expectedFamilies: 2 }), { ok: true, errors: [] })
 
   const wrongQuality = makeFixture()
   wrongQuality.colors.find((color) => color.id === 'xinggu:2').quality = '白色'
-  const qualityResult = validateFlowers(wrongQuality)
+  const qualityResult = validateFlowers(wrongQuality, { expectedFamilies: 2 })
   assert.equal(qualityResult.ok, false)
   assert.ok(qualityResult.errors.some((message) => message.includes('蓝百合') && message.includes('不一致')))
 
   const missingParent = makeFixture()
   missingParent.colors.find((color) => color.id === 'xinggu:3').recipe.parents[1] = 'xinggu:missing'
-  const parentResult = validateFlowers(missingParent)
+  const parentResult = validateFlowers(missingParent, { expectedFamilies: 2 })
   assert.equal(parentResult.ok, false)
   assert.ok(parentResult.errors.some((message) => message.includes('紫百合') && message.includes('xinggu:missing')))
 
   const wrongCount = makeFixture()
   wrongCount.families.find((family) => family.id === 'lily').colorCount = 99
-  const countResult = validateFlowers(wrongCount)
+  const countResult = validateFlowers(wrongCount, { expectedFamilies: 2 })
   assert.equal(countResult.ok, false)
   assert.ok(countResult.errors.some((message) => message.includes('百合') && message.includes('colorCount')))
 
@@ -227,13 +302,32 @@ test('validateFlowers accepts the fixture and names each broken rule', () => {
       self: true,
     }),
   )
-  const duplicateResult = validateFlowers(duplicateRecipe)
+  const duplicateResult = validateFlowers(duplicateRecipe, { expectedFamilies: 2 })
   assert.equal(duplicateResult.ok, false)
   assert.ok(duplicateResult.errors.some((message) => message.includes('配方冲突')))
 
   const wrongFamilyCount = validateFlowers(makeFixture(), { expectedFamilies: EXPECTED_FAMILY_COUNT })
   assert.equal(wrongFamilyCount.ok, false)
   assert.ok(wrongFamilyCount.errors.some((message) => message.includes(String(EXPECTED_FAMILY_COUNT))))
+})
+
+test('validateFlowers rejects tier ids and labels in quality', () => {
+  // tierOf stays tolerant for callers, but the snapshot contract only accepts names.
+  assert.equal(tierOf('blue'), 'blue')
+
+  for (const [alias, colorId] of [
+    ['blue', 'xinggu:2'],
+    ['基础色', 'xinggu:1'],
+  ]) {
+    const fixture = makeFixture()
+    fixture.colors.find((color) => color.id === colorId).quality = alias
+    const result = validateFlowers(fixture, { expectedFamilies: 2 })
+    assert.equal(result.ok, false, `quality「${alias}」应被拒绝`)
+    assert.ok(
+      result.errors.some((message) => message.includes(`品质「${alias}」`)),
+      result.errors.join('; '),
+    )
+  }
 })
 
 test('real snapshot: 93 colors / 51 recipes, every cross-bred color reaches a base pair', async (context) => {
@@ -251,7 +345,8 @@ test('real snapshot: 93 colors / 51 recipes, every cross-bred color reaches a ba
   assert.equal(snapshot.colors.length, 93)
   assert.equal(snapshot.colors.filter((color) => color.recipe).length, 51)
 
-  const validation = validateFlowers(snapshot, { expectedFamilies: EXPECTED_FAMILY_COUNT })
+  // No options: the real catalog must satisfy the default fourteen-family contract.
+  const validation = validateFlowers(snapshot)
   assert.equal(validation.ok, true, validation.errors.join('\n'))
 
   for (const color of snapshot.colors.filter((entry) => entry.recipe)) {
@@ -259,10 +354,35 @@ test('real snapshot: 93 colors / 51 recipes, every cross-bred color reaches a ba
     assert.ok(chain, `${color.name} 应有培育链`)
     assert.ok(chain.steps.length > 0, `${color.name} 的培育链不应为空`)
     assert.ok(chain.steps.length <= 8, `${color.name} 的培育链超过 8 步`)
+    const ids = chain.steps.map((step) => step.result.id)
+    assert.equal(new Set(ids).size, ids.length, `${color.name} 的培育链含重复步骤`)
     assert.deepEqual(
       chain.steps[0].parents.map((parent) => parent.tier),
       ['base', 'base'],
       `${color.name} 的培育链第一步不是两个基础色`,
     )
+  }
+
+  // 紫霞百合 × 紫霞百合 (itself base × base) → 黑绒百合: exactly two distinct steps.
+  const blackVelvet = chainFor(snapshot, '黑绒百合')
+  assert.ok(blackVelvet, '黑绒百合 应有培育链')
+  assert.equal(blackVelvet.steps.length, 2)
+  assert.deepEqual(
+    blackVelvet.steps.map((step) => step.result.name),
+    ['紫霞百合', '黑绒百合'],
+  )
+
+  // Same-tier recipes inside every family stay ordered by Chinese name.
+  for (const family of snapshot.families) {
+    const recipes = recipesForFamily(snapshot, family.id)
+    for (const tier of TIERS) {
+      const names = recipes.filter((entry) => entry.color.tier === tier).map((entry) => entry.color.name)
+      for (let index = 1; index < names.length; index += 1) {
+        assert.ok(
+          names[index - 1].localeCompare(names[index], 'zh') <= 0,
+          `${family.name}/${tier} 未按名称排序：${names[index - 1]} > ${names[index]}`,
+        )
+      }
+    }
   }
 })

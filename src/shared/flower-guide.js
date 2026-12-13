@@ -57,6 +57,19 @@ const TIER_BY_QUALITY = new Map([
   ['gold', 'gold'],
 ])
 
+/**
+ * Catalog quality name → tier, without the tier-id/label aliases. Validation
+ * owns the data contract, so it must not let `quality: 'blue'` pass as `blue`
+ * and bypass the tier/quality consistency check. Only the four names the
+ * snapshot actually stores are accepted.
+ */
+const STRICT_TIER_BY_QUALITY = new Map([
+  ['白色', 'base'],
+  ['蓝色', 'blue'],
+  ['紫色', 'purple'],
+  ['金色', 'gold'],
+])
+
 /** @param {unknown} value */
 function normalize(value) {
   return typeof value === 'string' ? value.trim() : ''
@@ -181,6 +194,26 @@ export function recipesForFamily(flowers, familyId) {
 }
 
 /**
+ * Keep the first occurrence of each result id. A self-cross parent (`X × X`)
+ * makes the left and right derivations repeat the same prefix; merging them
+ * must not repeat those steps, and the step limit applies to the merged list.
+ *
+ * @param {{ parents: [FlowerColor, FlowerColor], result: FlowerColor }[]} steps
+ */
+function dedupeSteps(steps) {
+  /** @type {Set<string>} */
+  const seen = new Set()
+  const unique = []
+  for (const step of steps) {
+    const key = normalize(step.result?.id)
+    if (seen.has(key)) continue
+    seen.add(key)
+    unique.push(step)
+  }
+  return unique
+}
+
+/**
  * Depth-first derivation from base colors. Returns null on a cycle, a missing
  * parent, a non-base parent with no recipe, or a chain longer than the limit.
  *
@@ -206,7 +239,7 @@ function collectSteps(color, index, path) {
   path.delete(id)
   if (left === null || right === null) return null
 
-  const steps = [...left, ...right, { parents, result: color }]
+  const steps = dedupeSteps([...left, ...right, { parents, result: color }])
   return steps.length > MAX_CHAIN_STEPS ? null : steps
 }
 
@@ -259,12 +292,12 @@ export function resultOfPair(flowers, firstIdOrName, secondIdOrName) {
 /**
  * Structural validation of a snapshot.
  *
- * `options.expectedFamilies` is optional: the real snapshot passes 14, while
- * small fixtures keep the generic shape checks. Every message names the color
- * or family and the rule it broke.
+ * `options.expectedFamilies` defaults to the fourteen-species catalog; small
+ * fixtures pass their own count, or `null` to opt out of the family-count
+ * check. Every message names the color or family and the rule it broke.
  *
  * @param {unknown} flowers
- * @param {{ expectedFamilies?: number }} [options]
+ * @param {{ expectedFamilies?: number | null }} [options]
  * @returns {{ ok: boolean, errors: string[] }}
  */
 export function validateFlowers(flowers, options = {}) {
@@ -280,7 +313,13 @@ export function validateFlowers(flowers, options = {}) {
   if (!colors) errors.push('快照缺少 colors 数组')
   if (!families || !colors) return { ok: false, errors }
 
-  const expectedFamilies = Number.isInteger(options?.expectedFamilies) ? options.expectedFamilies : null
+  // Not passing the option means "the real catalog"; `null` opts a fixture out.
+  const expectedFamilies =
+    options?.expectedFamilies === null
+      ? null
+      : Number.isInteger(options?.expectedFamilies)
+        ? options.expectedFamilies
+        : EXPECTED_FAMILY_COUNT
   if (families.length === 0) errors.push('花种列表为空')
   if (expectedFamilies !== null && families.length !== expectedFamilies) {
     errors.push(`花种数量应为 ${expectedFamilies}，实际 ${families.length}`)
@@ -337,7 +376,7 @@ export function validateFlowers(flowers, options = {}) {
     if (!TIER_RANK.has(tier)) {
       errors.push(`花色「${colorName}」的 tier「${String(color.tier)}」无法识别`)
     }
-    const qualityTier = tierOf(color.quality)
+    const qualityTier = STRICT_TIER_BY_QUALITY.get(normalize(color.quality)) ?? null
     if (qualityTier === null) {
       errors.push(`花色「${colorName}」的品质「${String(color.quality)}」无法识别`)
     } else if (tier !== '' && qualityTier !== tier) {
