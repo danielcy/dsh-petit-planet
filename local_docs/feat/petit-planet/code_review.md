@@ -56,3 +56,46 @@
 - 快照是社区整理（Planet-Plugin，AGPL-3.0 仅参考字段，未复制代码），UI 尚未显示 `generatedAt` 与来源说明；PRD 要求标注，列入后续。
 - `data/catalog.json` 随包分发，插件体积增加约 1.45MB。
 - **安装副本不会跟随源码**：profile 的 `node_modules/dsh-petit-planet` 是真实目录（安装时拷贝），`node build.mjs` 只更新仓库；每次发版必须 `rsync` 或 `remove_bundle` + `install_bundle`，否则用户看到的是旧 bundle（本次图鉴一度因此不可见）。
+
+---
+
+# 代码审阅：攻略 tab 与鲜花杂交（第二轮）
+
+## 范围
+
+- Base：`67ce95b`（鲜花杂交 PRD 与社区配方源数据）
+- Head：`42f7b9a`
+- 提交：t1 数据构建、t2 纯函数（含 1 次 P1 修复）、t3 host 接口与工具、t4 三个视图、t5 面板集成（控制器直写）、收尾 polish、P1 图标回退
+- 测试：`node --test test/*.test.mjs` → **85 pass / 0 fail**
+- 构建：`node build.mjs` → host 64KB、client 154KB
+
+## 子任务与审阅结论
+
+| 子任务 | 交付 | 审阅 | P0/P1 |
+|---|---|---|---|
+| t1 flower-data | `tools/build-flowers.mjs`、`data/flowers.json`（14 族 / 93 色 / 51 配方） | CLEAN | 0 |
+| t2 flower-guide | `src/shared/flower-guide.js` | FINDINGS → 修复 → 复审 CLEAN | 1（已修） |
+| t3 flower-api | `src/host/flower-store.js`、`flower-tool.js`、`GET /flowers`、`planet_flower_guide` | CLEAN | 0 |
+| t4 flower-view | `src/client/views/` 三视图 + 样式 | PASS | 0 |
+| t5 panel-nav | `panel.tsx`、`api.ts`、`GuideFlow.tsx` | PASS | 0 |
+| 终审 | 全分支 `67ce95b..aa55981` | FINDINGS → 修复 | 1（已修） |
+
+## P0 / P1 闭环
+
+### P1-1（t2）自交链重复父链步骤 — Resolved
+
+- 现象：`chainFor` 对非基础色的自交配方（如 黑绒百合 = 紫罗兰 + 紫罗兰）会把亲本链拼两遍，9/51 条链多出重复步骤。
+- 修复：`b33786b` 按 result id 去重后再算长度；`MAX_CHAIN_STEPS` 用去重后长度。复审确认 51/51 条链无重复、黑绒百合精确 2 步。
+
+### P1-1（终审）三处图标无失败回退 — Resolved
+
+- 现象：所有花卉图标来自单一第三方 CDN，`<img>` 失败即裂图；图鉴视图已有回退，攻略三处没有。
+- 修复：新增 `FlowerImg`（`flower-styles.tsx`），`onError` 后渲染品质色占位；`FlowerFamilyList.tsx`、`FlowerFamilyView.tsx` 三处接入。预览里把一张图改成坏 URL 并触发 error，占位正确出现。
+
+## P2 处置（follow-up）
+
+- ETag 用 `version + 字节数`：内容变化但长度不变时不会换 ETag。当前数据随包冻结，接受。
+- 攻略首页硬编码「14 个花种、51 条配方」：数据更新时需同步文案，已记入 PRD 校验清单。
+- 攻略界面未逐处标注数据来源：模块底部统一注释，满足当前需求。
+- `build-flowers.mjs` 的 tier-sum 检查恒真：已由 t1 的独立断言覆盖，暂不影响。
+- `api.ts` 中 `fetchCatalog` / `fetchFlowers` 结构重复、panel 错误卡第三份：P2，留待下次重构。
