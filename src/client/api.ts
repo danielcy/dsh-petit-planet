@@ -51,6 +51,8 @@ export interface ArchiveView {
   degraded: Array<{ section: string; kind: string; message: string }>
 }
 
+export type Catalog = import('./codex/CodexView.js').Catalog
+
 export interface QrLogin {
   ticket: string
   qrUrl: string
@@ -65,6 +67,12 @@ export interface QrPoll {
 }
 
 const BASE = '/petit-planet/api'
+
+/**
+ * The codex snapshot is ~1.4 MB, so the browser keeps the last body together
+ * with its ETag and asks the host for a 304 on the next panel mount.
+ */
+let catalogCache: { etag: string; catalog: Catalog } | null = null
 
 async function call<T>(path: string, init?: RequestInit): Promise<Envelope<T>> {
   try {
@@ -82,6 +90,30 @@ async function call<T>(path: string, init?: RequestInit): Promise<Envelope<T>> {
   }
 }
 
+async function fetchCatalog(force = false): Promise<Envelope<{ catalog: Catalog }>> {
+  const headers: Record<string, string> = {}
+  if (!force && catalogCache !== null && catalogCache.etag !== '') {
+    headers['if-none-match'] = catalogCache.etag
+  }
+  try {
+    const response = await fetch(`${BASE}/catalog`, { credentials: 'same-origin', headers })
+    if (response.status === 304 && catalogCache !== null) {
+      return { ok: true, catalog: catalogCache.catalog }
+    }
+    if (!response.ok) {
+      return { ok: false, error: { kind: 'server', message: `请求失败（${response.status}）`, status: response.status } }
+    }
+    const body = (await response.json()) as { ok: boolean; catalog?: Catalog; error?: ApiError }
+    if (!body.ok || body.catalog === undefined) {
+      return { ok: false, error: body.error ?? { kind: 'server', message: '图鉴数据格式异常' } }
+    }
+    catalogCache = { etag: response.headers.get('etag') ?? '', catalog: body.catalog }
+    return { ok: true, catalog: body.catalog }
+  } catch {
+    return { ok: false, error: { kind: 'network', message: '无法连接到插件服务' } }
+  }
+}
+
 export const api = {
   state: () => call<{ bound: boolean; account?: AccountView }>('state'),
   qrCreate: () => call<QrLogin>('qr/create', { method: 'POST' }),
@@ -90,4 +122,5 @@ export const api = {
     call<{ account: AccountView }>('binding/cookie', { method: 'POST', body: JSON.stringify({ cookie }) }),
   logout: () => call<Record<string, never>>('binding/logout', { method: 'POST' }),
   archive: () => call<{ archive: ArchiveView }>('archive'),
+  catalog: (force = false) => fetchCatalog(force),
 }

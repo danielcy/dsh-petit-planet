@@ -1,19 +1,29 @@
 /**
  * Panel shell: one state machine over "checking / unbound / ready / failed",
- * with the header actions that belong to the whole page rather than a section.
+ * plus a two-tab surface (档案 / 图鉴).
+ *
+ * Both tabs stay mounted. The 图鉴 tab owns its own navigation and scroll
+ * memory, so hiding it with CSS is what keeps "open a category, go to the
+ * archive, come back" on the same spot. Its snapshot is fetched the first time
+ * the tab is opened (and cached by ETag afterwards).
  */
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 
 import { api } from './api.js'
-import type { AccountView, ArchiveView } from './api.js'
+import type { AccountView, ArchiveView, Catalog } from './api.js'
 import { Archive } from './archive-view.js'
 import { BindView } from './bind-view.js'
 import { LOGO_DATA_URL } from './assets.js'
+import { CodexView } from './codex/CodexView.js'
+import type { CodexProgress } from './codex/CodexView.js'
+import { matchCodexProgress } from '../shared/codex-match.js'
 import { PanelStyles, Spinner } from './theme.js'
 
 type Status = 'checking' | 'unbound' | 'ready' | 'failed'
+type Tab = 'archive' | 'codex'
+type CatalogStatus = 'idle' | 'loading' | 'ready' | 'failed'
 
 export interface PanelProps {
   sessionId?: string
@@ -25,6 +35,11 @@ export function Panel({}: PanelProps): ReactNode {
   const [account, setAccount] = useState<AccountView | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+
+  const [tab, setTab] = useState<Tab>('archive')
+  const [catalog, setCatalog] = useState<Catalog | null>(null)
+  const [catalogStatus, setCatalogStatus] = useState<CatalogStatus>('idle')
+  const [catalogError, setCatalogError] = useState('')
 
   const loadArchive = useCallback(async () => {
     setBusy(true)
@@ -44,6 +59,19 @@ export function Panel({}: PanelProps): ReactNode {
     setArchive(result.archive)
     setAccount(result.archive.account)
     setStatus('ready')
+  }, [])
+
+  const loadCatalog = useCallback(async (force = false) => {
+    setCatalogStatus('loading')
+    setCatalogError('')
+    const result = await api.catalog(force)
+    if (!result.ok) {
+      setCatalogError(result.error.message)
+      setCatalogStatus('failed')
+      return
+    }
+    setCatalog(result.catalog)
+    setCatalogStatus('ready')
   }, [])
 
   useEffect(() => {
@@ -68,6 +96,19 @@ export function Panel({}: PanelProps): ReactNode {
     }
   }, [loadArchive])
 
+  // The catalog does not depend on the binding, so it is fetched lazily on the
+  // first visit to the codex tab and then kept for the rest of the session.
+  useEffect(() => {
+    if (tab !== 'codex' || catalogStatus !== 'idle') return
+    void loadCatalog()
+  }, [tab, catalogStatus, loadCatalog])
+
+  const progress = useMemo<CodexProgress | undefined>(() => {
+    if (catalog === null || archive?.codex == null) return undefined
+    const matched = matchCodexProgress(archive.codex.categories, catalog.categories)
+    return Object.keys(matched.byCategoryId).length === 0 ? undefined : matched.byCategoryId
+  }, [archive, catalog])
+
   const handleBound = useCallback(
     (next: AccountView) => {
       setAccount(next)
@@ -88,13 +129,47 @@ export function Panel({}: PanelProps): ReactNode {
   return (
     <div className="pp-root">
       <PanelStyles />
+      <style>{PANEL_TAB_STYLES}</style>
       <div className="pp-stars" />
       <div className="pp-glow" />
+
       <div className="pp-top">
         <img className="pp-logo" src={LOGO_DATA_URL} alt="星布谷地" />
-        <span className="pp-top-title">档案</span>
+        <div className="pp-tabs" role="tablist" aria-label="星布谷地面板">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'archive'}
+            className="pp-tab"
+            data-active={tab === 'archive' ? 'true' : 'false'}
+            onClick={() => setTab('archive')}
+          >
+            档案
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'codex'}
+            className="pp-tab"
+            data-active={tab === 'codex' ? 'true' : 'false'}
+            onClick={() => setTab('codex')}
+          >
+            图鉴
+          </button>
+        </div>
         <div className="pp-top-actions">
-          {status === 'ready' && archive !== null ? (
+          {tab === 'codex' ? (
+            <button
+              type="button"
+              className="pp-iconbtn"
+              title="刷新图鉴"
+              disabled={catalogStatus === 'loading'}
+              onClick={() => void loadCatalog(true)}
+            >
+              ↻
+            </button>
+          ) : null}
+          {tab === 'archive' && status === 'ready' && archive !== null ? (
             <button
               type="button"
               className="pp-iconbtn"
@@ -105,37 +180,84 @@ export function Panel({}: PanelProps): ReactNode {
               ↻
             </button>
           ) : null}
-          {status === 'ready' || status === 'unbound' ? (
-            <button type="button" className="pp-iconbtn" title={status === 'ready' ? '解除绑定' : '重新检查'} onClick={() => void logout()}>
+          {tab === 'archive' && (status === 'ready' || status === 'unbound') ? (
+            <button
+              type="button"
+              className="pp-iconbtn"
+              title={status === 'ready' ? '解除绑定' : '重新检查'}
+              onClick={() => void logout()}
+            >
               {status === 'ready' ? '⏻' : '↺'}
             </button>
           ) : null}
         </div>
       </div>
 
-      <div className={status === 'unbound' ? 'pp-scroll pp-scroll-center' : 'pp-scroll'}>
-        {status === 'checking' ? <Spinner /> : null}
+      <div className="pp-panes">
+        <div className="pp-pane" hidden={tab !== 'archive'}>
+          <div className={status === 'unbound' ? 'pp-scroll pp-scroll-center' : 'pp-scroll'}>
+            {status === 'checking' ? <Spinner /> : null}
 
-        {status === 'unbound' ? <BindView onBound={handleBound} /> : null}
+            {status === 'unbound' ? <BindView onBound={handleBound} /> : null}
 
-        {status === 'ready' && archive !== null ? (
-          <Archive archive={archive} busy={busy} onRefresh={() => void loadArchive()} onLogout={() => void logout()} />
-        ) : null}
+            {status === 'ready' && archive !== null ? (
+              <Archive archive={archive} busy={busy} onRefresh={() => void loadArchive()} onLogout={() => void logout()} />
+            ) : null}
 
-        {status === 'failed' ? (
-          <div className="pp-card pp-card-pad pp-fade">
-            <div className="pp-bind-title">暂时读不到档案</div>
-            <div className="pp-muted" style={{ margin: '8px 0 14px' }}>
-              {error}
-            </div>
-            <button type="button" className="pp-btn" onClick={() => void loadArchive()}>
-              重试
-            </button>
+            {status === 'failed' ? (
+              <div className="pp-card pp-card-pad pp-fade">
+                <div className="pp-bind-title">暂时读不到档案</div>
+                <div className="pp-muted" style={{ margin: '8px 0 14px' }}>
+                  {error}
+                </div>
+                <button type="button" className="pp-btn" onClick={() => void loadArchive()}>
+                  重试
+                </button>
+              </div>
+            ) : null}
           </div>
-        ) : null}
+        </div>
 
-        {status === 'ready' && account === null ? null : null}
+        <div className="pp-pane" hidden={tab !== 'codex'}>
+          {catalogStatus === 'ready' && catalog !== null ? (
+            <CodexView
+              catalog={catalog}
+              progress={progress}
+              onExit={() => setTab('archive')}
+            />
+          ) : null}
+
+          {catalogStatus === 'idle' || catalogStatus === 'loading' ? <Spinner /> : null}
+
+          {catalogStatus === 'failed' ? (
+            <div className="pp-scroll">
+              <div className="pp-card pp-card-pad pp-fade">
+                <div className="pp-bind-title">图鉴暂时打不开</div>
+                <div className="pp-muted" style={{ margin: '8px 0 14px' }}>
+                  {catalogError}
+                </div>
+                <button type="button" className="pp-btn" onClick={() => void loadCatalog(true)}>
+                  重试
+                </button>
+              </div>
+            </div>
+          ) : null}
+        </div>
       </div>
     </div>
   )
 }
+
+const PANEL_TAB_STYLES = `
+.pp-tabs{display:flex;align-items:center;gap:2px;margin-left:10px;padding:2px;border-radius:99px;
+  background:rgba(18,35,60,.38);border:1px solid rgba(211,188,142,.45);}
+.pp-tab{appearance:none;border:0;background:transparent;color:rgba(251,243,226,.72);
+  font:inherit;font-size:11.5px;line-height:1;letter-spacing:.6px;padding:6px 11px;border-radius:99px;cursor:pointer;
+  transition:background .18s ease,color .18s ease;}
+.pp-tab:hover{color:#FBF3E2;}
+.pp-tab[data-active="true"]{background:linear-gradient(180deg,#F5C84B,#E9B23C);color:#3A2E22;font-weight:700;
+  box-shadow:0 2px 6px rgba(0,0,0,.22);}
+.pp-panes{display:flex;flex:1;min-height:0;flex-direction:column;}
+.pp-pane{display:flex;flex:1;min-height:0;flex-direction:column;}
+.pp-pane[hidden]{display:none;}
+`
