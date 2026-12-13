@@ -9,6 +9,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { bindWithCookie } from './binding.js'
+import { createCatalogStore } from './catalog.js'
 import { formatCookie } from './cookie.js'
 import { loadArchive } from './archive.js'
 import { ASSET_PREFIX, ROUTE_PREFIX } from './constants.js'
@@ -48,6 +49,35 @@ function sendError(res, error) {
 }
 
 /**
+ * The catalog is the one cacheable payload: it is a committed snapshot, not
+ * account data, so it gets an ETag instead of the default `no-store`.
+ * @param {import('node:http').ServerResponse} res
+ * @param {unknown} payload
+ * @param {string} etag
+ */
+function sendCatalogJson(res, payload, etag) {
+  res.statusCode = 200
+  res.setHeader('content-type', 'application/json; charset=utf-8')
+  res.setHeader('etag', etag)
+  res.setHeader('cache-control', 'private, max-age=300')
+  res.end(JSON.stringify(payload))
+}
+
+/**
+ * @param {import('node:http').IncomingMessage} req
+ * @param {string} etag
+ */
+function etagMatches(req, etag) {
+  const header = req.headers?.['if-none-match']
+  if (!header) return false
+  const normalize = (value) => value.trim().replace(/^W\//i, '').replace(/^"(.*)"$/, '$1')
+  const target = normalize(etag)
+  return String(header)
+    .split(',')
+    .some((candidate) => candidate.trim() === '*' || normalize(candidate) === target)
+}
+
+/**
  * @param {import('node:http').IncomingMessage} req
  * @returns {Promise<any>}
  */
@@ -66,10 +96,19 @@ async function readJsonBody(req) {
 
 /**
  * @param {import('@deepseek-ai/cordis').Context} ctx
- * @param {{deviceId: string, passport?: ReturnType<typeof createPassport>}} runtime
+ * @param {{
+ *   deviceId: string,
+ *   passport?: ReturnType<typeof createPassport>,
+ *   catalogFile?: string | URL,
+ *   catalogStore?: ReturnType<typeof createCatalogStore>,
+ *   log?: {info: Function, warn: Function, error: Function},
+ * }} runtime
  */
 export function createApiHandler(ctx, runtime) {
+  const handlerLog = runtime.log ?? log
   const passport = runtime.passport ?? createPassport({ deviceId: runtime.deviceId, log })
+  const catalogStore =
+    runtime.catalogStore ?? createCatalogStore({ filePath: runtime.catalogFile, log: handlerLog })
 
   /**
    * @param {import('node:http').IncomingMessage} req
@@ -115,8 +154,27 @@ export function createApiHandler(ctx, runtime) {
 
       if (route === 'binding/logout' && req.method === 'POST') {
         await clearBinding(ctx)
-        log.info('binding.cleared')
+        handlerLog.info('binding.cleared')
         sendJson(res, 200, { ok: true })
+        return true
+      }
+
+      // Binding-independent on purpose: the catalog is the same for every account.
+      if (route === 'catalog' && req.method === 'GET') {
+        const { catalog, etag } = await catalogStore.load()
+        if (etagMatches(req, etag)) {
+          handlerLog.info('catalog.not_modified', { etag })
+          res.statusCode = 304
+          res.setHeader('etag', etag)
+          res.setHeader('cache-control', 'private, max-age=300')
+          res.end()
+          return true
+        }
+        handlerLog.info('catalog.served', {
+          etag,
+          items: Array.isArray(catalog?.items) ? catalog.items.length : 0,
+        })
+        sendCatalogJson(res, { ok: true, catalog }, etag)
         return true
       }
 
