@@ -125,7 +125,8 @@ const neighbors = [
     birthday: '1月1日',
     origin: '星海',
     introText: '一位路过的旅行家。',
-    avatar: '',
+    avatar: 'https://example.test/neighbors/other-avatar.png',
+    portrait: '',
     likes: [],
   },
 ]
@@ -205,7 +206,9 @@ test('progress 存在时出现角标，未传时不出现', () => {
 test('分类页默认只显示前 60 条', () => {
   const markup = render({ catalog, initial: { view: 'category', categoryId: '家具' } })
 
-  assert.equal(countMatches(markup, /data-codex-item="/g), 60)
+  const ids = [...markup.matchAll(/data-codex-item="([^"]+)"/g)].map(match => match[1])
+  assert.equal(ids.length, 60)
+  assert.equal(new Set(ids).size, 60, '60 条切片不应有重复 id')
   assert.ok(markup.includes('已显示 60 / 130'))
   assert.ok(markup.includes('data-codex-item="fixture:家具:1"'))
   assert.ok(markup.includes('data-codex-item="fixture:家具:60"'))
@@ -215,6 +218,12 @@ test('分类页默认只显示前 60 条', () => {
   assert.ok(markup.includes('>全部<'))
   assert.ok(markup.includes('>功能家具<'))
   assert.ok(markup.includes('>装饰物<'))
+})
+
+test('友邻立绘是空串时回退到头像', () => {
+  const markup = render({ catalog, initial: { view: 'entry', entryId: 'neighbor:other' } })
+  assert.ok(markup.includes('src="https://example.test/neighbors/other-avatar.png"'))
+  assert.ok(!markup.includes('pp-codex-imgfb"'), '不应退化成首字色块')
 })
 
 test('搜索按名称筛出跨分类条目，空结果有空状态', () => {
@@ -283,11 +292,11 @@ test('没有图标的条目使用品质色块与名称首字兜底', () => {
       categories: [{ id: '家具', name: '家具', count: 1, subcategories: [] }],
     },
   })
-  assert.ok(index.includes('pp-codex-imgfb'), '索引卡片应出现色块兜底')
+  assert.ok(index.includes('pp-codex-imgfb"'), '索引卡片应出现色块兜底')
   assert.ok(index.includes('>家<'), '兜底块应显示分类首字')
 
   const entry = render({ catalog: noIcon, initial: { view: 'entry', entryId: 'fixture:noicon' } })
-  assert.ok(entry.includes('pp-codex-imgfb'))
+  assert.ok(entry.includes('pp-codex-imgfb"'))
   assert.ok(entry.includes('>无<'), '兜底块应显示条目名称首字')
   assert.ok(!entry.includes('src=""'), '不应渲染空 src')
 })

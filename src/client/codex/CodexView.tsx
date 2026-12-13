@@ -6,7 +6,7 @@
  * under SSR, so browser APIs are only reached from effects and event handlers.
  */
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 
 export interface CatalogFact {
@@ -156,9 +156,27 @@ function qualityStyle(quality: FormattedQuality): CSSProperties {
     return {
       background: 'linear-gradient(135deg,#8FD3E8 0%,#B388EB 34%,#F5C84B 68%,#E1624A 100%)',
       borderColor: 'rgba(255,253,246,.62)',
+      color: '#FFFDF6',
     }
   }
-  return { background: quality.color, borderColor: 'rgba(255,253,246,.55)' }
+  const ink = readableInk(quality.color)
+  return {
+    background: quality.color,
+    borderColor: 'rgba(255,253,246,.55)',
+    color: ink,
+    textShadow: ink === '#3A2E22' ? 'none' : '0 1px 1px rgba(58,46,34,.28)',
+  }
+}
+
+/** Picks dark or light badge text for a filled swatch, by perceived brightness. */
+function readableInk(hex: string): string {
+  const value = hex.replace('#', '')
+  if (value.length !== 6) return '#FFFDF6'
+  const red = Number.parseInt(value.slice(0, 2), 16)
+  const green = Number.parseInt(value.slice(2, 4), 16)
+  const blue = Number.parseInt(value.slice(4, 6), 16)
+  if (Number.isNaN(red) || Number.isNaN(green) || Number.isNaN(blue)) return '#FFFDF6'
+  return (red * 299 + green * 587 + blue * 114) / 1000 > 150 ? '#3A2E22' : '#FFFDF6'
 }
 
 export function initialOf(name: string | null | undefined): string {
@@ -355,7 +373,7 @@ function NeighborEntry(props: { neighbor: CatalogNeighbor }): ReactNode {
       <div className="pp-codex-herocard pp-codex-herocard-neighbor">
         <CodexImage
           className="pp-codex-heroimg"
-          src={neighbor.portrait ?? neighbor.avatar}
+          src={neighbor.portrait || neighbor.avatar}
           name={neighbor.name}
           fallbackColor="#8FD3E8"
           alt={neighbor.name}
@@ -439,6 +457,10 @@ export function CodexView(props: CodexViewProps): ReactNode {
   const [query, setQuery] = useState(initial?.search ?? '')
   const [settledQuery, setSettledQuery] = useState((initial?.search ?? '').trim())
   const sentinelRef = useRef<HTMLDivElement | null>(null)
+  const scrollRef = useRef<HTMLDivElement | null>(null)
+  // Scroll offsets survive the unmount of a screen. Index is a single bucket;
+  // each category keeps one offset per subcategory.
+  const scrollMemory = useRef<Map<string, number>>(new Map())
 
   useEffect(() => {
     const term = query.trim()
@@ -488,6 +510,20 @@ export function CodexView(props: CodexViewProps): ReactNode {
   const visibleEntries = tileEntries.slice(0, limit)
   const hasMore = visibleEntries.length < tileEntries.length
 
+  // `${view}:${categoryId}:${subcategory}`; the index has one bucket and the
+  // entry screen is never restored.
+  const scrollKey = view === 'index'
+    ? 'index::'
+    : `${view}:${activeCategory?.id ?? categoryId ?? ''}:${subcategory}`
+
+  useLayoutEffect(() => {
+    // Entries start at the top; only the index and category grids are restored.
+    if (view === 'entry') return
+    const node = scrollRef.current
+    if (node === null) return
+    node.scrollTop = scrollMemory.current.get(scrollKey) ?? 0
+  }, [scrollKey, view])
+
   useEffect(() => {
     if (!hasMore) return
     const node = sentinelRef.current
@@ -499,11 +535,13 @@ export function CodexView(props: CodexViewProps): ReactNode {
           setLimit(current => current + CATEGORY_BATCH_SIZE)
         }
       },
-      { rootMargin: '240px 0px' },
+      { root: scrollRef.current, rootMargin: '240px 0px' },
     )
     observer.observe(node)
     return () => observer.disconnect()
-  }, [hasMore, visibleEntries.length, tileEntries.length])
+    // Re-attach whenever the grid can remount (screen switch, subcategory,
+    // search overlay) so the fresh sentinel is observed too.
+  }, [hasMore, view, activeCategory?.id, subcategory, searchActive, visibleEntries.length])
 
   const selectedItem = useMemo(
     () => (entryId === null ? undefined : catalog.items.find(item => item.id === entryId)),
@@ -515,6 +553,7 @@ export function CodexView(props: CodexViewProps): ReactNode {
   )
 
   function openCategory(id: string): void {
+    rememberScroll()
     setCategoryId(id)
     setSubcategory(ALL_SUBCATEGORIES)
     setLimit(CATEGORY_BATCH_SIZE)
@@ -522,12 +561,14 @@ export function CodexView(props: CodexViewProps): ReactNode {
   }
 
   function openEntry(kind: 'item' | 'neighbor', id: string, from: 'index' | 'category' | 'search'): void {
+    rememberScroll()
     setEntryId(id)
     setEntryFrom(from)
     setView('entry')
   }
 
   function backFromEntry(): void {
+    rememberScroll()
     if (entryFrom === 'category' && categoryId !== null) {
       setView('category')
       return
@@ -535,7 +576,14 @@ export function CodexView(props: CodexViewProps): ReactNode {
     setView('index')
   }
 
+  function backFromCategory(): void {
+    rememberScroll()
+    clearSearch()
+    setView('index')
+  }
+
   function pickSubcategory(name: string): void {
+    rememberScroll()
     setSubcategory(name)
     setLimit(CATEGORY_BATCH_SIZE)
   }
@@ -543,6 +591,12 @@ export function CodexView(props: CodexViewProps): ReactNode {
   function clearSearch(): void {
     setQuery('')
     setSettledQuery('')
+  }
+
+  function rememberScroll(): void {
+    const node = scrollRef.current
+    if (node === null) return
+    scrollMemory.current.set(scrollKey, node.scrollTop)
   }
 
   const qualityOfSearchHit = (hit: CodexSearchHit): CSSProperties => ({
@@ -736,7 +790,7 @@ export function CodexView(props: CodexViewProps): ReactNode {
           </>
         ) : view === 'category' ? (
           <>
-            <button type="button" className="pp-codex-back" onClick={() => setView('index')}>
+            <button type="button" className="pp-codex-back" onClick={backFromCategory}>
               ← 图鉴
             </button>
             <div className="pp-codex-heading">
@@ -783,7 +837,7 @@ export function CodexView(props: CodexViewProps): ReactNode {
         </div>
       )}
 
-      <div className="pp-codex-scroll">
+      <div className="pp-codex-scroll" ref={scrollRef}>
         {searchActive ? renderSearchResults() : view === 'index' ? renderIndex() : view === 'category' ? renderCategory() : renderEntry()}
       </div>
     </div>
