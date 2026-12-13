@@ -69,6 +69,15 @@ function renderEntry(entry) {
       if (fact?.label) lines.push(`${fact.label}：${oneLine(fact.value)}`)
     }
   }
+  if (entry.growth) {
+    const growth = entry.growth
+    const sourceLabel = { seed: '星球花种子', islet: '星海花种子', hybrid: '杂交' }[growth.source] ?? '花卉'
+    const stages = Array.isArray(growth.stages) ? growth.stages : []
+    lines.push(
+      `生长：${[...stages, growth.harvest].filter(Boolean).join(' → ')}（${sourceLabel}，成熟 ${growth.maturityDays} 天）`,
+    )
+    if (growth.note) lines.push(`来源：${oneLine(growth.note)}`)
+  }
   if (entry.locations) {
     const regions = Array.isArray(entry.locations.regions) ? entry.locations.regions : []
     const islands = Array.isArray(entry.locations.islands) ? entry.locations.islands : []

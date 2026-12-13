@@ -1,0 +1,105 @@
+{
+  "version": 1,
+  "note": "花卉生长过程整理自 BWIKI 花株页面（公测 1.0，2026-12），成熟周期为页面标注值。",
+  "sources": [
+    "https://wiki.biligame.com/xbgd/%E7%BA%A2%E5%86%B0%E5%87%8C%E8%8A%B1",
+    "https://wiki.biligame.com/xbgd/%E7%99%BD%E7%99%BE%E5%90%88",
+    "https://wiki.biligame.com/xbgd/%E6%9D%82%E4%BA%A4"
+  ],
+  "stages": {
+    "seed": [
+      "种子",
+      "花苗",
+      "花苞",
+      "花株"
+    ],
+    "islet": [
+      "种子",
+      "花苗",
+      "花苞",
+      "花株"
+    ],
+    "hybrid": [
+      "花苞",
+      "花株"
+    ]
+  },
+  "families": {
+    "lily": {
+      "source": "seed",
+      "maturityDays": 2,
+      "note": "初始花种：格连商店 2 个基础色，第 3 色在露卡树 13 级高山；同星系好友星球也能买"
+    },
+    "daisy": {
+      "source": "seed",
+      "maturityDays": 2,
+      "note": "初始花种：格连商店 2 个基础色，第 3 色在露卡树 13 级高山；同星系好友星球也能买"
+    },
+    "rose": {
+      "source": "seed",
+      "maturityDays": 2,
+      "note": "初始花种：格连商店 2 个基础色，第 3 色在露卡树 13 级高山；同星系好友星球也能买"
+    },
+    "sunflower": {
+      "source": "seed",
+      "maturityDays": 2,
+      "note": "初始花种：格连商店 2 个基础色，第 3 色在露卡树 13 级高山；同星系好友星球也能买"
+    },
+    "protea": {
+      "source": "seed",
+      "maturityDays": 2,
+      "note": "初始花种：格连商店 2 个基础色，第 3 色在露卡树 13 级高山；同星系好友星球也能买"
+    },
+    "amaryllis": {
+      "source": "seed",
+      "maturityDays": 2,
+      "note": "初始花种：格连商店 2 个基础色，第 3 色在露卡树 13 级高山；同星系好友星球也能买"
+    },
+    "petunia": {
+      "source": "seed",
+      "maturityDays": 2,
+      "note": "来源待核对；基础色可在格连商店买到"
+    },
+    "bellflower": {
+      "source": "islet",
+      "maturityDays": 2,
+      "note": "星海花种：只能探索星海获取，无法在商店批量买种子"
+    },
+    "dahlia": {
+      "source": "islet",
+      "maturityDays": 2,
+      "note": "星海花种：只能探索星海获取，无法在商店批量买种子"
+    },
+    "stock": {
+      "source": "islet",
+      "maturityDays": 2,
+      "note": "星海花种：只能探索星海获取，无法在商店批量买种子"
+    },
+    "agapanthus": {
+      "source": "islet",
+      "maturityDays": 2,
+      "note": "星海花种：只能探索星海获取，无法在商店批量买种子"
+    },
+    "canna": {
+      "source": "islet",
+      "maturityDays": 2,
+      "note": "星海花种：只能探索星海获取，无法在商店批量买种子"
+    },
+    "portulaca": {
+      "source": "islet",
+      "maturityDays": 2,
+      "note": "星海花种：只能探索星海获取，无法在商店批量买种子"
+    },
+    "adonis": {
+      "source": "islet",
+      "maturityDays": 2,
+      "note": "星海花种：只能探索星海获取；整族是 S1 沐雪季限定"
+    }
+  },
+  "hybrid": {
+    "source": "hybrid",
+    "maturityDays": 1,
+    "note": "杂交/自交在相邻花床结算，直接长出花苞；成熟比基础色快一天"
+  },
+  "harvest": "采摘"
+}

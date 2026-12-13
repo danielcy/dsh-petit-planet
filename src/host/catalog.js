@@ -26,6 +26,37 @@ import { log as hostLog } from './log.js'
 const DEFAULT_CANDIDATES = ['../../data/catalog.json', '../data/catalog.json'].map((relative) =>
   fileURLToPath(new URL(relative, import.meta.url)),
 )
+const GROWTH_CANDIDATES = ['../../data/growth.json', '../data/growth.json'].map((relative) =>
+  fileURLToPath(new URL(relative, import.meta.url)),
+)
+
+/** Read the optional 生长过程 index; a missing file is not an error. */
+async function readGrowth(paths) {
+  for (const path of paths) {
+    try {
+      const buffer = await readFile(path)
+      const growth = JSON.parse(buffer.toString('utf8'))
+      return { entries: growth.entries ?? {}, note: growth.note ?? null, byteLength: buffer.byteLength }
+    } catch (error) {
+      if (error?.code !== 'ENOENT') return null
+    }
+  }
+  return null
+}
+
+/** Attach growth info to flower entries in place; returns how many were hit. */
+function attachGrowth(items, growth) {
+  if (!growth || !Array.isArray(items)) return 0
+  let count = 0
+  for (const item of items) {
+    const entry = growth.entries?.[item.id]
+    if (entry) {
+      item.growth = entry
+      count += 1
+    }
+  }
+  return count
+}
 /** @param {string | URL} filePath */
 function toPath(filePath) {
   return filePath instanceof URL ? fileURLToPath(filePath) : String(filePath)
@@ -45,6 +76,11 @@ export function createCatalogStore({ filePath, log = hostLog } = {}) {
       ? [ownPath.replace(/catalog\.json$/, 'locations.json')]
       : []
     : LOCATION_CANDIDATES
+  const growthPaths = filePath
+    ? ownPath.endsWith('catalog.json')
+      ? [ownPath.replace(/catalog\.json$/, 'growth.json')]
+      : []
+    : GROWTH_CANDIDATES
 
   /** @type {{key: string, path: string, catalog: any, etag: string} | null} */
   let cached = null
@@ -60,16 +96,24 @@ export function createCatalogStore({ filePath, log = hostLog } = {}) {
       try {
         const [buffer, info] = await Promise.all([readFile(path), stat(path)])
         const catalog = JSON.parse(buffer.toString('utf8'))
-        const locations = await readLocations(locationPaths)
+        const [locations, growth] = await Promise.all([
+          readLocations(locationPaths),
+          readGrowth(growthPaths),
+        ])
         const merged = attachLocations(catalog.items, locations)
+        const grown = attachGrowth(catalog.items, growth)
         if (merged > 0 && locations?.note) catalog.locationsNote = locations.note
+        if (grown > 0 && growth?.note) catalog.growthNote = growth.note
         // Byte length of what was actually read, so the etag follows the file.
         const bytes = buffer.byteLength
-        const suffix = locations?.byteLength ? `-${locations.byteLength}` : ''
+        const suffix = `${locations?.byteLength ? `-${locations.byteLength}` : ''}${
+          growth?.byteLength ? `-g${growth.byteLength}` : ''
+        }`
         const etag = `"pp-catalog-${catalog.version}-${bytes}${suffix}"`
         log.info('catalog.load.done', {
           bytes,
           locations: locations?.count ?? 0,
+          growth: grown,
           items: Array.isArray(catalog.items) ? catalog.items.length : 0,
           ms: Date.now() - startedAt,
         })

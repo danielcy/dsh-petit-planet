@@ -28,6 +28,19 @@ export interface CatalogLocations {
   universal?: boolean
 }
 
+export type FlowerSource = 'seed' | 'islet' | 'hybrid'
+
+export interface FlowerGrowth {
+  familyId: string
+  familyName: string
+  source: FlowerSource
+  maturityDays: number
+  stages: string[]
+  harvest: string
+  origin: string | null
+  note: string | null
+}
+
 export interface CatalogItem {
   id: string
   name: string
@@ -39,6 +52,7 @@ export interface CatalogItem {
   description: string
   facts: CatalogFact[]
   locations?: CatalogLocations
+  growth?: FlowerGrowth
 }
 
 export interface CatalogSubcategory {
@@ -376,6 +390,46 @@ function Distribution(props: { locations: CatalogLocations }): ReactNode {
   )
 }
 
+const GROW_SOURCE_LABEL: Record<FlowerSource, string> = {
+  seed: '星球花 · 种子',
+  islet: '星海花 · 种子',
+  hybrid: '杂交获得',
+}
+
+function Growth(props: { growth: FlowerGrowth; name: string }): ReactNode {
+  const { growth } = props
+  const stages = Array.isArray(growth.stages) ? growth.stages : []
+  if (stages.length === 0) return null
+
+  return (
+    <section className="pp-codex-growth" data-codex-growth={growth.source}>
+      <div className="pp-codex-grow-head">
+        <h3 className="pp-codex-sec">生长过程</h3>
+        <div className="pp-codex-grow-badges">
+          <span className="pp-codex-grow-badge">{GROW_SOURCE_LABEL[growth.source]}</span>
+          <span className="pp-codex-grow-badge pp-codex-grow-days">成熟 {growth.maturityDays} 天</span>
+        </div>
+      </div>
+      <ol className="pp-codex-grow-steps">
+        {stages.map((stage, index) => (
+          <li className="pp-codex-grow-step" key={`${stage}-${index}`}>
+            <span className="pp-codex-grow-pill">{stage}</span>
+            <i className="pp-codex-grow-arrow" aria-hidden="true">
+              →
+            </i>
+          </li>
+        ))}
+        <li className="pp-codex-grow-step pp-codex-grow-step-final">
+          <span className="pp-codex-grow-harvest">{growth.harvest}</span>
+          <span className="pp-codex-grow-pill pp-codex-grow-pill-final">{props.name}</span>
+        </li>
+      </ol>
+      {growth.note === null ? null : <p className="pp-codex-grow-note">{growth.note}</p>}
+      <p className="pp-codex-grow-hint">图鉴收录的是采摘后的花朵；花株留在原地还能继续开花。</p>
+    </section>
+  )
+}
+
 function ItemEntry(props: { item: CatalogItem }): ReactNode {
   const { item } = props
   const quality = formatQuality(item.quality)
@@ -420,6 +474,8 @@ function ItemEntry(props: { item: CatalogItem }): ReactNode {
           </dl>
         </>
       )}
+
+      {item.growth === undefined ? null : <Growth growth={item.growth} name={item.name} />}
 
       {item.locations === undefined ? null : <Distribution locations={item.locations} />}
     </article>
@@ -1065,6 +1121,27 @@ const CODEX_CSS = `
   box-shadow:0 0 0 2px rgba(211,188,142,.2);}
 .pp-codex-dist-note{margin:0;font-size:10px;line-height:1.55;color:#7A6550;}
 .pp-codex-dist-source{margin:0;font-size:9px;letter-spacing:.02em;color:#A9947C;}
+.pp-codex-growth{display:flex;flex-direction:column;gap:8px;padding:10px 13px 11px;border-radius:16px;
+  background:linear-gradient(160deg,rgba(245,200,75,.16),rgba(255,253,246,.82) 60%);
+  border:1px solid rgba(211,188,142,.72);}
+.pp-codex-grow-head{display:flex;align-items:center;justify-content:space-between;gap:10px;}
+.pp-codex-grow-head .pp-codex-sec{margin:0;}
+.pp-codex-growth .pp-codex-sec::after{display:none;}
+.pp-codex-grow-badges{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px;}
+.pp-codex-grow-badge{padding:1.5px 7px;border-radius:99px;font-size:9.5px;font-weight:700;color:#8A6A2F;
+  background:rgba(245,200,75,.22);border:1px solid rgba(181,119,49,.3);white-space:nowrap;}
+.pp-codex-grow-days{color:#7A6550;background:rgba(255,253,246,.9);border-color:rgba(211,188,142,.8);}
+.pp-codex-grow-steps{display:flex;flex-wrap:wrap;align-items:center;gap:3px;margin:0;padding:0;list-style:none;}
+.pp-codex-grow-step{display:inline-flex;align-items:center;gap:3px;}
+.pp-codex-grow-pill{padding:3px 7px;border-radius:9px;font-size:10.5px;font-weight:700;color:#3A2E22;
+  background:rgba(255,253,246,.94);border:1px solid rgba(211,188,142,.85);white-space:nowrap;}
+.pp-codex-grow-pill-final{color:#FFFDF6;background:linear-gradient(150deg,#E0B058,#B57731);
+  border-color:rgba(181,119,49,.9);}
+.pp-codex-grow-harvest{font-size:9px;font-weight:700;color:#B57731;letter-spacing:.02em;}
+.pp-codex-grow-step-final{gap:4px;}
+.pp-codex-grow-arrow{font-style:normal;font-size:9px;color:#C0A57C;line-height:1;}
+.pp-codex-grow-note{margin:0;font-size:10px;line-height:1.55;color:#7A6550;}
+.pp-codex-grow-hint{margin:0;font-size:9px;line-height:1.5;color:#A9947C;}
 .pp-codex-gifts{display:flex;flex-direction:column;margin:0;padding:3px 13px;border-radius:16px;
   background:rgba(245,200,75,.1);border:1px solid rgba(211,188,142,.72);}
 .pp-codex-gift{display:grid;grid-template-columns:46px minmax(0,1fr);gap:10px;padding:7px 0;font-size:11.5px;

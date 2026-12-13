@@ -118,7 +118,7 @@ async function main() {
         shopFlowers += 1
         continue
       }
-      acc.set(colorId, { regions: new Set([region]), islands: new Map(), note: '星球野外采集' })
+      acc.set(colorId, { regions: new Set([region]), islands: new Map(), note: '星球花：种子在格连商店购买，第 3 个基础色在露卡树 13 级高山解锁' })
       planetFlowers += 1
     }
   }

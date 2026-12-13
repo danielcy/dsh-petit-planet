@@ -312,6 +312,62 @@ test('有分布数据时渲染区域与星屿，没有时不渲染', () => {
   assert.equal(plain.includes('data-codex-dist='), false)
 })
 
+test('有生长信息时渲染种子到采摘的链路与成熟天数', () => {
+  const grown = {
+    ...catalog,
+    items: [
+      {
+        ...items[0],
+        id: 'fixture:grown',
+        name: '白百合',
+        subcategory: '花',
+        growth: {
+          familyId: 'lily',
+          familyName: '百合',
+          source: 'seed',
+          maturityDays: 2,
+          stages: ['种子', '花苗', '花苞', '花株'],
+          harvest: '采摘',
+          origin: '禾夏',
+          note: '初始花种：格连商店 2 个基础色。',
+        },
+      },
+    ],
+    neighbors: [],
+  }
+
+  const markup = render({ catalog: grown, initial: { view: 'entry', entryId: 'fixture:grown' } })
+  assert.ok(markup.includes('data-codex-growth="seed"'))
+  assert.ok(markup.includes('生长过程'))
+  assert.ok(markup.includes('种子'))
+  assert.ok(markup.includes('花株'))
+  assert.ok(markup.includes('成熟 2 天'))
+  assert.ok(markup.includes('采摘'))
+  assert.ok(markup.includes('格连商店'))
+  assert.ok(markup.includes('图鉴收录的是采摘后的花朵'))
+
+  const hybrid = {
+    ...catalog,
+    items: [
+      {
+        ...items[0],
+        id: 'fixture:hybrid',
+        name: '黑绒百合',
+        subcategory: '花',
+        growth: { ...grown.items[0].growth, source: 'hybrid', maturityDays: 1, stages: ['花苞', '花株'], note: null },
+      },
+    ],
+    neighbors: [],
+  }
+  const hybridMarkup = render({
+    catalog: hybrid,
+    initial: { view: 'entry', entryId: 'fixture:hybrid' },
+  })
+  assert.ok(hybridMarkup.includes('成熟 1 天'))
+  assert.ok(hybridMarkup.includes('杂交获得'))
+  assert.equal(hybridMarkup.includes('种子'), false)
+})
+
 test('没有图标的条目使用品质色块与名称首字兜底', () => {
   const noIcon = {
     ...catalog,

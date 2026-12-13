@@ -1,0 +1,1331 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-13T12:31:01.598Z",
+  "note": "花卉生长过程整理自 BWIKI 花株页面（公测 1.0，2026-12），成熟周期为页面标注值。",
+  "sources": [
+    "https://wiki.biligame.com/xbgd/%E7%BA%A2%E5%86%B0%E5%87%8C%E8%8A%B1",
+    "https://wiki.biligame.com/xbgd/%E7%99%BD%E7%99%BE%E5%90%88",
+    "https://wiki.biligame.com/xbgd/%E6%9D%82%E4%BA%A4"
+  ],
+  "harvest": "采摘",
+  "stages": {
+    "seed": [
+      "种子",
+      "花苗",
+      "花苞",
+      "花株"
+    ],
+    "islet": [
+      "种子",
+      "花苗",
+      "花苞",
+      "花株"
+    ],
+    "hybrid": [
+      "花苞",
+      "花株"
+    ]
+  },
+  "stats": {
+    "entries": 93,
+    "seed": 21,
+    "islet": 21,
+    "hybrid": 51,
+    "families": 14
+  },
+  "entries": {
+    "xinggu:52037": {
+      "familyId": "portulaca",
+      "familyName": "大花马齿苋",
+      "source": "islet",
+      "maturityDays": 2,
+      "stages": [
+        "种子",
+        "花苗",
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "星屿特产",
+      "note": "星海花种：只能探索星海获取，无法在商店批量买种子"
+    },
+    "xinggu:52043": {
+      "familyId": "portulaca",
+      "familyName": "大花马齿苋",
+      "source": "islet",
+      "maturityDays": 2,
+      "stages": [
+        "种子",
+        "花苗",
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "星屿特产",
+      "note": "星海花种：只能探索星海获取，无法在商店批量买种子"
+    },
+    "xinggu:52040": {
+      "familyId": "portulaca",
+      "familyName": "大花马齿苋",
+      "source": "islet",
+      "maturityDays": 2,
+      "stages": [
+        "种子",
+        "花苗",
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "星屿特产",
+      "note": "星海花种：只能探索星海获取，无法在商店批量买种子"
+    },
+    "xinggu:56240": {
+      "familyId": "portulaca",
+      "familyName": "大花马齿苋",
+      "source": "hybrid",
+      "maturityDays": 1,
+      "stages": [
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "星屿特产",
+      "note": "杂交/自交在相邻花床结算，直接长出花苞；成熟比基础色快一天"
+    },
+    "xinggu:56239": {
+      "familyId": "portulaca",
+      "familyName": "大花马齿苋",
+      "source": "hybrid",
+      "maturityDays": 1,
+      "stages": [
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "星屿特产",
+      "note": "杂交/自交在相邻花床结算，直接长出花苞；成熟比基础色快一天"
+    },
+    "xinggu:56241": {
+      "familyId": "portulaca",
+      "familyName": "大花马齿苋",
+      "source": "hybrid",
+      "maturityDays": 1,
+      "stages": [
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "星屿特产",
+      "note": "杂交/自交在相邻花床结算，直接长出花苞；成熟比基础色快一天"
+    },
+    "xinggu:56243": {
+      "familyId": "portulaca",
+      "familyName": "大花马齿苋",
+      "source": "hybrid",
+      "maturityDays": 1,
+      "stages": [
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "星屿特产",
+      "note": "杂交/自交在相邻花床结算，直接长出花苞；成熟比基础色快一天"
+    },
+    "xinggu:56242": {
+      "familyId": "portulaca",
+      "familyName": "大花马齿苋",
+      "source": "hybrid",
+      "maturityDays": 1,
+      "stages": [
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "星屿特产",
+      "note": "杂交/自交在相邻花床结算，直接长出花苞；成熟比基础色快一天"
+    },
+    "xinggu:50213": {
+      "familyId": "stock",
+      "familyName": "紫罗兰",
+      "source": "islet",
+      "maturityDays": 2,
+      "stages": [
+        "种子",
+        "花苗",
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "星屿特产",
+      "note": "星海花种：只能探索星海获取，无法在商店批量买种子"
+    },
+    "xinggu:52058": {
+      "familyId": "stock",
+      "familyName": "紫罗兰",
+      "source": "islet",
+      "maturityDays": 2,
+      "stages": [
+        "种子",
+        "花苗",
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "星屿特产",
+      "note": "星海花种：只能探索星海获取，无法在商店批量买种子"
+    },
+    "xinggu:50211": {
+      "familyId": "stock",
+      "familyName": "紫罗兰",
+      "source": "islet",
+      "maturityDays": 2,
+      "stages": [
+        "种子",
+        "花苗",
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "星屿特产",
+      "note": "星海花种：只能探索星海获取，无法在商店批量买种子"
+    },
+    "xinggu:56218": {
+      "familyId": "stock",
+      "familyName": "紫罗兰",
+      "source": "hybrid",
+      "maturityDays": 1,
+      "stages": [
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "星屿特产",
+      "note": "杂交/自交在相邻花床结算，直接长出花苞；成熟比基础色快一天"
+    },
+    "xinggu:56217": {
+      "familyId": "stock",
+      "familyName": "紫罗兰",
+      "source": "hybrid",
+      "maturityDays": 1,
+      "stages": [
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "星屿特产",
+      "note": "杂交/自交在相邻花床结算，直接长出花苞；成熟比基础色快一天"
+    },
+    "xinggu:56219": {
+      "familyId": "stock",
+      "familyName": "紫罗兰",
+      "source": "hybrid",
+      "maturityDays": 1,
+      "stages": [
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "星屿特产",
+      "note": "杂交/自交在相邻花床结算，直接长出花苞；成熟比基础色快一天"
+    },
+    "xinggu:56220": {
+      "familyId": "stock",
+      "familyName": "紫罗兰",
+      "source": "hybrid",
+      "maturityDays": 1,
+      "stages": [
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "星屿特产",
+      "note": "杂交/自交在相邻花床结算，直接长出花苞；成熟比基础色快一天"
+    },
+    "xinggu:56221": {
+      "familyId": "stock",
+      "familyName": "紫罗兰",
+      "source": "hybrid",
+      "maturityDays": 1,
+      "stages": [
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "星屿特产",
+      "note": "杂交/自交在相邻花床结算，直接长出花苞；成熟比基础色快一天"
+    },
+    "xinggu:52052": {
+      "familyId": "agapanthus",
+      "familyName": "百子莲",
+      "source": "islet",
+      "maturityDays": 2,
+      "stages": [
+        "种子",
+        "花苗",
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "星屿特产",
+      "note": "星海花种：只能探索星海获取，无法在商店批量买种子"
+    },
+    "xinggu:52046": {
+      "familyId": "agapanthus",
+      "familyName": "百子莲",
+      "source": "islet",
+      "maturityDays": 2,
+      "stages": [
+        "种子",
+        "花苗",
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "星屿特产",
+      "note": "星海花种：只能探索星海获取，无法在商店批量买种子"
+    },
+    "xinggu:52049": {
+      "familyId": "agapanthus",
+      "familyName": "百子莲",
+      "source": "islet",
+      "maturityDays": 2,
+      "stages": [
+        "种子",
+        "花苗",
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "星屿特产",
+      "note": "星海花种：只能探索星海获取，无法在商店批量买种子"
+    },
+    "xinggu:56231": {
+      "familyId": "agapanthus",
+      "familyName": "百子莲",
+      "source": "hybrid",
+      "maturityDays": 1,
+      "stages": [
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "星屿特产",
+      "note": "杂交/自交在相邻花床结算，直接长出花苞；成熟比基础色快一天"
+    },
+    "xinggu:56232": {
+      "familyId": "agapanthus",
+      "familyName": "百子莲",
+      "source": "hybrid",
+      "maturityDays": 1,
+      "stages": [
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "星屿特产",
+      "note": "杂交/自交在相邻花床结算，直接长出花苞；成熟比基础色快一天"
+    },
+    "xinggu:56234": {
+      "familyId": "agapanthus",
+      "familyName": "百子莲",
+      "source": "hybrid",
+      "maturityDays": 1,
+      "stages": [
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "星屿特产",
+      "note": "杂交/自交在相邻花床结算，直接长出花苞；成熟比基础色快一天"
+    },
+    "xinggu:56233": {
+      "familyId": "agapanthus",
+      "familyName": "百子莲",
+      "source": "hybrid",
+      "maturityDays": 1,
+      "stages": [
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "星屿特产",
+      "note": "杂交/自交在相邻花床结算，直接长出花苞；成熟比基础色快一天"
+    },
+    "xinggu:52070": {
+      "familyId": "adonis",
+      "familyName": "冰凌花",
+      "source": "islet",
+      "maturityDays": 2,
+      "stages": [
+        "种子",
+        "花苗",
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "星屿特产",
+      "note": "星海花种：只能探索星海获取；整族是 S1 沐雪季限定"
+    },
+    "xinggu:52064": {
+      "familyId": "adonis",
+      "familyName": "冰凌花",
+      "source": "islet",
+      "maturityDays": 2,
+      "stages": [
+        "种子",
+        "花苗",
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "星屿特产",
+      "note": "星海花种：只能探索星海获取；整族是 S1 沐雪季限定"
+    },
+    "xinggu:52067": {
+      "familyId": "adonis",
+      "familyName": "冰凌花",
+      "source": "islet",
+      "maturityDays": 2,
+      "stages": [
+        "种子",
+        "花苗",
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "星屿特产",
+      "note": "星海花种：只能探索星海获取；整族是 S1 沐雪季限定"
+    },
+    "xinggu:56244": {
+      "familyId": "adonis",
+      "familyName": "冰凌花",
+      "source": "hybrid",
+      "maturityDays": 1,
+      "stages": [
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "星屿特产",
+      "note": "杂交/自交在相邻花床结算，直接长出花苞；成熟比基础色快一天"
+    },
+    "xinggu:56245": {
+      "familyId": "adonis",
+      "familyName": "冰凌花",
+      "source": "hybrid",
+      "maturityDays": 1,
+      "stages": [
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "星屿特产",
+      "note": "杂交/自交在相邻花床结算，直接长出花苞；成熟比基础色快一天"
+    },
+    "xinggu:56246": {
+      "familyId": "adonis",
+      "familyName": "冰凌花",
+      "source": "hybrid",
+      "maturityDays": 1,
+      "stages": [
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "星屿特产",
+      "note": "杂交/自交在相邻花床结算，直接长出花苞；成熟比基础色快一天"
+    },
+    "xinggu:56247": {
+      "familyId": "adonis",
+      "familyName": "冰凌花",
+      "source": "hybrid",
+      "maturityDays": 1,
+      "stages": [
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "星屿特产",
+      "note": "杂交/自交在相邻花床结算，直接长出花苞；成熟比基础色快一天"
+    },
+    "xinggu:50215": {
+      "familyId": "bellflower",
+      "familyName": "风铃草",
+      "source": "islet",
+      "maturityDays": 2,
+      "stages": [
+        "种子",
+        "花苗",
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "星屿特产",
+      "note": "星海花种：只能探索星海获取，无法在商店批量买种子"
+    },
+    "xinggu:52061": {
+      "familyId": "bellflower",
+      "familyName": "风铃草",
+      "source": "islet",
+      "maturityDays": 2,
+      "stages": [
+        "种子",
+        "花苗",
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "星屿特产",
+      "note": "星海花种：只能探索星海获取，无法在商店批量买种子"
+    },
+    "xinggu:50217": {
+      "familyId": "bellflower",
+      "familyName": "风铃草",
+      "source": "islet",
+      "maturityDays": 2,
+      "stages": [
+        "种子",
+        "花苗",
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "星屿特产",
+      "note": "星海花种：只能探索星海获取，无法在商店批量买种子"
+    },
+    "xinggu:56214": {
+      "familyId": "bellflower",
+      "familyName": "风铃草",
+      "source": "hybrid",
+      "maturityDays": 1,
+      "stages": [
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "星屿特产",
+      "note": "杂交/自交在相邻花床结算，直接长出花苞；成熟比基础色快一天"
+    },
+    "xinggu:56213": {
+      "familyId": "bellflower",
+      "familyName": "风铃草",
+      "source": "hybrid",
+      "maturityDays": 1,
+      "stages": [
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "星屿特产",
+      "note": "杂交/自交在相邻花床结算，直接长出花苞；成熟比基础色快一天"
+    },
+    "xinggu:56215": {
+      "familyId": "bellflower",
+      "familyName": "风铃草",
+      "source": "hybrid",
+      "maturityDays": 1,
+      "stages": [
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "星屿特产",
+      "note": "杂交/自交在相邻花床结算，直接长出花苞；成熟比基础色快一天"
+    },
+    "xinggu:56216": {
+      "familyId": "bellflower",
+      "familyName": "风铃草",
+      "source": "hybrid",
+      "maturityDays": 1,
+      "stages": [
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "星屿特产",
+      "note": "杂交/自交在相邻花床结算，直接长出花苞；成熟比基础色快一天"
+    },
+    "xinggu:52028": {
+      "familyId": "canna",
+      "familyName": "美人蕉",
+      "source": "islet",
+      "maturityDays": 2,
+      "stages": [
+        "种子",
+        "花苗",
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "塔法",
+      "note": "星海花种：只能探索星海获取，无法在商店批量买种子"
+    },
+    "xinggu:52034": {
+      "familyId": "canna",
+      "familyName": "美人蕉",
+      "source": "islet",
+      "maturityDays": 2,
+      "stages": [
+        "种子",
+        "花苗",
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "塔法",
+      "note": "星海花种：只能探索星海获取，无法在商店批量买种子"
+    },
+    "xinggu:52031": {
+      "familyId": "canna",
+      "familyName": "美人蕉",
+      "source": "islet",
+      "maturityDays": 2,
+      "stages": [
+        "种子",
+        "花苗",
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "塔法",
+      "note": "星海花种：只能探索星海获取，无法在商店批量买种子"
+    },
+    "xinggu:56235": {
+      "familyId": "canna",
+      "familyName": "美人蕉",
+      "source": "hybrid",
+      "maturityDays": 1,
+      "stages": [
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "星屿特产",
+      "note": "杂交/自交在相邻花床结算，直接长出花苞；成熟比基础色快一天"
+    },
+    "xinggu:56236": {
+      "familyId": "canna",
+      "familyName": "美人蕉",
+      "source": "hybrid",
+      "maturityDays": 1,
+      "stages": [
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "星屿特产",
+      "note": "杂交/自交在相邻花床结算，直接长出花苞；成熟比基础色快一天"
+    },
+    "xinggu:56237": {
+      "familyId": "canna",
+      "familyName": "美人蕉",
+      "source": "hybrid",
+      "maturityDays": 1,
+      "stages": [
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "星屿特产",
+      "note": "杂交/自交在相邻花床结算，直接长出花苞；成熟比基础色快一天"
+    },
+    "xinggu:56238": {
+      "familyId": "canna",
+      "familyName": "美人蕉",
+      "source": "hybrid",
+      "maturityDays": 1,
+      "stages": [
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "星屿特产",
+      "note": "杂交/自交在相邻花床结算，直接长出花苞；成熟比基础色快一天"
+    },
+    "xinggu:50209": {
+      "familyId": "dahlia",
+      "familyName": "小丽花",
+      "source": "islet",
+      "maturityDays": 2,
+      "stages": [
+        "种子",
+        "花苗",
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "星屿特产",
+      "note": "星海花种：只能探索星海获取，无法在商店批量买种子"
+    },
+    "xinggu:50207": {
+      "familyId": "dahlia",
+      "familyName": "小丽花",
+      "source": "islet",
+      "maturityDays": 2,
+      "stages": [
+        "种子",
+        "花苗",
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "星屿特产",
+      "note": "星海花种：只能探索星海获取，无法在商店批量买种子"
+    },
+    "xinggu:52055": {
+      "familyId": "dahlia",
+      "familyName": "小丽花",
+      "source": "islet",
+      "maturityDays": 2,
+      "stages": [
+        "种子",
+        "花苗",
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "星屿特产",
+      "note": "星海花种：只能探索星海获取，无法在商店批量买种子"
+    },
+    "xinggu:56209": {
+      "familyId": "dahlia",
+      "familyName": "小丽花",
+      "source": "hybrid",
+      "maturityDays": 1,
+      "stages": [
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "星屿特产",
+      "note": "杂交/自交在相邻花床结算，直接长出花苞；成熟比基础色快一天"
+    },
+    "xinggu:56210": {
+      "familyId": "dahlia",
+      "familyName": "小丽花",
+      "source": "hybrid",
+      "maturityDays": 1,
+      "stages": [
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "星屿特产",
+      "note": "杂交/自交在相邻花床结算，直接长出花苞；成熟比基础色快一天"
+    },
+    "xinggu:56212": {
+      "familyId": "dahlia",
+      "familyName": "小丽花",
+      "source": "hybrid",
+      "maturityDays": 1,
+      "stages": [
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "星屿特产",
+      "note": "杂交/自交在相邻花床结算，直接长出花苞；成熟比基础色快一天"
+    },
+    "xinggu:56211": {
+      "familyId": "dahlia",
+      "familyName": "小丽花",
+      "source": "hybrid",
+      "maturityDays": 1,
+      "stages": [
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "星屿特产",
+      "note": "杂交/自交在相邻花床结算，直接长出花苞；成熟比基础色快一天"
+    },
+    "xinggu:52073": {
+      "familyId": "petunia",
+      "familyName": "矮牵牛",
+      "source": "seed",
+      "maturityDays": 2,
+      "stages": [
+        "种子",
+        "花苗",
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": null,
+      "note": "来源待核对；基础色可在格连商店买到"
+    },
+    "xinggu:52076": {
+      "familyId": "petunia",
+      "familyName": "矮牵牛",
+      "source": "seed",
+      "maturityDays": 2,
+      "stages": [
+        "种子",
+        "花苗",
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": null,
+      "note": "来源待核对；基础色可在格连商店买到"
+    },
+    "xinggu:52079": {
+      "familyId": "petunia",
+      "familyName": "矮牵牛",
+      "source": "seed",
+      "maturityDays": 2,
+      "stages": [
+        "种子",
+        "花苗",
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": null,
+      "note": "来源待核对；基础色可在格连商店买到"
+    },
+    "xinggu:56249": {
+      "familyId": "petunia",
+      "familyName": "矮牵牛",
+      "source": "hybrid",
+      "maturityDays": 1,
+      "stages": [
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": null,
+      "note": "杂交/自交在相邻花床结算，直接长出花苞；成熟比基础色快一天"
+    },
+    "xinggu:56248": {
+      "familyId": "petunia",
+      "familyName": "矮牵牛",
+      "source": "hybrid",
+      "maturityDays": 1,
+      "stages": [
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": null,
+      "note": "杂交/自交在相邻花床结算，直接长出花苞；成熟比基础色快一天"
+    },
+    "xinggu:56250": {
+      "familyId": "petunia",
+      "familyName": "矮牵牛",
+      "source": "hybrid",
+      "maturityDays": 1,
+      "stages": [
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": null,
+      "note": "杂交/自交在相邻花床结算，直接长出花苞；成熟比基础色快一天"
+    },
+    "xinggu:50195": {
+      "familyId": "lily",
+      "familyName": "百合",
+      "source": "seed",
+      "maturityDays": 2,
+      "stages": [
+        "种子",
+        "花苗",
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "禾夏",
+      "note": "初始花种：格连商店 2 个基础色，第 3 色在露卡树 13 级高山；同星系好友星球也能买"
+    },
+    "xinggu:50197": {
+      "familyId": "lily",
+      "familyName": "百合",
+      "source": "seed",
+      "maturityDays": 2,
+      "stages": [
+        "种子",
+        "花苗",
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "禾夏",
+      "note": "初始花种：格连商店 2 个基础色，第 3 色在露卡树 13 级高山；同星系好友星球也能买"
+    },
+    "xinggu:50304": {
+      "familyId": "lily",
+      "familyName": "百合",
+      "source": "seed",
+      "maturityDays": 2,
+      "stages": [
+        "种子",
+        "花苗",
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "禾夏",
+      "note": "初始花种：格连商店 2 个基础色，第 3 色在露卡树 13 级高山；同星系好友星球也能买"
+    },
+    "xinggu:56200": {
+      "familyId": "lily",
+      "familyName": "百合",
+      "source": "hybrid",
+      "maturityDays": 1,
+      "stages": [
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "禾夏",
+      "note": "杂交/自交在相邻花床结算，直接长出花苞；成熟比基础色快一天"
+    },
+    "xinggu:56201": {
+      "familyId": "lily",
+      "familyName": "百合",
+      "source": "hybrid",
+      "maturityDays": 1,
+      "stages": [
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "禾夏",
+      "note": "杂交/自交在相邻花床结算，直接长出花苞；成熟比基础色快一天"
+    },
+    "xinggu:56202": {
+      "familyId": "lily",
+      "familyName": "百合",
+      "source": "hybrid",
+      "maturityDays": 1,
+      "stages": [
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "禾夏",
+      "note": "杂交/自交在相邻花床结算，直接长出花苞；成熟比基础色快一天"
+    },
+    "xinggu:50199": {
+      "familyId": "daisy",
+      "familyName": "雏菊",
+      "source": "seed",
+      "maturityDays": 2,
+      "stages": [
+        "种子",
+        "花苗",
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "禾夏",
+      "note": "初始花种：格连商店 2 个基础色，第 3 色在露卡树 13 级高山；同星系好友星球也能买"
+    },
+    "xinggu:50203": {
+      "familyId": "daisy",
+      "familyName": "雏菊",
+      "source": "seed",
+      "maturityDays": 2,
+      "stages": [
+        "种子",
+        "花苗",
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "禾夏",
+      "note": "初始花种：格连商店 2 个基础色，第 3 色在露卡树 13 级高山；同星系好友星球也能买"
+    },
+    "xinggu:50306": {
+      "familyId": "daisy",
+      "familyName": "雏菊",
+      "source": "seed",
+      "maturityDays": 2,
+      "stages": [
+        "种子",
+        "花苗",
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "禾夏",
+      "note": "初始花种：格连商店 2 个基础色，第 3 色在露卡树 13 级高山；同星系好友星球也能买"
+    },
+    "xinggu:56204": {
+      "familyId": "daisy",
+      "familyName": "雏菊",
+      "source": "hybrid",
+      "maturityDays": 1,
+      "stages": [
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "禾夏",
+      "note": "杂交/自交在相邻花床结算，直接长出花苞；成熟比基础色快一天"
+    },
+    "xinggu:56203": {
+      "familyId": "daisy",
+      "familyName": "雏菊",
+      "source": "hybrid",
+      "maturityDays": 1,
+      "stages": [
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "禾夏",
+      "note": "杂交/自交在相邻花床结算，直接长出花苞；成熟比基础色快一天"
+    },
+    "xinggu:56205": {
+      "familyId": "daisy",
+      "familyName": "雏菊",
+      "source": "hybrid",
+      "maturityDays": 1,
+      "stages": [
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "禾夏",
+      "note": "杂交/自交在相邻花床结算，直接长出花苞；成熟比基础色快一天"
+    },
+    "xinggu:52013": {
+      "familyId": "protea",
+      "familyName": "帝王花",
+      "source": "seed",
+      "maturityDays": 2,
+      "stages": [
+        "种子",
+        "花苗",
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "塔法",
+      "note": "初始花种：格连商店 2 个基础色，第 3 色在露卡树 13 级高山；同星系好友星球也能买"
+    },
+    "xinggu:52016": {
+      "familyId": "protea",
+      "familyName": "帝王花",
+      "source": "seed",
+      "maturityDays": 2,
+      "stages": [
+        "种子",
+        "花苗",
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "塔法",
+      "note": "初始花种：格连商店 2 个基础色，第 3 色在露卡树 13 级高山；同星系好友星球也能买"
+    },
+    "xinggu:52010": {
+      "familyId": "protea",
+      "familyName": "帝王花",
+      "source": "seed",
+      "maturityDays": 2,
+      "stages": [
+        "种子",
+        "花苗",
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "塔法",
+      "note": "初始花种：格连商店 2 个基础色，第 3 色在露卡树 13 级高山；同星系好友星球也能买"
+    },
+    "xinggu:56226": {
+      "familyId": "protea",
+      "familyName": "帝王花",
+      "source": "hybrid",
+      "maturityDays": 1,
+      "stages": [
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "塔法",
+      "note": "杂交/自交在相邻花床结算，直接长出花苞；成熟比基础色快一天"
+    },
+    "xinggu:56225": {
+      "familyId": "protea",
+      "familyName": "帝王花",
+      "source": "hybrid",
+      "maturityDays": 1,
+      "stages": [
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "塔法",
+      "note": "杂交/自交在相邻花床结算，直接长出花苞；成熟比基础色快一天"
+    },
+    "xinggu:56227": {
+      "familyId": "protea",
+      "familyName": "帝王花",
+      "source": "hybrid",
+      "maturityDays": 1,
+      "stages": [
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "塔法",
+      "note": "杂交/自交在相邻花床结算，直接长出花苞；成熟比基础色快一天"
+    },
+    "xinggu:52001": {
+      "familyId": "sunflower",
+      "familyName": "向日葵",
+      "source": "seed",
+      "maturityDays": 2,
+      "stages": [
+        "种子",
+        "花苗",
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "塔法",
+      "note": "初始花种：格连商店 2 个基础色，第 3 色在露卡树 13 级高山；同星系好友星球也能买"
+    },
+    "xinggu:52004": {
+      "familyId": "sunflower",
+      "familyName": "向日葵",
+      "source": "seed",
+      "maturityDays": 2,
+      "stages": [
+        "种子",
+        "花苗",
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "塔法",
+      "note": "初始花种：格连商店 2 个基础色，第 3 色在露卡树 13 级高山；同星系好友星球也能买"
+    },
+    "xinggu:52007": {
+      "familyId": "sunflower",
+      "familyName": "向日葵",
+      "source": "seed",
+      "maturityDays": 2,
+      "stages": [
+        "种子",
+        "花苗",
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "塔法",
+      "note": "初始花种：格连商店 2 个基础色，第 3 色在露卡树 13 级高山；同星系好友星球也能买"
+    },
+    "xinggu:56222": {
+      "familyId": "sunflower",
+      "familyName": "向日葵",
+      "source": "hybrid",
+      "maturityDays": 1,
+      "stages": [
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "塔法",
+      "note": "杂交/自交在相邻花床结算，直接长出花苞；成熟比基础色快一天"
+    },
+    "xinggu:56223": {
+      "familyId": "sunflower",
+      "familyName": "向日葵",
+      "source": "hybrid",
+      "maturityDays": 1,
+      "stages": [
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "塔法",
+      "note": "杂交/自交在相邻花床结算，直接长出花苞；成熟比基础色快一天"
+    },
+    "xinggu:56224": {
+      "familyId": "sunflower",
+      "familyName": "向日葵",
+      "source": "hybrid",
+      "maturityDays": 1,
+      "stages": [
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "塔法",
+      "note": "杂交/自交在相邻花床结算，直接长出花苞；成熟比基础色快一天"
+    },
+    "xinggu:50201": {
+      "familyId": "rose",
+      "familyName": "月季",
+      "source": "seed",
+      "maturityDays": 2,
+      "stages": [
+        "种子",
+        "花苗",
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "禾夏",
+      "note": "初始花种：格连商店 2 个基础色，第 3 色在露卡树 13 级高山；同星系好友星球也能买"
+    },
+    "xinggu:50205": {
+      "familyId": "rose",
+      "familyName": "月季",
+      "source": "seed",
+      "maturityDays": 2,
+      "stages": [
+        "种子",
+        "花苗",
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "禾夏",
+      "note": "初始花种：格连商店 2 个基础色，第 3 色在露卡树 13 级高山；同星系好友星球也能买"
+    },
+    "xinggu:50308": {
+      "familyId": "rose",
+      "familyName": "月季",
+      "source": "seed",
+      "maturityDays": 2,
+      "stages": [
+        "种子",
+        "花苗",
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "禾夏",
+      "note": "初始花种：格连商店 2 个基础色，第 3 色在露卡树 13 级高山；同星系好友星球也能买"
+    },
+    "xinggu:56207": {
+      "familyId": "rose",
+      "familyName": "月季",
+      "source": "hybrid",
+      "maturityDays": 1,
+      "stages": [
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "禾夏",
+      "note": "杂交/自交在相邻花床结算，直接长出花苞；成熟比基础色快一天"
+    },
+    "xinggu:56206": {
+      "familyId": "rose",
+      "familyName": "月季",
+      "source": "hybrid",
+      "maturityDays": 1,
+      "stages": [
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "禾夏",
+      "note": "杂交/自交在相邻花床结算，直接长出花苞；成熟比基础色快一天"
+    },
+    "xinggu:56208": {
+      "familyId": "rose",
+      "familyName": "月季",
+      "source": "hybrid",
+      "maturityDays": 1,
+      "stages": [
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "禾夏",
+      "note": "杂交/自交在相邻花床结算，直接长出花苞；成熟比基础色快一天"
+    },
+    "xinggu:52025": {
+      "familyId": "amaryllis",
+      "familyName": "朱顶红",
+      "source": "seed",
+      "maturityDays": 2,
+      "stages": [
+        "种子",
+        "花苗",
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "塔法",
+      "note": "初始花种：格连商店 2 个基础色，第 3 色在露卡树 13 级高山；同星系好友星球也能买"
+    },
+    "xinggu:52022": {
+      "familyId": "amaryllis",
+      "familyName": "朱顶红",
+      "source": "seed",
+      "maturityDays": 2,
+      "stages": [
+        "种子",
+        "花苗",
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "塔法",
+      "note": "初始花种：格连商店 2 个基础色，第 3 色在露卡树 13 级高山；同星系好友星球也能买"
+    },
+    "xinggu:52019": {
+      "familyId": "amaryllis",
+      "familyName": "朱顶红",
+      "source": "seed",
+      "maturityDays": 2,
+      "stages": [
+        "种子",
+        "花苗",
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "塔法",
+      "note": "初始花种：格连商店 2 个基础色，第 3 色在露卡树 13 级高山；同星系好友星球也能买"
+    },
+    "xinggu:56229": {
+      "familyId": "amaryllis",
+      "familyName": "朱顶红",
+      "source": "hybrid",
+      "maturityDays": 1,
+      "stages": [
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "塔法",
+      "note": "杂交/自交在相邻花床结算，直接长出花苞；成熟比基础色快一天"
+    },
+    "xinggu:56228": {
+      "familyId": "amaryllis",
+      "familyName": "朱顶红",
+      "source": "hybrid",
+      "maturityDays": 1,
+      "stages": [
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "塔法",
+      "note": "杂交/自交在相邻花床结算，直接长出花苞；成熟比基础色快一天"
+    },
+    "xinggu:56230": {
+      "familyId": "amaryllis",
+      "familyName": "朱顶红",
+      "source": "hybrid",
+      "maturityDays": 1,
+      "stages": [
+        "花苞",
+        "花株"
+      ],
+      "harvest": "采摘",
+      "origin": "塔法",
+      "note": "杂交/自交在相邻花床结算，直接长出花苞；成熟比基础色快一天"
+    }
+  }
+}

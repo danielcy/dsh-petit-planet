@@ -28,7 +28,9 @@
     "test": "node --test test/*.test.mjs",
     "catalog": "node tools/build-catalog.mjs",
     "build:flowers": "node tools/build-flowers.mjs",
-    "build:locations": "node tools/build-locations.mjs"
+    "build:locations": "node tools/build-locations.mjs",
+    "build:growth": "node tools/build-growth.mjs",
+    "build:data": "node tools/build-catalog.mjs && node tools/build-flowers.mjs && node tools/build-locations.mjs && node tools/build-growth.mjs"
   },
   "dsh": {
     "bundle": {

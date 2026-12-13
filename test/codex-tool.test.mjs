@@ -81,6 +81,23 @@ test('entry appends 分布 when the snapshot carries locations', async () => {
   assert.match(text, /分布：沐雪季；2 座星屿：松泉屿、雪原屿/)
 })
 
+test('entry appends 生长 when the snapshot carries growth', async () => {
+  const growth = JSON.parse(await readFile(new URL('../data/growth.json', import.meta.url), 'utf8'))
+  const items = catalog.items.map((item) =>
+    growth.entries[item.id] ? { ...item, growth: growth.entries[item.id] } : item,
+  )
+  const local = Object.fromEntries(
+    createCodexTools({ store: { load: async () => ({ catalog: { ...catalog, items }, etag: '"g"' }) }, log: silent })
+      .map((tool) => [tool.name, tool]),
+  )
+  const lily = await local.planet_codex_entry.execute({ name: '白百合' })
+  assert.match(lily, /生长：种子 → 花苗 → 花苞 → 花株 → 采摘（星球花种子，成熟 2 天）/)
+  assert.match(lily, /来源：.*格连商店/)
+
+  const hybrid = await local.planet_codex_entry.execute({ name: '黑绒百合' })
+  assert.match(hybrid, /生长：花苞 → 花株 → 采摘（杂交，成熟 1 天）/)
+})
+
 test('ambiguous and missing names stay actionable', async () => {
   const partial = resolveEntry(catalog, '苹果')
   assert.equal(partial.entry, null)

@@ -16,6 +16,7 @@ import { createApiHandler } from '../src/host/routes.js'
 const CATALOG_URL = `${ROUTE_PREFIX}/catalog`
 const CATALOG_PATH = new URL('../data/catalog.json', import.meta.url)
 const LOCATIONS_PATH = new URL('../data/locations.json', import.meta.url)
+const GROWTH_PATH = new URL('../data/growth.json', import.meta.url)
 
 function createReq({ method = 'GET', url = CATALOG_URL, headers = {} } = {}) {
   return { method, url, headers }
@@ -74,7 +75,8 @@ test('GET /catalog 返回 200、完整快照与可缓存头', async () => {
 
   const { size } = await stat(CATALOG_PATH)
   const { size: locationsSize } = await stat(LOCATIONS_PATH)
-  assert.equal(res.getHeader('etag'), `"pp-catalog-1-${size}-${locationsSize}"`)
+  const { size: growthSize } = await stat(GROWTH_PATH)
+  assert.equal(res.getHeader('etag'), `"pp-catalog-1-${size}-${locationsSize}-g${growthSize}"`)
 
   const body = JSON.parse(res.body)
   assert.equal(body.ok, true)
@@ -92,12 +94,22 @@ test('GET /catalog 返回 200、完整快照与可缓存头', async () => {
   assert.ok(Number.isInteger(done?.fields.ms) && done.fields.ms >= 0)
 
   const served = collector.events.find((event) => event.event === 'catalog.served')
-  assert.deepEqual(served?.fields, { etag: `"pp-catalog-1-${size}-${locationsSize}"`, items: 2186 })
+  assert.deepEqual(served?.fields, {
+    etag: `"pp-catalog-1-${size}-${locationsSize}-g${growthSize}"`,
+    items: 2186,
+  })
 
   const flower = body.catalog.items.find((item) => item.name === '白冰凌花')
   assert.deepEqual(flower?.locations?.regions, ['沐雪季'])
   assert.ok(flower.locations.islands.length >= 3)
   assert.equal(body.catalog.locationsNote.includes('社区整理'), true)
+  assert.equal(typeof body.catalog.growthNote, 'string')
+  const lily = body.catalog.items.find((item) => item.name === '白百合')
+  assert.equal(lily?.growth?.familyName, '百合')
+  assert.equal(lily?.growth?.maturityDays, 2)
+  const hybrid = body.catalog.items.find((item) => item.name === '黑绒百合')
+  assert.equal(hybrid?.growth?.source, 'hybrid')
+  assert.deepEqual(hybrid?.growth?.stages, ['花苞', '花株'])
 })
 
 test('if-none-match 命中时返回 304 且无 body', async () => {
