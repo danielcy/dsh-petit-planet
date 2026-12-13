@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url'
 
 import { bindWithCookie } from './binding.js'
 import { createCatalogStore } from './catalog.js'
+import { countRecipes, createFlowerStore } from './flower-store.js'
 import { formatCookie } from './cookie.js'
 import { loadArchive } from './archive.js'
 import { ASSET_PREFIX, ROUTE_PREFIX } from './constants.js'
@@ -49,13 +50,14 @@ function sendError(res, error) {
 }
 
 /**
- * The catalog is the one cacheable payload: it is a committed snapshot, not
- * account data, so it gets an ETag instead of the default `no-store`.
+ * Committed snapshots (catalog, flowers) are the cacheable payloads: they are
+ * build artifacts, not account data, so they get an ETag instead of the default
+ * `no-store`.
  * @param {import('node:http').ServerResponse} res
  * @param {unknown} payload
  * @param {string} etag
  */
-function sendCatalogJson(res, payload, etag) {
+function sendSnapshotJson(res, payload, etag) {
   res.statusCode = 200
   res.setHeader('content-type', 'application/json; charset=utf-8')
   res.setHeader('etag', etag)
@@ -101,6 +103,8 @@ async function readJsonBody(req) {
  *   passport?: ReturnType<typeof createPassport>,
  *   catalogFile?: string | URL,
  *   catalogStore?: ReturnType<typeof createCatalogStore>,
+ *   flowerFile?: string | URL,
+ *   flowerStore?: ReturnType<typeof createFlowerStore>,
  *   log?: {info: Function, warn: Function, error: Function},
  * }} runtime
  */
@@ -109,6 +113,8 @@ export function createApiHandler(ctx, runtime) {
   const passport = runtime.passport ?? createPassport({ deviceId: runtime.deviceId, log })
   const catalogStore =
     runtime.catalogStore ?? createCatalogStore({ filePath: runtime.catalogFile, log: handlerLog })
+  const flowerStore =
+    runtime.flowerStore ?? createFlowerStore({ filePath: runtime.flowerFile, log: handlerLog })
 
   /**
    * @param {import('node:http').IncomingMessage} req
@@ -174,7 +180,28 @@ export function createApiHandler(ctx, runtime) {
           etag,
           items: Array.isArray(catalog?.items) ? catalog.items.length : 0,
         })
-        sendCatalogJson(res, { ok: true, catalog }, etag)
+        sendSnapshotJson(res, { ok: true, catalog }, etag)
+        return true
+      }
+
+      // Also binding-independent: every account sees the same flower snapshot.
+      if (route === 'flowers' && req.method === 'GET') {
+        const { flowers, etag } = await flowerStore.load()
+        if (etagMatches(req, etag)) {
+          handlerLog.info('flowers.not_modified', { etag })
+          res.statusCode = 304
+          res.setHeader('etag', etag)
+          res.setHeader('cache-control', 'private, max-age=300')
+          res.end()
+          return true
+        }
+        handlerLog.info('flowers.served', {
+          etag,
+          families: Array.isArray(flowers?.families) ? flowers.families.length : 0,
+          colors: Array.isArray(flowers?.colors) ? flowers.colors.length : 0,
+          recipes: countRecipes(flowers),
+        })
+        sendSnapshotJson(res, { ok: true, flowers }, etag)
         return true
       }
 

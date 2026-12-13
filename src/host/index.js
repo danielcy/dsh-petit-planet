@@ -5,6 +5,8 @@ import { randomUUID } from 'node:crypto'
 import { ASSET_PREFIX, PLUGIN_ID, ROUTE_PREFIX } from './constants.js'
 import { createCatalogStore } from './catalog.js'
 import { registerCodexTools } from './codex-tool.js'
+import { createFlowerStore } from './flower-store.js'
+import { registerFlowerTools } from './flower-tool.js'
 import { log } from './log.js'
 import { createApiHandler, createAssetHandler } from './routes.js'
 
@@ -17,7 +19,8 @@ export const inject = ['webServer', 'credentials', 'tools']
 export function apply(ctx) {
   const deviceId = randomUUID()
   const catalogStore = createCatalogStore({ log })
-  const api = createApiHandler(ctx, { deviceId, catalogStore })
+  const flowerStore = createFlowerStore({ log })
+  const api = createApiHandler(ctx, { deviceId, catalogStore, flowerStore })
   const assets = createAssetHandler(ctx)
 
   ctx.effect(
@@ -42,6 +45,7 @@ export function apply(ctx) {
   )
 
   ctx.effect(() => registerCodexTools(ctx, { store: catalogStore }), 'petit-planet: codex tools')
+  ctx.effect(() => registerFlowerTools(ctx, { store: flowerStore }), 'petit-planet: flower tools')
 
   log.info('plugin.ready', { route: ROUTE_PREFIX, assets: ASSET_PREFIX })
 }
