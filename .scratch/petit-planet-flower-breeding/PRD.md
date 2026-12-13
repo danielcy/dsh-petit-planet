@@ -1,6 +1,6 @@
 # PRD：攻略 tab 与鲜花杂交
 
-Status: needs-triage
+Status: implemented
 Feature-Slug: petit-planet-flower-breeding
 
 ## Problem Statement

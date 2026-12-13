@@ -12,7 +12,7 @@ import type { MouseEvent, ReactNode } from 'react'
 import { TIERS, TIER_LABELS, chainFor } from '../../shared/flower-guide.js'
 import { initialOf } from '../theme.js'
 import type { FlowerColor, FlowerFamily, FlowerSnapshot } from './flower-styles.js'
-import { FlowerStyles } from './flower-styles.js'
+import { FlowerImg, FlowerStyles } from './flower-styles.js'
 
 /**
  * Every id on the breeding chain to `colorId`: each result plus both parents,
@@ -69,19 +69,15 @@ function ParentPill(props: { color: FlowerColor | undefined; id: string }): Reac
   const { color, id } = props
   return (
     <span className="pp-flower-parent">
-      {color?.icon ? (
-        <img
-          className="pp-flower-parentimg"
-          src={color.icon}
-          alt=""
-          loading="lazy"
-          referrerPolicy="no-referrer"
-        />
-      ) : (
-        <span className="pp-flower-parentimg" aria-hidden="true">
-          {initialOf(color?.name ?? id)}
-        </span>
-      )}
+      <FlowerImg
+        className="pp-flower-parentimg"
+        src={color?.icon}
+        fallback={(
+          <span className="pp-flower-parentimg" aria-hidden="true">
+            {initialOf(color?.name ?? id)}
+          </span>
+        )}
+      />
       <span className="pp-flower-parentname">{color?.name ?? id}</span>
     </span>
   )
@@ -113,16 +109,13 @@ function ColorCard(props: {
     >
       {isSelf ? <span className="pp-flower-tag">自交</span> : null}
       <span className="pp-flower-cardimg">
-        {color.icon ? (
-          <img
-            src={color.icon}
-            alt={color.name}
-            loading="lazy"
-            referrerPolicy="no-referrer"
-          />
-        ) : (
-          <span className="pp-flower-imgfb" aria-hidden="true">{initialOf(color.name)}</span>
-        )}
+        <FlowerImg
+          src={color.icon}
+          alt={color.name}
+          fallback={(
+            <span className="pp-flower-imgfb" aria-hidden="true">{initialOf(color.name)}</span>
+          )}
+        />
       </span>
       <span className="pp-flower-cardname">{color.name}</span>
       {color.tier === 'base' ? (

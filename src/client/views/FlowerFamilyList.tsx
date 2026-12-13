@@ -11,6 +11,7 @@ import type { ReactNode } from 'react'
 
 import { initialOf } from '../theme.js'
 import type { FlowerColor, FlowerFamily, FlowerSnapshot } from './flower-styles.js'
+import { FlowerImg } from './flower-styles.js'
 import { FlowerStyles } from './flower-styles.js'
 
 const RULES_TITLE = '怎么杂交 · 同种相邻、留空位、每天浇水'
@@ -141,19 +142,15 @@ export function FlowerFamilyList({
                   data-flower-colors={count}
                   onClick={() => onPickFamily(family.id)}
                 >
-                  {thumb?.icon ? (
-                    <img
-                      className="pp-flower-family-icon"
-                      src={thumb.icon}
-                      alt=""
-                      loading="lazy"
-                      referrerPolicy="no-referrer"
-                    />
-                  ) : (
-                    <span className="pp-flower-family-iconfb" aria-hidden="true">
-                      {initialOf(family.name)}
-                    </span>
-                  )}
+                  <FlowerImg
+                    className="pp-flower-family-icon"
+                    src={thumb?.icon}
+                    fallback={(
+                      <span className="pp-flower-family-iconfb" aria-hidden="true">
+                        {initialOf(family.name)}
+                      </span>
+                    )}
+                  />
                   <span className="pp-flower-family-main">
                     <span className="pp-flower-family-name">{family.name}</span>
                     <span className="pp-flower-family-count">{count} 色</span>

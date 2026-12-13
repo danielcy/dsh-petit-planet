@@ -7,6 +7,7 @@
  * view can include it without coordinating with its parent.
  */
 
+import { useState } from 'react'
 import type { ReactNode } from 'react'
 
 import { C } from '../theme.js'
@@ -39,6 +40,31 @@ export interface FlowerFamily {
 export interface FlowerSnapshot {
   families: FlowerFamily[]
   colors: FlowerColor[]
+}
+
+/**
+ * A flower icon from the community CDN. The whole snapshot points at one
+ * third-party host, so a failed request must degrade to the quality-colored
+ * fallback instead of leaving a broken image in the layout.
+ */
+export function FlowerImg(props: {
+  src?: string
+  alt?: string
+  className?: string
+  fallback: ReactNode
+}): ReactNode {
+  const [failed, setFailed] = useState(false)
+  if (!props.src || failed) return <>{props.fallback}</>
+  return (
+    <img
+      className={props.className}
+      src={props.src}
+      alt={props.alt ?? ''}
+      loading="lazy"
+      referrerPolicy="no-referrer"
+      onError={() => setFailed(true)}
+    />
+  )
 }
 
 export function FlowerStyles(): ReactNode {
