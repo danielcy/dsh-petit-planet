@@ -32,7 +32,6 @@ export interface PanelProps {
 export function Panel({}: PanelProps): ReactNode {
   const [status, setStatus] = useState<Status>('checking')
   const [archive, setArchive] = useState<ArchiveView | null>(null)
-  const [account, setAccount] = useState<AccountView | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -48,7 +47,6 @@ export function Panel({}: PanelProps): ReactNode {
     if (!result.ok) {
       if (result.error.kind === 'auth') {
         setStatus('unbound')
-        setAccount(null)
         setArchive(null)
         return
       }
@@ -57,7 +55,6 @@ export function Panel({}: PanelProps): ReactNode {
       return
     }
     setArchive(result.archive)
-    setAccount(result.archive.account)
     setStatus('ready')
   }, [])
 
@@ -88,7 +85,6 @@ export function Panel({}: PanelProps): ReactNode {
         setStatus('unbound')
         return
       }
-      setAccount(result.account ?? null)
       await loadArchive()
     })()
     return () => {
@@ -110,8 +106,7 @@ export function Panel({}: PanelProps): ReactNode {
   }, [archive, catalog])
 
   const handleBound = useCallback(
-    (next: AccountView) => {
-      setAccount(next)
+    (_next: AccountView) => {
       void loadArchive()
     },
     [loadArchive],
@@ -121,7 +116,6 @@ export function Panel({}: PanelProps): ReactNode {
     setBusy(true)
     await api.logout()
     setBusy(false)
-    setAccount(null)
     setArchive(null)
     setStatus('unbound')
   }
@@ -219,7 +213,7 @@ export function Panel({}: PanelProps): ReactNode {
         </div>
 
         <div className="pp-pane" hidden={tab !== 'codex'}>
-          {catalogStatus === 'ready' && catalog !== null ? (
+          {catalog !== null ? (
             <CodexView
               catalog={catalog}
               progress={progress}
@@ -227,7 +221,7 @@ export function Panel({}: PanelProps): ReactNode {
             />
           ) : null}
 
-          {catalogStatus === 'idle' || catalogStatus === 'loading' ? <Spinner /> : null}
+          {catalog === null && (catalogStatus === 'idle' || catalogStatus === 'loading') ? <Spinner /> : null}
 
           {catalogStatus === 'failed' ? (
             <div className="pp-scroll">
@@ -255,8 +249,8 @@ const PANEL_TAB_STYLES = `
   font:inherit;font-size:11.5px;line-height:1;letter-spacing:.6px;padding:6px 11px;border-radius:99px;cursor:pointer;
   transition:background .18s ease,color .18s ease;}
 .pp-tab:hover{color:#FBF3E2;}
-.pp-tab[data-active="true"]{background:linear-gradient(180deg,#F5C84B,#E9B23C);color:#3A2E22;font-weight:700;
-  box-shadow:0 2px 6px rgba(0,0,0,.22);}
+.pp-tab[data-active="true"]{background:rgba(245,200,75,.14);color:#FBF3E2;font-weight:700;
+  box-shadow:inset 0 0 0 1.5px #F5C84B;}
 .pp-panes{display:flex;flex:1;min-height:0;flex-direction:column;}
 .pp-pane{display:flex;flex:1;min-height:0;flex-direction:column;}
 .pp-pane[hidden]{display:none;}

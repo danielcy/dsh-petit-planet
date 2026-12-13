@@ -96,7 +96,11 @@ async function fetchCatalog(force = false): Promise<Envelope<{ catalog: Catalog 
     headers['if-none-match'] = catalogCache.etag
   }
   try {
-    const response = await fetch(`${BASE}/catalog`, { credentials: 'same-origin', headers })
+    const response = await fetch(`${BASE}/catalog`, {
+      credentials: 'same-origin',
+      headers,
+      cache: force ? 'no-store' : 'default',
+    })
     if (response.status === 304 && catalogCache !== null) {
       return { ok: true, catalog: catalogCache.catalog }
     }
