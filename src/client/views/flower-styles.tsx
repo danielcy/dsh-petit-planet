@@ -29,6 +29,25 @@ export interface FlowerColor {
   recipe?: FlowerRecipe
   /** Where the base color can be collected; absent for hybrids and shop seeds. */
   locations?: FlowerLocations
+  /** 稀有岛屿状态（丰富之屿 / 丰饶之屿）：只有受状态锁定的基础色才有。 */
+  condition?: FlowerCondition
+  /** 季节限定（冰凌花 → 沐雪季），只标基础色。 */
+  season?: FlowerSeason
+}
+
+export interface FlowerCondition {
+  kind: 'island-state'
+  value: 'rich' | 'bounty'
+  label: string
+  badge: string
+  hint?: string
+}
+
+export interface FlowerSeason {
+  value: string
+  label: string
+  badge: string
+  hint?: string
 }
 
 export interface FlowerLocationIsland {
@@ -221,6 +240,15 @@ const FLOWER_CSS = `
 .pp-flower-tip-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;}
 .pp-flower-tip-head b{font-size:11.5px;font-weight:800;color:${C.ink};}
 .pp-flower-tip-head span{font-size:9px;font-weight:700;color:${C.brown};letter-spacing:.06em;}
+.pp-flower-gate{position:absolute;top:7px;right:7px;z-index:2;padding:1px 6px;border-radius:999px;
+  font-size:8.5px;font-weight:800;letter-spacing:.02em;color:#8A5A18;
+  background:rgba(245,200,75,.9);border:1px solid rgba(181,119,49,.5);}
+.pp-flower-gate-season{top:24px;color:#3F5A93;background:rgba(143,211,232,.85);border-color:rgba(85,106,208,.35);}
+.pp-flower-tip-gate{margin:0;padding:4px 7px;border-radius:8px;font-size:9px;line-height:1.45;
+  background:rgba(245,200,75,.24);border:1px solid rgba(181,119,49,.4);}
+.pp-flower-tip-gate b{font-weight:800;color:#8A5A18;}
+.pp-flower-tip-season{background:rgba(143,211,232,.24);border-color:rgba(85,106,208,.32);}
+.pp-flower-tip-season b{color:#3F5A93;}
 .pp-flower-tip-regions{display:flex;flex-wrap:wrap;gap:4px;}
 .pp-flower-tip-regions span{padding:1.5px 7px;border-radius:999px;font-size:9px;font-weight:700;
   color:${C.brown};background:rgba(245,200,75,.22);border:1px solid rgba(211,188,142,.7);}

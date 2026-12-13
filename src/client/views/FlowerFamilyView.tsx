@@ -115,6 +115,12 @@ function ColorCard(props: {
       onBlur={onHideTip}
     >
       {isSelf ? <span className="pp-flower-tag">自交</span> : null}
+      {color.condition ? (
+        <span className="pp-flower-gate" data-flower-gate={color.condition.value}>
+          {color.condition.value === 'rich' ? '丰富' : '丰饶'}
+        </span>
+      ) : null}
+      {color.season ? <span className="pp-flower-gate pp-flower-gate-season">{color.season.value}</span> : null}
       <span className="pp-flower-cardimg">
         <FlowerImg
           src={color.icon}
@@ -175,6 +181,16 @@ function FlowerTip({ color, left, top, below }: {
         <div className="pp-flower-tip-regions">
           {regions.map(region => <span key={region}>{region}</span>)}
         </div>
+      ) : null}
+      {color.condition ? (
+        <p className="pp-flower-tip-gate" data-flower-gate={color.condition.value}>
+          <b>{color.condition.badge}</b>
+        </p>
+      ) : null}
+      {color.season ? (
+        <p className="pp-flower-tip-gate pp-flower-tip-season">
+          <b>{color.season.badge}</b>
+        </p>
       ) : null}
       {shown.length > 0 ? (
         <ul className="pp-flower-tip-islands">

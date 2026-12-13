@@ -1,6 +1,6 @@
 {
  "version": 1,
- "generatedAt": "2026-12-13T12:34:30.775Z",
+ "generatedAt": "2026-12-13T12:59:32.284Z",
  "sourceNote": "星屿逐岛产出整理自社区攻略站 mumu-petitplanet（2026-12 当前版本），岛屿名称采用现行版本译名；BWIKI 星屿产出页为测试版本记录，仅作交叉校验。",
  "sources": [
   {
@@ -15,13 +15,17 @@
   }
  ],
  "note": "分布数据来自社区整理的星屿产出快照，不是官方实时数据；版本差异以游戏内为准。",
+ "conditionsNote": "岛屿稀有状态与季节限定整理自社区攻略（游侠、Ask Petit Planet、PetitPlanetCalc），与游戏内图鉴名称核对；版本差异以游戏内为准。",
  "stats": {
-  "entries": 193,
+  "entries": 390,
   "universal": 1,
+  "appearance": 317,
+  "conditioned": 12,
+  "seasonal": 3,
   "byCategory": {
-   "生物/海岸生物": 30,
-   "生物/陆地生物": 30,
-   "生物/水生生物": 60,
+   "生物/海岸生物": 82,
+   "生物/陆地生物": 96,
+   "生物/水生生物": 139,
    "植物/花": 42,
    "植物/环境植物": 15,
    "植物/作物": 9,
@@ -113,7 +117,14 @@
      "zoneName": "塔法",
      "code": "T31"
     }
-   ]
+   ],
+   "condition": {
+    "kind": "island-state",
+    "value": "bounty",
+    "label": "丰饶之屿",
+    "badge": "仅在丰饶之屿出现",
+    "hint": "更罕见的「超绝好运！难得一见的物产丰饶之屿」"
+   }
   },
   "xinggu:52046": {
    "regions": [
@@ -175,7 +186,14 @@
      "zoneName": "塔法",
      "code": "T31"
     }
-   ]
+   ],
+   "condition": {
+    "kind": "island-state",
+    "value": "rich",
+    "label": "丰富之屿",
+    "badge": "仅在丰富之屿出现",
+    "hint": "登岛时触发「物产丰富之屿」，落地会看到提示"
+   }
   },
   "xinggu:30031": {
    "regions": [
@@ -230,7 +248,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:41256": {
    "regions": [
@@ -275,7 +304,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:41262": {
    "regions": [
@@ -320,7 +360,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:41276": {
    "regions": [
@@ -339,7 +390,18 @@
      "zoneName": "塔法",
      "code": "T31"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:41281": {
    "regions": [
@@ -358,7 +420,18 @@
      "zoneName": "塔法",
      "code": "T31"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:41282": {
    "regions": [
@@ -377,7 +450,18 @@
      "zoneName": "塔法",
      "code": "T31"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:41283": {
    "regions": [
@@ -390,7 +474,18 @@
      "zoneName": "塔法",
      "code": "T31"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "白天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:41284": {
    "regions": [
@@ -409,7 +504,18 @@
      "zoneName": "塔法",
      "code": "T31"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:41287": {
    "regions": [
@@ -454,7 +560,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:41288": {
    "regions": [
@@ -499,7 +616,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:50349": {
    "regions": [
@@ -643,7 +771,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "白天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:41013": {
    "regions": [
@@ -748,7 +887,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:41018": {
    "regions": [
@@ -829,7 +979,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "白天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:41052": {
    "regions": [
@@ -872,7 +1033,18 @@
      "zoneName": "塔法",
      "code": "T31"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:41053": {
    "regions": [
@@ -915,7 +1087,18 @@
      "zoneName": "塔法",
      "code": "T31"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:41055": {
    "regions": [
@@ -958,7 +1141,18 @@
      "zoneName": "塔法",
      "code": "T31"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:41056": {
    "regions": [
@@ -1001,7 +1195,18 @@
      "zoneName": "塔法",
      "code": "T31"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:41069": {
    "regions": [
@@ -1106,7 +1311,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:41072": {
    "regions": [
@@ -1137,7 +1353,18 @@
      "zoneName": "塔法",
      "code": "T31"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "白天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:41073": {
    "regions": [
@@ -1180,7 +1407,18 @@
      "zoneName": "塔法",
      "code": "T31"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:44052": {
    "regions": [
@@ -1303,7 +1541,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:44066": {
    "regions": [
@@ -1426,7 +1675,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:44069": {
    "regions": [
@@ -1549,7 +1809,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:44073": {
    "regions": [
@@ -1672,7 +1943,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:44088": {
    "regions": [
@@ -1715,7 +1997,18 @@
      "zoneName": "塔法",
      "code": "T31"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:44090": {
    "regions": [
@@ -1758,7 +2051,18 @@
      "zoneName": "塔法",
      "code": "T31"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:44091": {
    "regions": [
@@ -1801,7 +2105,18 @@
      "zoneName": "塔法",
      "code": "T31"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:44096": {
    "regions": [
@@ -1924,7 +2239,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:44108": {
    "regions": [
@@ -2047,7 +2373,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:44116": {
    "regions": [
@@ -2090,7 +2427,18 @@
      "zoneName": "塔法",
      "code": "T31"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:120181": {
    "regions": [
@@ -2191,7 +2539,14 @@
      "zoneName": "塔法",
      "code": "T31"
     }
-   ]
+   ],
+   "condition": {
+    "kind": "island-state",
+    "value": "bounty",
+    "label": "丰饶之屿",
+    "badge": "仅在丰饶之屿出现",
+    "hint": "更罕见的「超绝好运！难得一见的物产丰饶之屿」"
+   }
   },
   "xinggu:52040": {
    "regions": [
@@ -2222,7 +2577,14 @@
      "zoneName": "塔法",
      "code": "T31"
     }
-   ]
+   ],
+   "condition": {
+    "kind": "island-state",
+    "value": "rich",
+    "label": "丰富之屿",
+    "badge": "仅在丰富之屿出现",
+    "hint": "登岛时触发「物产丰富之屿」，落地会看到提示"
+   }
   },
   "xinggu:41014": {
    "regions": [
@@ -2255,7 +2617,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "夜晚"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:41054": {
    "regions": [
@@ -2274,7 +2647,18 @@
      "zoneName": "塔法",
      "code": "T31"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "夜晚"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:41070": {
    "regions": [
@@ -2307,7 +2691,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "夜晚"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:44092": {
    "regions": [
@@ -2326,7 +2721,18 @@
      "zoneName": "塔法",
      "code": "T31"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "夜晚"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:44117": {
    "regions": [
@@ -2345,7 +2751,18 @@
      "zoneName": "塔法",
      "code": "T31"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "夜晚"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:30129": {
    "regions": [
@@ -2488,7 +2905,14 @@
      "zoneName": "塔法",
      "code": "T31"
     }
-   ]
+   ],
+   "condition": {
+    "kind": "island-state",
+    "value": "bounty",
+    "label": "丰饶之屿",
+    "badge": "仅在丰饶之屿出现",
+    "hint": "更罕见的「超绝好运！难得一见的物产丰饶之屿」"
+   }
   },
   "xinggu:52031": {
    "regions": [
@@ -2519,7 +2943,14 @@
      "zoneName": "塔法",
      "code": "T31"
     }
-   ]
+   ],
+   "condition": {
+    "kind": "island-state",
+    "value": "rich",
+    "label": "丰富之屿",
+    "badge": "仅在丰富之屿出现",
+    "hint": "登岛时触发「物产丰富之屿」，落地会看到提示"
+   }
   },
   "xinggu:43004": {
    "regions": [
@@ -2564,7 +2995,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:43018": {
    "regions": [
@@ -2609,7 +3051,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:43023": {
    "regions": [
@@ -2636,7 +3089,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "夜晚"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:43043": {
    "regions": [
@@ -2681,7 +3145,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:43054": {
    "regions": [
@@ -2700,7 +3175,18 @@
      "zoneName": "塔法",
      "code": "T31"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:43055": {
    "regions": [
@@ -2719,7 +3205,18 @@
      "zoneName": "塔法",
      "code": "T31"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:43057": {
    "regions": [
@@ -2738,7 +3235,18 @@
      "zoneName": "塔法",
      "code": "T31"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:43059": {
    "regions": [
@@ -2757,7 +3265,18 @@
      "zoneName": "塔法",
      "code": "T31"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:43060": {
    "regions": [
@@ -2776,7 +3295,18 @@
      "zoneName": "塔法",
      "code": "T31"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:43066": {
    "regions": [
@@ -2789,7 +3319,18 @@
      "zoneName": "塔法",
      "code": "T31"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "夜晚"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:41258": {
    "regions": [
@@ -2816,7 +3357,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "夜晚"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:41297": {
    "regions": [
@@ -2829,7 +3381,18 @@
      "zoneName": "塔法",
      "code": "T31"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "夜晚"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:43020": {
    "regions": [
@@ -2856,7 +3419,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "白天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:43032": {
    "regions": [
@@ -2883,7 +3457,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "白天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:51011": {
    "regions": [
@@ -3065,7 +3650,14 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "condition": {
+    "kind": "island-state",
+    "value": "rich",
+    "label": "丰富之屿",
+    "badge": "仅在丰富之屿出现",
+    "hint": "登岛时触发「物产丰富之屿」，落地会看到提示"
+   }
   },
   "xinggu:52058": {
    "regions": [
@@ -3103,7 +3695,14 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "condition": {
+    "kind": "island-state",
+    "value": "bounty",
+    "label": "丰饶之屿",
+    "badge": "仅在丰饶之屿出现",
+    "hint": "更罕见的「超绝好运！难得一见的物产丰饶之屿」"
+   }
   },
   "xinggu:43037": {
    "regions": [
@@ -3122,7 +3721,18 @@
      "zoneName": "禾夏",
      "code": "H83"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:43038": {
    "regions": [
@@ -3141,7 +3751,18 @@
      "zoneName": "禾夏",
      "code": "H83"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:43039": {
    "regions": [
@@ -3160,7 +3781,18 @@
      "zoneName": "禾夏",
      "code": "H83"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:43040": {
    "regions": [
@@ -3179,7 +3811,18 @@
      "zoneName": "禾夏",
      "code": "H83"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:43061": {
    "regions": [
@@ -3192,7 +3835,18 @@
      "zoneName": "禾夏",
      "code": "H83"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "白天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:50209": {
    "regions": [
@@ -3230,7 +3884,14 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "condition": {
+    "kind": "island-state",
+    "value": "bounty",
+    "label": "丰饶之屿",
+    "badge": "仅在丰饶之屿出现",
+    "hint": "更罕见的「超绝好运！难得一见的物产丰饶之屿」"
+   }
   },
   "xinggu:50207": {
    "regions": [
@@ -3349,7 +4010,18 @@
      "zoneName": "禾夏",
      "code": "H83"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:44081": {
    "regions": [
@@ -3392,7 +4064,18 @@
      "zoneName": "禾夏",
      "code": "H83"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:44082": {
    "regions": [
@@ -3435,7 +4118,18 @@
      "zoneName": "禾夏",
      "code": "H83"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:44109": {
    "regions": [
@@ -3478,7 +4172,18 @@
      "zoneName": "禾夏",
      "code": "H83"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "雨天"
+    ]
+   }
   },
   "xinggu:44110": {
    "regions": [
@@ -3521,7 +4226,18 @@
      "zoneName": "禾夏",
      "code": "H83"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:44111": {
    "regions": [
@@ -3564,7 +4280,18 @@
      "zoneName": "禾夏",
      "code": "H83"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:50215": {
    "regions": [
@@ -3640,7 +4367,14 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "condition": {
+    "kind": "island-state",
+    "value": "bounty",
+    "label": "丰饶之屿",
+    "badge": "仅在丰饶之屿出现",
+    "hint": "更罕见的「超绝好运！难得一见的物产丰饶之屿」"
+   }
   },
   "xinggu:50217": {
    "regions": [
@@ -3709,7 +4443,18 @@
      "zoneName": "禾夏",
      "code": "H83"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:41021": {
    "regions": [
@@ -3740,7 +4485,18 @@
      "zoneName": "禾夏",
      "code": "H83"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:41022": {
    "regions": [
@@ -3771,7 +4527,18 @@
      "zoneName": "禾夏",
      "code": "H83"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:41023": {
    "regions": [
@@ -3802,7 +4569,18 @@
      "zoneName": "禾夏",
      "code": "H83"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:41066": {
    "regions": [
@@ -3833,7 +4611,18 @@
      "zoneName": "禾夏",
      "code": "H83"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:41272": {
    "regions": [
@@ -3852,7 +4641,18 @@
      "zoneName": "禾夏",
      "code": "H83"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:41273": {
    "regions": [
@@ -3871,7 +4671,18 @@
      "zoneName": "禾夏",
      "code": "H83"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:41274": {
    "regions": [
@@ -3890,7 +4701,18 @@
      "zoneName": "禾夏",
      "code": "H83"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:41275": {
    "regions": [
@@ -3909,7 +4731,18 @@
      "zoneName": "禾夏",
      "code": "H83"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:41290": {
    "regions": [
@@ -3928,7 +4761,18 @@
      "zoneName": "禾夏",
      "code": "H83"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:50134": {
    "regions": [
@@ -4061,7 +4905,18 @@
      "zoneName": "禾夏",
      "code": "H83"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "夜晚"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:120166": {
    "regions": [
@@ -4158,7 +5013,18 @@
      "zoneName": "禾夏",
      "code": "H83"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "夜晚"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:30128": {
    "regions": [
@@ -4184,7 +5050,18 @@
      "zoneName": "禾夏",
      "code": "H83"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "夜晚"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:51016": {
    "regions": [
@@ -4276,7 +5153,13 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "season": {
+    "value": "沐雪季",
+    "label": "沐雪季",
+    "badge": "沐雪季限定",
+    "hint": "S1 沐雪季限定，其他季节在星屿上遇不到"
+   }
   },
   "xinggu:52064": {
    "regions": [
@@ -4319,7 +5202,20 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "condition": {
+    "kind": "island-state",
+    "value": "bounty",
+    "label": "丰饶之屿",
+    "badge": "仅在丰饶之屿出现",
+    "hint": "更罕见的「超绝好运！难得一见的物产丰饶之屿」"
+   },
+   "season": {
+    "value": "沐雪季",
+    "label": "沐雪季",
+    "badge": "沐雪季限定",
+    "hint": "S1 沐雪季限定，其他季节在星屿上遇不到"
+   }
   },
   "xinggu:52067": {
    "regions": [
@@ -4362,7 +5258,20 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "condition": {
+    "kind": "island-state",
+    "value": "rich",
+    "label": "丰富之屿",
+    "badge": "仅在丰富之屿出现",
+    "hint": "登岛时触发「物产丰富之屿」，落地会看到提示"
+   },
+   "season": {
+    "value": "沐雪季",
+    "label": "沐雪季",
+    "badge": "沐雪季限定",
+    "hint": "S1 沐雪季限定，其他季节在星屿上遇不到"
+   }
   },
   "xinggu:43112": {
    "regions": [
@@ -4381,7 +5290,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:43113": {
    "regions": [
@@ -4400,7 +5320,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:43114": {
    "regions": [
@@ -4419,7 +5350,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:43069": {
    "regions": [
@@ -4438,7 +5380,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:43072": {
    "regions": [
@@ -4457,7 +5410,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:43115": {
    "regions": [
@@ -4476,7 +5440,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:43116": {
    "regions": [
@@ -4495,7 +5470,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:43117": {
    "regions": [
@@ -4514,7 +5500,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:43118": {
    "regions": [
@@ -4533,7 +5530,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:43119": {
    "regions": [
@@ -4552,7 +5560,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:43120": {
    "regions": [
@@ -4571,7 +5590,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:43121": {
    "regions": [
@@ -4590,7 +5620,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:50366": {
    "regions": [
@@ -4652,7 +5693,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:41099": {
    "regions": [
@@ -4695,7 +5747,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:41100": {
    "regions": [
@@ -4738,7 +5801,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:41101": {
    "regions": [
@@ -4781,7 +5855,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:41102": {
    "regions": [
@@ -4824,7 +5909,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:41103": {
    "regions": [
@@ -4867,7 +5963,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:41104": {
    "regions": [
@@ -4910,7 +6017,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:41105": {
    "regions": [
@@ -4953,7 +6071,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:41106": {
    "regions": [
@@ -4996,7 +6125,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:41107": {
    "regions": [
@@ -5039,7 +6179,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:41082": {
    "regions": [
@@ -5082,7 +6233,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:41097": {
    "regions": [
@@ -5125,7 +6287,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:44124": {
    "regions": [
@@ -5174,7 +6347,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:44134": {
    "regions": [
@@ -5223,7 +6407,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:44159": {
    "regions": [
@@ -5272,7 +6467,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:44160": {
    "regions": [
@@ -5321,7 +6527,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:44161": {
    "regions": [
@@ -5370,7 +6587,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:44162": {
    "regions": [
@@ -5419,7 +6647,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:44163": {
    "regions": [
@@ -5468,7 +6707,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:44164": {
    "regions": [
@@ -5517,7 +6767,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:44155": {
    "regions": [
@@ -5566,7 +6827,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "夏季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:44156": {
    "regions": [
@@ -5615,7 +6887,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:44157": {
    "regions": [
@@ -5664,7 +6947,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:44158": {
    "regions": [
@@ -5713,7 +7007,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:41320": {
    "regions": [
@@ -5732,7 +7037,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:41321": {
    "regions": [
@@ -5751,7 +7067,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:41322": {
    "regions": [
@@ -5770,7 +7097,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:41323": {
    "regions": [
@@ -5789,7 +7127,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:41324": {
    "regions": [
@@ -5808,7 +7157,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:41325": {
    "regions": [
@@ -5827,7 +7187,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:41326": {
    "regions": [
@@ -5846,7 +7217,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:41327": {
    "regions": [
@@ -5865,7 +7247,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:41328": {
    "regions": [
@@ -5884,7 +7277,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:41318": {
    "regions": [
@@ -5903,7 +7307,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:41319": {
    "regions": [
@@ -5922,7 +7337,18 @@
      "zoneName": "沐雪季",
      "code": "H84"
     }
-   ]
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   },
   "xinggu:50135": {
    "regions": [
@@ -6116,6 +7542,3029 @@
    ],
    "islands": [],
    "note": "星球花：种子在格连商店购买，第 3 个基础色在露卡树 13 级高山解锁"
+  },
+  "xinggu:43062": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:43087": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "春季",
+     "夏季"
+    ],
+    "times": [
+     "夜晚"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:43077": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "冬季"
+    ],
+    "times": [
+     "夜晚"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:43001": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "春季",
+     "夏季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:43092": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "冬季",
+     "春季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:43133": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "雨天"
+    ]
+   }
+  },
+  "xinggu:43080": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "冬季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:43083": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "冬季",
+     "春季"
+    ],
+    "times": [
+     "白天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:43014": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:43056": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "春季",
+     "夏季"
+    ],
+    "times": [
+     "白天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:43030": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:43068": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "雨天"
+    ]
+   }
+  },
+  "xinggu:43042": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:43044": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:43026": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:43052": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:43090": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "冬季",
+     "春季"
+    ],
+    "times": [
+     "白天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:43011": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:43097": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "冬季"
+    ],
+    "times": [
+     "夜晚"
+    ],
+    "weathers": [
+     "雪天"
+    ]
+   }
+  },
+  "xinggu:43007": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:43005": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:43089": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "春季",
+     "夏季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:43033": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "春季",
+     "夏季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:43085": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "春季",
+     "夏季"
+    ],
+    "times": [
+     "夜晚"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:43025": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "春季"
+    ],
+    "times": [
+     "夜晚"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:43093": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "冬季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:43053": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:43079": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "冬季"
+    ],
+    "times": [
+     "夜晚"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:43034": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:43031": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "春季",
+     "夏季"
+    ],
+    "times": [
+     "白天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:43058": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "春季",
+     "夏季"
+    ],
+    "times": [
+     "夜晚"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:43067": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "白天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:43024": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "春季"
+    ],
+    "times": [
+     "夜晚"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:43091": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "冬季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:43041": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:43095": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "冬季",
+     "春季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:43035": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "夜晚"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:43036": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:43088": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "春季",
+     "夏季"
+    ],
+    "times": [
+     "白天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:43065": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:43094": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "冬季",
+     "春季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:43075": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "冬季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:43016": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "春季",
+     "夏季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:43073": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "冬季",
+     "春季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:43027": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "春季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:43096": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "冬季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:43070": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "冬季"
+    ],
+    "times": [
+     "白天"
+    ],
+    "weathers": [
+     "雪天"
+    ]
+   }
+  },
+  "xinggu:43064": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "白天"
+    ],
+    "weathers": [
+     "雨天"
+    ]
+   }
+  },
+  "xinggu:43017": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:43029": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:43086": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "春季",
+     "夏季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:43076": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "冬季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:44129": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "冬季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:44079": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:44107": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:44139": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "冬季",
+     "春季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:44053": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:44072": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "春季",
+     "夏季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:44061": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "夜晚"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:44140": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "冬季",
+     "春季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:44083": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:44075": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "春季",
+     "夏季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:44114": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:44099": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "白天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:44085": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "春季",
+     "夏季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:44089": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:44065": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "春季",
+     "夏季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:44126": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "冬季",
+     "春季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:44068": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "冬季",
+     "春季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:44130": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "冬季",
+     "春季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:44067": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "夜晚"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:44118": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "冬季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:44064": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:44054": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:44059": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "春季",
+     "夏季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:44106": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "雨天"
+    ]
+   }
+  },
+  "xinggu:44094": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:44112": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:44137": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "冬季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "雪天"
+    ]
+   }
+  },
+  "xinggu:44060": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "春季",
+     "夏季"
+    ],
+    "times": [
+     "夜晚"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:44076": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "春季",
+     "夏季"
+    ],
+    "times": [
+     "白天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:44136": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "冬季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "雪天"
+    ]
+   }
+  },
+  "xinggu:44070": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "春季",
+     "夏季"
+    ],
+    "times": [
+     "白天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:44097": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "春季",
+     "夏季"
+    ],
+    "times": [
+     "夜晚"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:44056": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "春季",
+     "夏季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:44132": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "冬季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:44084": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:44063": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "春季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:44071": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "春季",
+     "夏季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:44058": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "春季",
+     "夏季"
+    ],
+    "times": [
+     "白天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:44102": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:44122": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "冬季",
+     "春季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:44120": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "白天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:44133": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "冬季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:44119": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:44078": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "夜晚"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:44080": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:44103": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:44074": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:44087": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "白天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:44055": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:44100": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "雨天"
+    ]
+   }
+  },
+  "xinggu:44101": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "夜晚"
+    ],
+    "weathers": [
+     "雨天"
+    ]
+   }
+  },
+  "xinggu:44138": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "冬季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:44123": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "冬季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:44125": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "冬季",
+     "春季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:44093": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "白天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:44135": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "冬季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "雪天"
+    ]
+   }
+  },
+  "xinggu:44128": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "冬季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "雪天"
+    ]
+   }
+  },
+  "xinggu:44113": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "春季",
+     "夏季"
+    ],
+    "times": [
+     "白天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:44098": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "冬季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:44062": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "夜晚"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:44095": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "春季",
+     "夏季"
+    ],
+    "times": [
+     "白天"
+    ],
+    "weathers": [
+     "雨天"
+    ]
+   }
+  },
+  "xinggu:44086": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "春季",
+     "夏季"
+    ],
+    "times": [
+     "白天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:44121": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "冬季",
+     "春季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:44077": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "春季",
+     "夏季"
+    ],
+    "times": [
+     "夜晚"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:44115": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "雨天"
+    ]
+   }
+  },
+  "xinggu:44127": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "冬季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41051": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "春季",
+     "夏季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41083": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "冬季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41015": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41004": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "春季",
+     "夏季"
+    ],
+    "times": [
+     "白天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41020": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41086": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "冬季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41300": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "冬季",
+     "春季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41062": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41002": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41075": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "冬季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "雪天"
+    ]
+   }
+  },
+  "xinggu:41304": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41074": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "冬季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "雪天"
+    ]
+   }
+  },
+  "xinggu:41119": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41296": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41071": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "白天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41050": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "白天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41309": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41292": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "夜晚"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41085": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "冬季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41307": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "冬季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "雪天"
+    ]
+   }
+  },
+  "xinggu:41081": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "冬季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41278": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "春季",
+     "夏季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41295": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "夜晚"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41270": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41302": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "冬季",
+     "春季"
+    ],
+    "times": [
+     "夜晚"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41269": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "春季",
+     "夏季"
+    ],
+    "times": [
+     "白天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41280": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "夜晚"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41049": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "春季",
+     "夏季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41251": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41009": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "春季",
+     "夏季"
+    ],
+    "times": [
+     "夜晚"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41008": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "夜晚"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41058": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "夜晚"
+    ],
+    "weathers": [
+     "雨天"
+    ]
+   }
+  },
+  "xinggu:41003": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "白天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41299": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "冬季",
+     "春季"
+    ],
+    "times": [
+     "夜晚"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41264": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "夜晚"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41293": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "春季",
+     "夏季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41303": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "冬季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41279": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "春季",
+     "夏季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41329": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41266": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "春季",
+     "夏季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41077": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "冬季",
+     "春季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41084": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "冬季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41252": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "春季",
+     "夏季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41005": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "春季",
+     "夏季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41017": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41079": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "冬季",
+     "春季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41268": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41067": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "春季",
+     "夏季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41060": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "雨天"
+    ]
+   }
+  },
+  "xinggu:41019": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41061": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41010": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "春季",
+     "夏季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41267": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "白天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41253": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41012": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41263": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41087": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "冬季",
+     "春季"
+    ],
+    "times": [
+     "白天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41059": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41006": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41048": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41260": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "春季",
+     "夏季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41088": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "冬季",
+     "春季"
+    ],
+    "times": [
+     "夜晚"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41277": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "白天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41024": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "春季",
+     "夏季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41285": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "白天"
+    ],
+    "weathers": [
+     "雨天"
+    ]
+   }
+  },
+  "xinggu:41271": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41301": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "冬季",
+     "春季"
+    ],
+    "times": [
+     "白天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41298": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "冬季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "雪天"
+    ]
+   }
+  },
+  "xinggu:41068": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "春季",
+     "夏季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41007": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41254": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41080": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "冬季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41259": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "夜晚"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41305": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "冬季"
+    ],
+    "times": [
+     "夜晚"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41257": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "春季",
+     "夏季"
+    ],
+    "times": [
+     "白天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41286": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41016": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "春季",
+     "夏季"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41265": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "春季",
+     "夏季"
+    ],
+    "times": [
+     "夜晚"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
+  "xinggu:41261": {
+   "regions": [],
+   "islands": [],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
   }
  }
 }

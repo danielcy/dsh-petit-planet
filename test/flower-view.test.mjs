@@ -96,6 +96,14 @@ const flowers = {
       quality: '白色',
       icon: icon('r-yellow'),
       origin: '星屿特产',
+      condition: {
+        kind: 'island-state',
+        value: 'rich',
+        label: '丰富之屿',
+        badge: '仅在丰富之屿出现',
+        hint: '登岛触发',
+      },
+      season: { value: '沐雪季', label: '沐雪季', badge: '沐雪季限定', hint: 'S1' },
     },
     {
       id: 'r-pink',
@@ -250,6 +258,9 @@ test('花种详情只渲染有内容的段，段头带计数', () => {
   assert.equal(countMatches(markup, /data-flower-color="/g), 4)
   // Base colors carry a hoverable 分布 marker; hybrids do not.
   assert.equal(countMatches(markup, /data-flower-locations="true"/g), 1)
+  assert.equal(countMatches(markup, /data-flower-gate="rich"/g), 1)
+  assert.ok(markup.includes('>丰富<'))
+  assert.ok(markup.includes('>沐雪季<'))
   assert.ok(markup.includes('基础色'))
   assert.ok(markup.includes('蓝色'))
   assert.ok(markup.includes('紫色'))

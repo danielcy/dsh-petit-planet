@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-13T10:02:52.376Z",
+  "generatedAt": "2026-12-13T13:05:12.484Z",
   "sourceNote": "配方整理自社区攻略，名称以图鉴为准。",
   "families": [
     {
@@ -315,7 +315,14 @@
       "tier": "base",
       "quality": "白色",
       "icon": "https://xinggu.i7f.cn/media/catalog-png/xinggu/sha256/82212b6a4f862e7367ad40a7ee684e66f6bf8fbb8db7d9919c756dfa45f56299.png",
-      "origin": "星屿特产"
+      "origin": "星屿特产",
+      "condition": {
+        "kind": "island-state",
+        "value": "bounty",
+        "label": "丰饶之屿",
+        "badge": "仅在丰饶之屿出现",
+        "hint": "更罕见的「超绝好运！难得一见的物产丰饶之屿」"
+      }
     },
     {
       "id": "xinggu:52040",
@@ -324,7 +331,14 @@
       "tier": "base",
       "quality": "白色",
       "icon": "https://xinggu.i7f.cn/media/catalog-png/xinggu/sha256/a1fae9c79e66532593f669d02e462b38430fa318f2e728fabc2f137635710f39.png",
-      "origin": "星屿特产"
+      "origin": "星屿特产",
+      "condition": {
+        "kind": "island-state",
+        "value": "rich",
+        "label": "丰富之屿",
+        "badge": "仅在丰富之屿出现",
+        "hint": "登岛时触发「物产丰富之屿」，落地会看到提示"
+      }
     },
     {
       "id": "xinggu:56240",
@@ -413,7 +427,14 @@
       "tier": "base",
       "quality": "白色",
       "icon": "https://xinggu.i7f.cn/media/catalog-png/xinggu/sha256/6618d9f5e43d4775b83bd576b9d96be08e07256d57ef6657af16371501512b24.png",
-      "origin": "星屿特产"
+      "origin": "星屿特产",
+      "condition": {
+        "kind": "island-state",
+        "value": "rich",
+        "label": "丰富之屿",
+        "badge": "仅在丰富之屿出现",
+        "hint": "登岛时触发「物产丰富之屿」，落地会看到提示"
+      }
     },
     {
       "id": "xinggu:52058",
@@ -422,7 +443,14 @@
       "tier": "base",
       "quality": "白色",
       "icon": "https://xinggu.i7f.cn/media/catalog-png/xinggu/sha256/482c781b488775841ff305d1948816b5e080d81efd6e7c8f29d5f7cf3fa2b624.png",
-      "origin": "星屿特产"
+      "origin": "星屿特产",
+      "condition": {
+        "kind": "island-state",
+        "value": "bounty",
+        "label": "丰饶之屿",
+        "badge": "仅在丰饶之屿出现",
+        "hint": "更罕见的「超绝好运！难得一见的物产丰饶之屿」"
+      }
     },
     {
       "id": "xinggu:50211",
@@ -520,7 +548,14 @@
       "tier": "base",
       "quality": "白色",
       "icon": "https://xinggu.i7f.cn/media/catalog-png/xinggu/sha256/ac31e317356e57e8df1e153d3322dadd285357cd4598f5ceb1f691a06a012b1e.png",
-      "origin": "星屿特产"
+      "origin": "星屿特产",
+      "condition": {
+        "kind": "island-state",
+        "value": "bounty",
+        "label": "丰饶之屿",
+        "badge": "仅在丰饶之屿出现",
+        "hint": "更罕见的「超绝好运！难得一见的物产丰饶之屿」"
+      }
     },
     {
       "id": "xinggu:52046",
@@ -538,7 +573,14 @@
       "tier": "base",
       "quality": "白色",
       "icon": "https://xinggu.i7f.cn/media/catalog-png/xinggu/sha256/17d79aab83aaa3923ef4da550501d14ac0c1b0f82d7539b2582b9a923fc9f0fe.png",
-      "origin": "星屿特产"
+      "origin": "星屿特产",
+      "condition": {
+        "kind": "island-state",
+        "value": "rich",
+        "label": "丰富之屿",
+        "badge": "仅在丰富之屿出现",
+        "hint": "登岛时触发「物产丰富之屿」，落地会看到提示"
+      }
     },
     {
       "id": "xinggu:56231",
@@ -611,7 +653,13 @@
       "tier": "base",
       "quality": "白色",
       "icon": "https://xinggu.i7f.cn/media/catalog-png/xinggu/sha256/42770dac3d12c8b2c58da32c987c87ce0c2edf241982c880730fb6466ffb96ad.png",
-      "origin": "星屿特产"
+      "origin": "星屿特产",
+      "season": {
+        "value": "沐雪季",
+        "label": "沐雪季",
+        "badge": "沐雪季限定",
+        "hint": "S1 沐雪季限定，其他季节在星屿上遇不到"
+      }
     },
     {
       "id": "xinggu:52064",
@@ -620,7 +668,20 @@
       "tier": "base",
       "quality": "白色",
       "icon": "https://xinggu.i7f.cn/media/catalog-png/xinggu/sha256/e20785844a548f1467a2fcb3404087c7c30d8210550a4986dcfa800df47d613d.png",
-      "origin": "星屿特产"
+      "origin": "星屿特产",
+      "condition": {
+        "kind": "island-state",
+        "value": "bounty",
+        "label": "丰饶之屿",
+        "badge": "仅在丰饶之屿出现",
+        "hint": "更罕见的「超绝好运！难得一见的物产丰饶之屿」"
+      },
+      "season": {
+        "value": "沐雪季",
+        "label": "沐雪季",
+        "badge": "沐雪季限定",
+        "hint": "S1 沐雪季限定，其他季节在星屿上遇不到"
+      }
     },
     {
       "id": "xinggu:52067",
@@ -629,7 +690,20 @@
       "tier": "base",
       "quality": "白色",
       "icon": "https://xinggu.i7f.cn/media/catalog-png/xinggu/sha256/11700b37f8fdbcb272f4d33a47ae66d030222e5ceda2fe0b113086349d564e35.png",
-      "origin": "星屿特产"
+      "origin": "星屿特产",
+      "condition": {
+        "kind": "island-state",
+        "value": "rich",
+        "label": "丰富之屿",
+        "badge": "仅在丰富之屿出现",
+        "hint": "登岛时触发「物产丰富之屿」，落地会看到提示"
+      },
+      "season": {
+        "value": "沐雪季",
+        "label": "沐雪季",
+        "badge": "沐雪季限定",
+        "hint": "S1 沐雪季限定，其他季节在星屿上遇不到"
+      }
     },
     {
       "id": "xinggu:56244",
@@ -711,7 +785,14 @@
       "tier": "base",
       "quality": "白色",
       "icon": "https://xinggu.i7f.cn/media/catalog-png/xinggu/sha256/a908f0b47a7ff9b3eba80134e6245038fa91ea6ce4d63d2128225292a30ef61c.png",
-      "origin": "星屿特产"
+      "origin": "星屿特产",
+      "condition": {
+        "kind": "island-state",
+        "value": "bounty",
+        "label": "丰饶之屿",
+        "badge": "仅在丰饶之屿出现",
+        "hint": "更罕见的「超绝好运！难得一见的物产丰饶之屿」"
+      }
     },
     {
       "id": "xinggu:50217",
@@ -802,7 +883,14 @@
       "tier": "base",
       "quality": "白色",
       "icon": "https://xinggu.i7f.cn/media/catalog-png/xinggu/sha256/194b9682852851f446f9d3e5256bcfca03d563b8bff6a224308c39616f47b5a6.png",
-      "origin": "塔法"
+      "origin": "塔法",
+      "condition": {
+        "kind": "island-state",
+        "value": "bounty",
+        "label": "丰饶之屿",
+        "badge": "仅在丰饶之屿出现",
+        "hint": "更罕见的「超绝好运！难得一见的物产丰饶之屿」"
+      }
     },
     {
       "id": "xinggu:52031",
@@ -811,7 +899,14 @@
       "tier": "base",
       "quality": "白色",
       "icon": "https://xinggu.i7f.cn/media/catalog-png/xinggu/sha256/cbf450f65d154086f01ea7cb32341b70ffa1f0e7c4d798bd278444c4a62524cd.png",
-      "origin": "塔法"
+      "origin": "塔法",
+      "condition": {
+        "kind": "island-state",
+        "value": "rich",
+        "label": "丰富之屿",
+        "badge": "仅在丰富之屿出现",
+        "hint": "登岛时触发「物产丰富之屿」，落地会看到提示"
+      }
     },
     {
       "id": "xinggu:56235",
@@ -884,7 +979,14 @@
       "tier": "base",
       "quality": "白色",
       "icon": "https://xinggu.i7f.cn/media/catalog-png/xinggu/sha256/117317aadad20739d351bb7f0925fd6f1478dce8ecfa096683e46332e8e34223.png",
-      "origin": "星屿特产"
+      "origin": "星屿特产",
+      "condition": {
+        "kind": "island-state",
+        "value": "bounty",
+        "label": "丰饶之屿",
+        "badge": "仅在丰饶之屿出现",
+        "hint": "更罕见的「超绝好运！难得一见的物产丰饶之屿」"
+      }
     },
     {
       "id": "xinggu:50207",

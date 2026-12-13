@@ -20,6 +20,7 @@ const REPO_ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url)))
 const OUTPUT_REL = 'data/flowers.json'
 const CATALOG_REL = 'data/catalog.json'
 const SOURCE_REL = 'data/flowers.source.json'
+const CONDITIONS_REL = 'data/flower-conditions.source.json'
 
 const SNAPSHOT_VERSION = 1
 const SOURCE_NOTE = '配方整理自社区攻略，名称以图鉴为准。'
@@ -131,7 +132,7 @@ const catalogEntries = (catalog) => {
 // buildFlowers
 // ---------------------------------------------------------------------------
 
-export const buildFlowers = ({ catalog, source, now = new Date() } = {}) => {
+export const buildFlowers = ({ catalog, source, conditions = null, now = new Date() } = {}) => {
   const errors = []
   const stats = {
     catalogEntries: 0,
@@ -400,7 +401,9 @@ export const buildFlowers = ({ catalog, source, now = new Date() } = {}) => {
   stats.families = families.length
   stats.colors = colors.length
   stats.recipes = recipeByResult.size
-  return { ok: true, errors: [], stats, snapshot }
+  // Presentation-only metadata (稀有岛屿状态 / 季节限定); harmless when absent.
+  const gates = attachConditions(snapshot, conditions)
+  return { ok: true, errors: [], stats: { ...stats, ...gates }, snapshot }
 }
 
 // ---------------------------------------------------------------------------
@@ -746,12 +749,50 @@ const failureLine = (error) => {
   return `build.failed rule=${token(error?.rule ?? 'unexpected-error')} ${logFields(fields)}`.trim()
 }
 
+
+/**
+ * Attach 稀有岛屿状态 / 季节限定 to the snapshot colours.
+ * Kept out of buildFlowers() because it is presentation metadata, not a
+ * structural rule: a missing conditions file simply leaves every colour bare.
+ */
+function attachConditions(snapshot, conditions) {
+  if (!conditions || !Array.isArray(snapshot?.colors)) return { conditioned: 0, seasonal: 0 }
+  const familyName = new Map((snapshot.families ?? []).map((family) => [family.id, family.name]))
+  const terms = conditions.terms ?? {}
+  let conditioned = 0
+  let seasonal = 0
+  for (const color of snapshot.colors) {
+    const kind = conditions.colors?.[color.name]
+    if (kind) {
+      const term = terms[kind]
+      if (term) {
+        color.condition = {
+          kind: 'island-state',
+          value: kind,
+          label: term.label,
+          badge: term.badge,
+          hint: term.hint,
+        }
+        conditioned += 1
+      }
+    }
+    const season = color.tier === 'base' ? conditions.seasons?.[familyName.get(color.familyId)] : undefined
+    if (season) {
+      const term = terms.season ?? { label: season, badge: `${season}限定`, hint: '' }
+      color.season = { value: season, label: term.label, badge: term.badge, hint: term.hint }
+      seasonal += 1
+    }
+  }
+  return { conditioned, seasonal }
+}
+
 const main = async () => {
   const startedAt = performance.now()
 
-  const [catalog, source] = await Promise.all([
+  const [catalog, source, conditions] = await Promise.all([
     readJson(path.join(REPO_ROOT, CATALOG_REL), 'catalog.json'),
     readJson(path.join(REPO_ROOT, SOURCE_REL), 'flowers.source.json'),
+    readJson(path.join(REPO_ROOT, CONDITIONS_REL), 'flower-conditions.source.json').catch(() => null),
   ])
 
   const entries = catalogEntries(catalog) ?? []
@@ -762,7 +803,7 @@ const main = async () => {
     ).length} recipes=${Array.isArray(source?.recipes) ? source.recipes.length : 0}`,
   )
 
-  const result = buildFlowers({ catalog, source })
+  const result = buildFlowers({ catalog, source, conditions })
   if (!result.ok) {
     for (const error of result.errors) log(failureLine(error))
     const summary = `[flower-build] build failed: ${result.errors.length} rule violation(s)`
@@ -773,6 +814,7 @@ const main = async () => {
   }
 
   const { snapshot, stats } = result
+  log(`build.conditions conditioned=${stats.conditioned ?? 0} seasonal=${stats.seasonal ?? 0}`)
   for (const family of snapshot.families) {
     log(
       `build.family id=${token(family.id)} name=${token(family.name)} colors=${family.colorCount} ` +

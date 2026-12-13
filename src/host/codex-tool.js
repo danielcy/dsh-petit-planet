@@ -87,6 +87,16 @@ function renderEntry(entry) {
       const names = islands.map((island) => island.name).join('、')
       parts.push(`${islands.length} 座星屿：${names}`)
     }
+    if (entry.locations.condition?.badge) parts.push(entry.locations.condition.badge)
+    if (entry.locations.season?.badge) parts.push(entry.locations.season.badge)
+    if (entry.locations.appearance) {
+      const chips = [
+        ...(entry.locations.appearance.times ?? []),
+        ...(entry.locations.appearance.weathers ?? []),
+        ...(entry.locations.appearance.seasons ?? []),
+      ]
+      if (chips.length > 0) parts.push(`出现条件：${chips.join(' / ')}`)
+    }
     if (entry.locations.note) parts.push(entry.locations.note)
     if (parts.length > 0) lines.push(`分布：${parts.join('；')}`)
   }

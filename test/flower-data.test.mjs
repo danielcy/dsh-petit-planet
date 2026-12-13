@@ -50,7 +50,11 @@ const source = await readJson('data/flowers.source.json')
 const onDisk = await readJson('data/flowers.json')
 
 const clone = (value) => JSON.parse(JSON.stringify(value))
-const build = (overrides = {}) => buildFlowers({ catalog, source, now: FIXED_NOW, ...overrides })
+const conditions = JSON.parse(
+  await readFile(path.join(REPO_ROOT, 'data/flower-conditions.source.json'), 'utf8'),
+)
+const build = (overrides = {}) =>
+  buildFlowers({ catalog, source, conditions, now: FIXED_NOW, ...overrides })
 const rulesOf = (result) => result.errors.map((error) => error.rule)
 const stripGeneratedAt = ({ generatedAt, ...rest }) => rest
 

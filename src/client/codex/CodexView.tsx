@@ -21,11 +21,35 @@ export interface CatalogLocationIsland {
   code?: string
 }
 
+export interface CatalogCondition {
+  kind: 'island-state'
+  value: 'rich' | 'bounty'
+  label: string
+  badge: string
+  hint?: string
+}
+
+export interface CatalogSeason {
+  value: string
+  label: string
+  badge: string
+  hint?: string
+}
+
+export interface CatalogAppearance {
+  seasons?: string[]
+  times?: string[]
+  weathers?: string[]
+}
+
 export interface CatalogLocations {
   regions: string[]
   islands: CatalogLocationIsland[]
   note?: string
   universal?: boolean
+  condition?: CatalogCondition
+  season?: CatalogSeason
+  appearance?: CatalogAppearance
 }
 
 export type FlowerSource = 'seed' | 'islet' | 'hybrid'
@@ -354,10 +378,31 @@ function Distribution(props: { locations: CatalogLocations }): ReactNode {
   const { locations } = props
   const regions = Array.isArray(locations.regions) ? locations.regions : []
   const islands = Array.isArray(locations.islands) ? locations.islands : []
-  if (regions.length === 0 && islands.length === 0 && locations.note === undefined) return null
+  const condition = locations.condition
+  const season = locations.season
+  const appearance = locations.appearance
+  const appearanceChips = [
+    ...(appearance?.times ?? []),
+    ...(appearance?.weathers ?? []),
+    ...(appearance?.seasons ?? []),
+  ]
+  const empty =
+    regions.length === 0 &&
+    islands.length === 0 &&
+    locations.note === undefined &&
+    condition === undefined &&
+    season === undefined &&
+    appearanceChips.length === 0
+  if (empty) return null
+
+  const hasIslands = islands.length > 0
+  const hasGate = condition !== undefined || season !== undefined
 
   return (
-    <section className="pp-codex-dist" data-codex-dist={islands.length > 0 ? 'islands' : 'region'}>
+    <section
+      className="pp-codex-dist"
+      data-codex-dist={hasIslands ? 'islands' : locations.note === undefined ? 'condition' : 'region'}
+    >
       <div className="pp-codex-dist-head">
         <h3 className="pp-codex-sec">分布</h3>
         {regions.length === 0 ? null : (
@@ -370,6 +415,20 @@ function Distribution(props: { locations: CatalogLocations }): ReactNode {
           </div>
         )}
       </div>
+
+      {condition === undefined ? null : (
+        <p className="pp-codex-dist-gate" data-codex-condition={condition.value} title={condition.hint}>
+          <b>{condition.badge}</b>
+          <span>普通岛屿遇不到这个颜色</span>
+        </p>
+      )}
+      {season === undefined ? null : (
+        <p className="pp-codex-dist-gate pp-codex-dist-season" data-codex-season={season.value} title={season.hint}>
+          <b>{season.badge}</b>
+          <span>只在 {season.label} 的星屿上出现</span>
+        </p>
+      )}
+
       {islands.length === 0 ? null : (
         <ul className="pp-codex-dist-islands">
           {islands.map((island) => (
@@ -384,8 +443,29 @@ function Distribution(props: { locations: CatalogLocations }): ReactNode {
           ))}
         </ul>
       )}
+
+      {appearanceChips.length === 0 ? null : (
+        <div className="pp-codex-dist-appear" data-codex-appear="true">
+          <span className="pp-codex-dist-appear-label">出现条件</span>
+          {appearanceChips.map((chip) => (
+            <span className="pp-codex-dist-appear-chip" key={chip}>
+              {chip}
+            </span>
+          ))}
+        </div>
+      )}
+
       {locations.note === undefined ? null : <p className="pp-codex-dist-note">{locations.note}</p>}
-      <p className="pp-codex-dist-source">社区整理的星屿产出，版本差异以游戏内为准</p>
+      {hasGate ? (
+        <p className="pp-codex-dist-legend">
+          丰富 / 丰饶之屿是登岛时随机触发的稀有状态，不是固定产地。
+        </p>
+      ) : null}
+      <p className="pp-codex-dist-source">
+        {hasIslands || locations.note !== undefined
+          ? '社区整理的星屿产出，版本差异以游戏内为准'
+          : '社区整理的出没条件，版本差异以游戏内为准'}
+      </p>
     </section>
   )
 }
@@ -430,10 +510,16 @@ function Growth(props: { growth: FlowerGrowth; name: string }): ReactNode {
   )
 }
 
+const APPEARANCE_FACT_LABELS = new Set(['活跃季节', '出没时间', '活跃天气'])
+
 function ItemEntry(props: { item: CatalogItem }): ReactNode {
   const { item } = props
   const quality = formatQuality(item.quality)
   const description = typeof item.description === 'string' ? item.description.trim() : ''
+  const hasAppearance = item.locations?.appearance !== undefined
+  const facts = hasAppearance
+    ? item.facts.filter((fact) => !APPEARANCE_FACT_LABELS.has(fact.label))
+    : item.facts
 
   return (
     <article className="pp-codex-entry" data-codex-entry={item.id}>
@@ -461,11 +547,11 @@ function ItemEntry(props: { item: CatalogItem }): ReactNode {
 
       {description === '' ? null : <p className="pp-codex-desc">{description}</p>}
 
-      {item.facts.length === 0 ? null : (
+      {facts.length === 0 ? null : (
         <>
           <h3 className="pp-codex-sec">条目档案</h3>
           <dl className="pp-codex-facts" data-codex-facts="item">
-            {item.facts.map((fact, index) => (
+            {facts.map((fact, index) => (
               <div className="pp-codex-fact" key={`${fact.label}-${index}`}>
                 <dt>{fact.label}</dt>
                 <dd>{fact.value}</dd>
@@ -1113,6 +1199,19 @@ const CODEX_CSS = `
 .pp-codex-dist-regions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px;}
 .pp-codex-dist-region{padding:1.5px 7px;border-radius:99px;font-size:9.5px;font-weight:700;color:#8A6A2F;
   background:rgba(245,200,75,.2);border:1px solid rgba(181,119,49,.3);}
+.pp-codex-dist-gate{display:flex;align-items:baseline;gap:7px;margin:0;padding:6px 9px;border-radius:11px;
+  background:linear-gradient(100deg,rgba(245,200,75,.24),rgba(255,253,246,.7));
+  border:1px solid rgba(181,119,49,.42);}
+.pp-codex-dist-gate b{flex:none;font-size:10.5px;font-weight:800;color:#8A5A18;letter-spacing:.01em;}
+.pp-codex-dist-gate span{font-size:9.5px;line-height:1.5;color:#7A6550;}
+.pp-codex-dist-season{background:linear-gradient(100deg,rgba(143,211,232,.3),rgba(255,253,246,.7));
+  border-color:rgba(85,106,208,.3);}
+.pp-codex-dist-season b{color:#3F5A93;}
+.pp-codex-dist-appear{display:flex;flex-wrap:wrap;align-items:center;gap:5px;}
+.pp-codex-dist-appear-label{font-size:9.5px;font-weight:800;color:#B57731;letter-spacing:.02em;}
+.pp-codex-dist-appear-chip{padding:2px 7px;border-radius:8px;font-size:10px;font-weight:600;color:#4A5F6B;
+  background:rgba(143,211,232,.18);border:1px solid rgba(143,211,232,.6);}
+.pp-codex-dist-legend{margin:0;font-size:9.5px;line-height:1.55;color:#A9947C;}
 .pp-codex-dist-islands{display:flex;flex-wrap:wrap;gap:5px;margin:0;padding:0;list-style:none;}
 .pp-codex-dist-island{display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:9px;
   font-size:10.5px;font-weight:600;color:#3A2E22;background:rgba(255,253,246,.94);

@@ -368,6 +368,99 @@ test('有生长信息时渲染种子到采摘的链路与成熟天数', () => {
   assert.equal(hybridMarkup.includes('种子'), false)
 })
 
+test('稀有状态与季节限定在分布卡里单独提示', () => {
+  const gated = {
+    ...catalog,
+    items: [
+      {
+        ...items[0],
+        id: 'fixture:gated',
+        name: '白百子莲',
+        category: '植物',
+        subcategory: '花',
+        locations: {
+          regions: ['塔法'],
+          islands: [],
+          condition: {
+            kind: 'island-state',
+            value: 'bounty',
+            label: '丰饶之屿',
+            badge: '仅在丰饶之屿出现',
+            hint: '更罕见的物产丰饶之屿',
+          },
+          note: '星海花种：只能探索星海获取',
+        },
+      },
+    ],
+    neighbors: [],
+  }
+
+  const markup = render({ catalog: gated, initial: { view: 'entry', entryId: 'fixture:gated' } })
+  assert.ok(markup.includes('data-codex-condition="bounty"'))
+  assert.ok(markup.includes('仅在丰饶之屿出现'))
+  assert.ok(markup.includes('普通岛屿遇不到这个颜色'))
+  assert.ok(markup.includes('不是固定产地'))
+  assert.ok(markup.includes('社区整理的星屿产出'))
+
+  const seasonal = {
+    ...catalog,
+    items: [
+      {
+        ...items[0],
+        id: 'fixture:season',
+        name: '白冰凌花',
+        locations: {
+          regions: ['沐雪季'],
+          islands: [],
+          season: { value: '沐雪季', label: '沐雪季', badge: '沐雪季限定', hint: 'S1' },
+        },
+      },
+    ],
+    neighbors: [],
+  }
+  const seasonMarkup = render({ catalog: seasonal, initial: { view: 'entry', entryId: 'fixture:season' } })
+  assert.ok(seasonMarkup.includes('data-codex-season="沐雪季"'))
+  assert.ok(seasonMarkup.includes('只在 沐雪季 的星屿上出现'))
+})
+
+test('生物的出现条件进入分布卡，并从条目档案里去重', () => {
+  const creature = {
+    ...catalog,
+    items: [
+      {
+        ...items[0],
+        id: 'fixture:creature',
+        name: '三色锦鲤',
+        category: '生物',
+        subcategory: '水生',
+        facts: [
+          { label: '出没时间', value: '夜间' },
+          { label: '活跃天气', value: '雪天、晴天' },
+          { label: '活跃季节', value: '沐雪季' },
+          { label: '获取方式', value: '钓鱼' },
+        ],
+        locations: {
+          regions: [],
+          islands: [],
+          appearance: { times: ['夜间'], weathers: ['雪天', '晴天'], seasons: ['沐雪季'] },
+        },
+      },
+    ],
+    neighbors: [],
+  }
+
+  const markup = render({
+    catalog: creature,
+    initial: { view: 'entry', entryId: 'fixture:creature' },
+  })
+  assert.ok(markup.includes('data-codex-appear="true"'))
+  assert.ok(markup.includes('出现条件'))
+  assert.ok(markup.includes('夜间'))
+  assert.ok(markup.includes('晴天'))
+  assert.equal(markup.includes('<dt>活跃天气</dt>'), false, '档案里不应重复出现活跃天气')
+  assert.ok(markup.includes('<dt>获取方式</dt>'))
+})
+
 test('没有图标的条目使用品质色块与名称首字兜底', () => {
   const noIcon = {
     ...catalog,

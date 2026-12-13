@@ -90,7 +90,7 @@ test('GET /catalog 返回 200、完整快照与可缓存头', async () => {
   const done = collector.events.find((event) => event.event === 'catalog.load.done')
   assert.equal(done?.fields.bytes, size)
   assert.equal(done?.fields.items, 2186)
-  assert.equal(done?.fields.locations, 193)
+  assert.equal(done?.fields.locations, 390)
   assert.ok(Number.isInteger(done?.fields.ms) && done.fields.ms >= 0)
 
   const served = collector.events.find((event) => event.event === 'catalog.served')
@@ -102,6 +102,11 @@ test('GET /catalog 返回 200、完整快照与可缓存头', async () => {
   const flower = body.catalog.items.find((item) => item.name === '白冰凌花')
   assert.deepEqual(flower?.locations?.regions, ['沐雪季'])
   assert.ok(flower.locations.islands.length >= 3)
+  assert.equal(flower.locations.season?.label, '沐雪季')
+
+  const gated = body.catalog.items.find((item) => item.name === '白百子莲')
+  assert.equal(gated?.locations?.condition?.value, 'bounty')
+  assert.match(gated?.locations?.condition?.badge ?? '', /丰饶之屿/)
   assert.equal(body.catalog.locationsNote.includes('社区整理'), true)
   assert.equal(typeof body.catalog.growthNote, 'string')
   const lily = body.catalog.items.find((item) => item.name === '白百合')

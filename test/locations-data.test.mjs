@@ -33,11 +33,14 @@ test('星屿源数据是 3 个区域各 12 座岛', () => {
   }
 })
 
-test('分布索引覆盖 193 个可采集/捕捉条目', () => {
+test('分布索引覆盖 390 个有落点或出现条件的条目', () => {
   assert.equal(locations.version, 1)
   assert.equal(locations.stats.entries, Object.keys(locations.entries).length)
-  assert.equal(locations.stats.entries, 193)
+  assert.equal(locations.stats.entries, 390)
   assert.equal(locations.stats.universal, 1)
+  assert.equal(locations.stats.appearance, 317)
+  assert.equal(locations.stats.conditioned, 12)
+  assert.equal(locations.stats.seasonal, 3)
   assert.match(locations.note, /社区整理/)
   for (const id of Object.keys(locations.entries)) {
     assert.ok(byId.has(id), `位置索引指向了不存在的条目 ${id}`)
@@ -71,8 +74,10 @@ test('区域名有值，岛屿都来自源数据且不重复', () => {
     const item = byId.get(id)
     assert.ok(Array.isArray(entry.regions))
     assert.ok(Array.isArray(entry.islands))
-    if (entry.islands.length === 0 && entry.note === undefined) {
-      assert.fail(`${item.name} 既没有岛屿也没有说明`)
+    const hasCondition = entry.condition !== undefined || entry.season !== undefined
+    const hasAppearance = entry.appearance !== undefined
+    if (entry.islands.length === 0 && entry.note === undefined && !hasCondition && !hasAppearance) {
+      assert.fail(`${item.name} 既没有岛屿、说明，也没有出现条件`)
     }
     const seen = new Set()
     for (const island of entry.islands) {
@@ -81,10 +86,44 @@ test('区域名有值，岛屿都来自源数据且不重复', () => {
       assert.equal(seen.has(key), false, `${item.name} 重复列出 ${island.name}`)
       seen.add(key)
     }
-    if (entry.universal !== true && entry.note === undefined) {
+    if (entry.universal !== true && entry.note === undefined && entry.islands.length > 0) {
       assert.ok(entry.regions.length > 0, `${item.name} 缺少区域`)
     }
   }
+})
+
+test('稀有岛屿状态与季节限定逐色对齐', () => {
+  const byName = (name) =>
+    Object.entries(locations.entries).find(([id]) => byId.get(id).name === name)?.[1]
+
+  assert.equal(byName('紫百子莲')?.condition?.value, 'rich')
+  assert.equal(byName('白百子莲')?.condition?.value, 'bounty')
+  assert.equal(byName('黄美人蕉')?.condition?.value, 'rich')
+  assert.equal(byName('橙小丽花')?.condition?.value, 'bounty')
+  assert.equal(byName('紫罗兰')?.condition, undefined, '普通岛能采的颜色不应标状态')
+
+  for (const name of ['白冰凌花', '橙冰凌花', '红冰凌花']) {
+    assert.equal(byName(name)?.season?.label, '沐雪季')
+  }
+  assert.equal(byName('白风铃草')?.season, undefined)
+
+  const conditioned = Object.values(locations.entries).filter((entry) => entry.condition)
+  assert.equal(conditioned.length, 12)
+})
+
+test('生物条目带出现条件，且不依赖岛屿列表也能显示', () => {
+  const withAppearance = Object.entries(locations.entries)
+    .map(([id, entry]) => ({ item: byId.get(id), entry }))
+    .filter(({ item, entry }) => item?.category === '生物' && entry.appearance !== undefined)
+  assert.ok(withAppearance.length >= 300)
+
+  const appearance = withAppearance[0].entry.appearance
+  const chips = (appearance.times?.length ?? 0) + (appearance.weathers?.length ?? 0) + (appearance.seasons?.length ?? 0)
+  assert.ok(chips > 0)
+
+  const bare = withAppearance.find(({ entry }) => entry.islands.length === 0)
+  assert.ok(bare, '应至少有一种生物只靠出现条件展示')
+  assert.deepEqual(bare.entry.regions, [])
 })
 
 test('典型条目与特例：白冰凌花、树胶、矮牵牛', () => {
