@@ -143,8 +143,24 @@ export function createApiHandler(ctx, runtime) {
         const ticket = url.searchParams.get('ticket') ?? ''
         const result = await passport.pollQrLogin(ticket)
         if (result.state === 'confirmed' && result.cookie) {
-          const binding = await bindWithCookie({ ctx, cookie: result.cookie, deviceId: runtime.deviceId })
-          sendJson(res, 200, { ok: true, state: 'confirmed', account: publicAccount(binding) })
+          try {
+            const binding = await bindWithCookie({ ctx, cookie: result.cookie, deviceId: runtime.deviceId })
+            sendJson(res, 200, { ok: true, state: 'confirmed', account: publicAccount(binding) })
+          } catch (error) {
+            // A confirmed scan is one-shot: if verification fails, say so in the
+            // panel instead of letting the generic 500 handler swallow it.
+            handlerLog.error('qr.bind.failed', {
+              message: error instanceof Error ? error.message : String(error),
+            })
+            if (error instanceof MiyousheError) {
+              sendJson(res, 200, { ok: false, error: error.toJSON() })
+            } else {
+              sendJson(res, 200, {
+                ok: false,
+                error: { kind: 'server', message: '扫码成功，但读取档案失败，请重试' },
+              })
+            }
+          }
           return true
         }
         sendJson(res, 200, { ok: true, state: result.state, message: result.message })
