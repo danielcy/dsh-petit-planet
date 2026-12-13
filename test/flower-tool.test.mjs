@@ -47,6 +47,8 @@ test('family lists every recipe by tier and the base colors separately', async (
   assert.match(text, /2\. 青百合 \+ 青百合 → 紫霞百合/)
   assert.match(text, /3\. 紫霞百合 \+ 紫霞百合 → 黑绒百合/)
   assert.match(text, /基础色：白百合、黄百合、青百合/)
+  assert.match(text, /蓝色：灿黄百合、紫霞百合（自交）/)
+  assert.match(text, /紫色：黑绒百合（自交）/)
   assert.match(text, /社区整理/)
   assert.doesNotMatch(text, /没有找到/)
 
@@ -86,7 +88,7 @@ test('pair resolves a cross in either order and reports misses', async () => {
   const { guide, events } = createTools()
 
   const hit = await guide.execute({ pair: ['青百合', '青百合'] })
-  assert.match(hit, /青百合 \+ 青百合 → 紫霞百合/)
+  assert.match(hit, /青百合 \+ 青百合 → 紫霞百合（蓝色品质）/)
 
   const reversed = await guide.execute({ pair: ['黄百合', '白百合'] })
   assert.match(reversed, /黄百合 \+ 白百合 → 灿黄百合/)

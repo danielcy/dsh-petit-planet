@@ -8,7 +8,7 @@
  * profile.
  */
 
-import { TIER_LABELS, chainFor, recipesForFamily, resultOfPair } from '../shared/flower-guide.js'
+import { TIERS, TIER_LABELS, chainFor, recipesForFamily, resultOfPair } from '../shared/flower-guide.js'
 import { log as hostLog } from './log.js'
 
 const SOURCE_NOTE = '数据来自社区整理的星布谷地鲜花杂交攻略，不是官方实时数据。'
@@ -103,11 +103,17 @@ function renderFamily(flowers, index, family) {
   })
   if (recipes.length === 0) lines.push('暂无配方记录。')
 
-  const baseIds = Array.isArray(family?.tiers?.base) ? family.tiers.base : []
-  const baseNames = baseIds
-    .map((id) => index.colorById.get(oneLine(id))?.name)
-    .filter((name) => typeof name === 'string' && name !== '')
-  if (baseNames.length) lines.push(`基础色：${baseNames.join('、')}`)
+  const tiers = family?.tiers && typeof family.tiers === 'object' ? family.tiers : {}
+  for (const tier of TIERS) {
+    const ids = Array.isArray(tiers[tier]) ? tiers[tier] : []
+    const colors = ids.map((id) => index.colorById.get(oneLine(id))).filter(Boolean)
+    if (colors.length === 0) continue
+    const names = colors.map((color) => {
+      const self = color?.recipe?.self === true
+      return self ? `${color.name}（自交）` : color.name
+    })
+    lines.push(`${TIER_LABELS[tier]}：${names.join('、')}`)
+  }
 
   lines.push(SOURCE_NOTE)
   return lines.join('\n')
@@ -234,7 +240,7 @@ export function createFlowerTools({ store, log = hostLog }) {
       log.info('tool.flower.pair', { pair: `${first.name} + ${second.name}`, hit: Boolean(result) })
       const lines = [
         result
-          ? pairLine(first, second, result)
+          ? `${pairLine(first, second, result)}（${TIER_LABELS[result.tier] ?? '未知'}品质）`
           : `${first.name} + ${second.name}：这两种颜色配不出新颜色。`,
         SOURCE_NOTE,
       ]
