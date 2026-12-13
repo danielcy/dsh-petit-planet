@@ -12,18 +12,20 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 
 import { api } from './api.js'
-import type { AccountView, ArchiveView, Catalog } from './api.js'
+import type { AccountView, ArchiveView, Catalog, Flowers } from './api.js'
 import { Archive } from './archive-view.js'
 import { BindView } from './bind-view.js'
 import { LOGO_DATA_URL } from './assets.js'
 import { CodexView } from './codex/CodexView.js'
 import type { CodexProgress } from './codex/CodexView.js'
+import { GuideFlow } from './views/GuideFlow.js'
 import { matchCodexProgress } from '../shared/codex-match.js'
 import { PanelStyles, Spinner } from './theme.js'
 
 type Status = 'checking' | 'unbound' | 'ready' | 'failed'
-type Tab = 'archive' | 'codex'
+type Tab = 'archive' | 'codex' | 'guide'
 type CatalogStatus = 'idle' | 'loading' | 'ready' | 'failed'
+type FlowersStatus = 'idle' | 'loading' | 'ready' | 'failed'
 
 export interface PanelProps {
   sessionId?: string
@@ -39,6 +41,10 @@ export function Panel({}: PanelProps): ReactNode {
   const [catalog, setCatalog] = useState<Catalog | null>(null)
   const [catalogStatus, setCatalogStatus] = useState<CatalogStatus>('idle')
   const [catalogError, setCatalogError] = useState('')
+
+  const [flowers, setFlowers] = useState<Flowers | null>(null)
+  const [flowersStatus, setFlowersStatus] = useState<FlowersStatus>('idle')
+  const [flowersError, setFlowersError] = useState('')
 
   const loadArchive = useCallback(async () => {
     setBusy(true)
@@ -71,6 +77,19 @@ export function Panel({}: PanelProps): ReactNode {
     setCatalogStatus('ready')
   }, [])
 
+  const loadFlowers = useCallback(async (force = false) => {
+    setFlowersStatus('loading')
+    setFlowersError('')
+    const result = await api.flowers(force)
+    if (!result.ok) {
+      setFlowersError(result.error.message)
+      setFlowersStatus('failed')
+      return
+    }
+    setFlowers(result.flowers)
+    setFlowersStatus('ready')
+  }, [])
+
   useEffect(() => {
     let cancelled = false
     void (async () => {
@@ -98,6 +117,12 @@ export function Panel({}: PanelProps): ReactNode {
     if (tab !== 'codex' || catalogStatus !== 'idle') return
     void loadCatalog()
   }, [tab, catalogStatus, loadCatalog])
+
+  // Same lazy policy for the flower snapshot: only the 攻略 tab needs it.
+  useEffect(() => {
+    if (tab !== 'guide' || flowersStatus !== 'idle') return
+    void loadFlowers()
+  }, [tab, flowersStatus, loadFlowers])
 
   const progress = useMemo<CodexProgress | undefined>(() => {
     if (catalog === null || archive?.codex == null) return undefined
@@ -149,6 +174,16 @@ export function Panel({}: PanelProps): ReactNode {
             onClick={() => setTab('codex')}
           >
             图鉴
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'guide'}
+            className="pp-tab"
+            data-active={tab === 'guide' ? 'true' : 'false'}
+            onClick={() => setTab('guide')}
+          >
+            攻略
           </button>
         </div>
         <div className="pp-top-actions">
@@ -231,6 +266,26 @@ export function Panel({}: PanelProps): ReactNode {
                   {catalogError}
                 </div>
                 <button type="button" className="pp-btn" onClick={() => void loadCatalog(true)}>
+                  重试
+                </button>
+              </div>
+            </div>
+          ) : null}
+        </div>
+
+        <div className="pp-pane" hidden={tab !== 'guide'}>
+          {flowers !== null ? <GuideFlow flowers={flowers} /> : null}
+
+          {flowers === null && (flowersStatus === 'idle' || flowersStatus === 'loading') ? <Spinner /> : null}
+
+          {flowersStatus === 'failed' ? (
+            <div className="pp-scroll">
+              <div className="pp-card pp-card-pad pp-fade">
+                <div className="pp-bind-title">攻略暂时打不开</div>
+                <div className="pp-muted" style={{ margin: '8px 0 14px' }}>
+                  {flowersError}
+                </div>
+                <button type="button" className="pp-btn" onClick={() => void loadFlowers(true)}>
                   重试
                 </button>
               </div>

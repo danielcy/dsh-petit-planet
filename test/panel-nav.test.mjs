@@ -29,21 +29,23 @@ const { Panel } = await import(pathToFileURL(outfile).href)
 
 test.after(() => rmSync(dir, { recursive: true, force: true }))
 
-test('渲染两个 tab，默认选中档案', () => {
+test('渲染三个 tab，默认选中档案', () => {
   const html = renderToStaticMarkup(createElement(Panel, {}))
   assert.match(html, /role="tab"[^>]*aria-selected="true"[^>]*>档案/)
   assert.match(html, /role="tab"[^>]*aria-selected="false"[^>]*>图鉴/)
+  assert.match(html, /role="tab"[^>]*aria-selected="false"[^>]*>攻略/)
 })
 
-test('两个面板同时挂载，图鉴初始隐藏', () => {
+test('三个面板同时挂载，图鉴与攻略初始隐藏', () => {
   const html = renderToStaticMarkup(createElement(Panel, {}))
-  assert.equal((html.match(/class="pp-pane"/g) ?? []).length, 2)
-  assert.match(html, /class="pp-pane" hidden=""/)
+  assert.equal((html.match(/class="pp-pane"/g) ?? []).length, 3)
+  assert.equal((html.match(/class="pp-pane" hidden=""/g) ?? []).length, 2)
 })
 
 test('初始状态不请求图鉴，也不渲染图鉴内容', () => {
   const html = renderToStaticMarkup(createElement(Panel, {}))
   assert.doesNotMatch(html, /class="pp-codex"/)
+  assert.doesNotMatch(html, /class="pp-flower-root/)
 })
 
 test('catalog 请求带 If-None-Match，304 时复用缓存', async () => {
@@ -104,4 +106,56 @@ test('force 刷新跳过条件请求与浏览器缓存', async () => {
   assert.equal(result.catalog.version, 2)
   assert.equal(seen.cache, 'no-store')
   assert.equal(seen.headers['if-none-match'], undefined)
+})
+
+test('flowers 请求带 If-None-Match，304 时复用缓存', async () => {
+  const apiFile = join(dir, 'api-flowers.mjs')
+  buildSync({
+    entryPoints: ['src/client/api.ts'],
+    bundle: true,
+    format: 'esm',
+    platform: 'node',
+    external: ['react', 'react-dom', 'react/jsx-runtime'],
+    outfile: apiFile,
+    logLevel: 'silent',
+  })
+  const { api } = await import(pathToFileURL(apiFile).href)
+  const calls = []
+  const snapshot = { version: 1, families: [], colors: [] }
+  const bodies = [
+    new Response(JSON.stringify({ ok: true, flowers: snapshot }), { status: 200, headers: { etag: '"f1"' } }),
+    new Response(null, { status: 304 }),
+  ]
+  globalThis.fetch = async (url, init) => {
+    calls.push({ url: String(url), headers: init?.headers ?? {} })
+    return bodies.shift()
+  }
+
+  const first = await api.flowers()
+  const second = await api.flowers()
+  assert.equal(first.ok, true)
+  assert.equal(second.ok, true)
+  assert.equal(second.flowers.version, 1)
+  assert.match(calls[0].url, /\/petit-planet\/api\/flowers$/)
+  assert.equal(calls[0].headers['if-none-match'], undefined)
+  assert.equal(calls[1].headers['if-none-match'], '"f1"')
+})
+
+test('攻略首页渲染鲜花杂交入口，未就绪时不抛错', async () => {
+  const guideFile = join(dir, 'guide.mjs')
+  buildSync({
+    entryPoints: ['src/client/views/GuideFlow.tsx'],
+    bundle: true,
+    format: 'esm',
+    platform: 'node',
+    jsx: 'automatic',
+    external: ['react', 'react-dom', 'react/jsx-runtime'],
+    outfile: guideFile,
+    logLevel: 'silent',
+  })
+  const { GuideFlow } = await import(pathToFileURL(guideFile).href)
+  const html = renderToStaticMarkup(createElement(GuideFlow, { flowers: null }))
+  assert.match(html, /pp-flower-module/)
+  assert.match(html, /鲜花杂交/)
+  assert.match(html, /攻略/)
 })
