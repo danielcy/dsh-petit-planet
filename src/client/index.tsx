@@ -1,0 +1,95 @@
+/**
+ * Browser half: the header entry and the right-Sidebar page type.
+ * Registration only — all behavior lives in the panel and its views.
+ */
+
+import type { Context as ClientContext } from '@deepseek-ai/cordis'
+import type { ReactNode } from 'react'
+
+import { ICON_DATA_URL } from './assets.js'
+import { Panel } from './panel.js'
+
+export const name = 'petit-planet'
+
+/** Services: the slot registry plus both halves of the right Sidebar. */
+export const inject = ['slots', 'sidebarRight', 'sidebarRightTabs']
+
+const KIND = 'planet'
+const TAB_ID = 'dsh-petit-planet'
+const ENTRY_ID = 'petit-planet-entry'
+
+function PanelTitle(): ReactNode {
+  return <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+    <img src={ICON_DATA_URL} alt="" style={{ width: 14, height: 14, borderRadius: '50%' }} />
+    星布谷地
+  </span>
+}
+
+/**
+ * @param ctx - client root carrying slots and Sidebar services.
+ */
+export function apply(ctx: ClientContext): void {
+  ctx.effect(
+    () =>
+      ctx.sidebarRightTabs.register({
+        id: TAB_ID,
+        kind: KIND,
+        priority: 'extension',
+        title: () => '星布谷地',
+      }),
+    'petit-planet: sidebar tab type',
+  )
+
+  ctx.effect(
+    () =>
+      ctx.slots.inject('sidebar.right.pane.tab', () =>
+        ctx.slots.register({ name: 'sidebar.right.pane.tab', key: TAB_ID }, Panel),
+      ),
+    'petit-planet: sidebar tab body',
+  )
+
+  ctx.effect(
+    () =>
+      ctx.slots.inject('sidebar.right.pane.tab.title', () =>
+        ctx.slots.register({ name: 'sidebar.right.pane.tab.title', key: TAB_ID }, PanelTitle),
+      ),
+    'petit-planet: sidebar tab title',
+  )
+
+  function HeaderEntry(): ReactNode {
+    return (
+      <button
+        type="button"
+        title="星布谷地"
+        aria-label="打开星布谷地档案"
+        onClick={() => ctx.sidebarRight.openTab(KIND)}
+        style={{
+          width: 28,
+          height: 28,
+          padding: 0,
+          border: '1px solid rgba(211,188,142,.45)',
+          borderRadius: '50%',
+          overflow: 'hidden',
+          background: 'rgba(251,243,226,.08)',
+          cursor: 'pointer',
+          display: 'inline-grid',
+          placeItems: 'center',
+          lineHeight: 0,
+        }}
+      >
+        <img src={ICON_DATA_URL} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+      </button>
+    )
+  }
+
+  ctx.effect(
+    () =>
+      ctx.slots.inject('conversation.session.header.utilities', () =>
+        ctx.slots.register(
+          { name: 'conversation.session.header.utilities', id: ENTRY_ID, order: -100 },
+          HeaderEntry,
+        ),
+      ),
+    'petit-planet: header entry',
+  )
+}

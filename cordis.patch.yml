@@ -1,0 +1,5 @@
+# dsh-petit-planet bundle patch: mounts the host half; the browser half is
+# picked up from `exports["./client"]` by the client module host.
+- insert:
+    - id: petit-planet
+      name: 'dsh-petit-planet'
