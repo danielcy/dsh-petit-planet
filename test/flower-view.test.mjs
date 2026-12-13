@@ -181,6 +181,47 @@ test('攻略首页渲染「鲜花杂交」模块卡', () => {
   assert.ok(markup.includes('pp-flower-module'))
 })
 
+test('展开规则条时渲染五张摆法图，稀有组是 3×3 与整排替换', () => {
+  const markup = markupOnly(render(familyList.FlowerFamilyList, {
+    flowers,
+    onPickFamily: noop,
+    rulesOpenDefault: true,
+  }))
+
+  assert.equal(countMatches(markup, /data-flower-layout="/g), 5)
+  for (const id of ['strips', 'checker', 'self', 'rare-single', 'rare-row']) {
+    assert.ok(markup.includes(`data-flower-layout="${id}"`), `应有摆法：${id}`)
+  }
+  assert.equal(countMatches(markup, /data-flower-layout-group="common"/g), 3)
+  assert.equal(countMatches(markup, /data-flower-layout-group="rare"/g), 2)
+  assert.ok(markup.includes('常规摆法'))
+  assert.ok(markup.includes('稀有一方太少时'))
+  assert.ok(markup.includes('虚线格'))
+
+  const checker = markup.slice(markup.indexOf('data-flower-layout="checker"'))
+  const checkerPlot = checker.slice(0, checker.indexOf('</div>'))
+  const checkerKinds = [...checkerPlot.matchAll(/data-flower-cell="([a-z]+)"/g)].map(match => match[1])
+  assert.equal(checkerKinds.length, 25, '棋盘是 5×5')
+  for (let i = 0; i < 25; i += 1) {
+    const x = i % 5
+    const y = Math.floor(i / 5)
+    if (x === 0 || y === 0 || x === 4 || y === 4) assert.equal(checkerKinds[i], 'gap')
+  }
+  assert.deepEqual(checkerKinds.slice(6, 9), ['a', 'b', 'a'])
+
+  const single = markup.slice(markup.indexOf('data-flower-layout="rare-single"'))
+  const plot = single.slice(0, single.indexOf('</div>'))
+  assert.ok(plot.includes('--cols:3'), '单株稀有用 3 列')
+  assert.equal(countMatches(plot, /data-flower-cell="r"/g), 1)
+  assert.equal(countMatches(plot, /data-flower-cell="a"/g), 4)
+  assert.equal(countMatches(plot, /data-flower-cell="gap"/g), 4)
+  const kinds = [...plot.matchAll(/data-flower-cell="([a-z]+)"/g)].map(match => match[1])
+  assert.deepEqual(kinds, ['a', 'gap', 'a', 'gap', 'r', 'gap', 'a', 'gap', 'a'])
+
+  assert.ok(markup.includes('紫霞月季 + 紫霞月季'))
+  assert.ok(!markup.includes('data-flower-layout="rare-single"') || markup.includes('稀有放中心'))
+})
+
 test('花种列表渲染每族一张卡与「N 色」', () => {
   const markup = render(familyList.FlowerFamilyList, { flowers, onPickFamily: noop })
 

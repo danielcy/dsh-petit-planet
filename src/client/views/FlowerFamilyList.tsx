@@ -13,6 +13,7 @@ import { initialOf } from '../theme.js'
 import type { FlowerColor, FlowerFamily, FlowerSnapshot } from './flower-styles.js'
 import { FlowerImg } from './flower-styles.js'
 import { FlowerStyles } from './flower-styles.js'
+import { FlowerLayouts } from './flower-layouts.js'
 
 const RULES_TITLE = '怎么杂交 · 同种相邻、留空位、每天浇水'
 
@@ -115,6 +116,7 @@ export function FlowerFamilyList({
               <ul className="pp-flower-rules-list">
                 {RULES.map(rule => <li key={rule}>{rule}</li>)}
               </ul>
+              <FlowerLayouts />
               <p className="pp-flower-rules-note">
                 每日蓝花上限 10 朵；同一花种杂交次数多了会退化：蓝 7 次、紫 6 次、金 5 次。
               </p>

@@ -162,6 +162,32 @@ const FLOWER_CSS = `
 .pp-flower-rules-note{margin:7px 0 0;padding-top:7px;border-top:1px dashed rgba(211,188,142,.85);
   font-size:10.5px;line-height:1.65;color:${C.inkSoft};}
 
+.pp-flower-layouts{margin:10px 0 0;padding-top:10px;border-top:1px dashed rgba(211,188,142,.85);}
+.pp-flower-layout-lead{margin:0 0 8px;font-size:10.5px;line-height:1.65;color:${C.inkSoft};}
+.pp-flower-layout-lead b{color:${C.brown};font-weight:700;}
+.pp-flower-layouts-group{margin:12px 0 6px;font-size:10.5px;font-weight:800;letter-spacing:.08em;
+  color:${C.brown};}
+.pp-flower-layouts-group:first-of-type{margin-top:4px;}
+.pp-flower-layout-list{display:flex;flex-direction:column;gap:8px;}
+.pp-flower-layout{margin:0;padding:9px 10px 10px;border-radius:14px;
+  background:rgba(255,253,246,.92);border:1px solid rgba(211,188,142,.9);
+  box-shadow:0 4px 12px rgba(122,101,80,.06);}
+.pp-flower-layout-head{display:flex;align-items:baseline;gap:8px;margin-bottom:7px;}
+.pp-flower-layout-title{font-size:11.5px;font-weight:800;letter-spacing:.04em;color:${C.ink};}
+.pp-flower-layout-fit{font-size:9.5px;color:${C.inkSoft};}
+.pp-flower-plot{display:grid;grid-template-columns:repeat(var(--cols,6),34px);gap:4px;}
+.pp-flower-cell{display:flex;align-items:center;justify-content:center;aspect-ratio:1;
+  border-radius:5px;font-style:normal;}
+.pp-flower-cell[data-kind="a"]{background:linear-gradient(180deg,#FFFDF6,${C.cream});
+  border:1px solid rgba(211,188,142,.95);}
+.pp-flower-cell[data-kind="b"]{background:linear-gradient(180deg,#EAF6FB,${C.sky});border:1px solid rgba(85,106,208,.28);}
+.pp-flower-cell[data-kind="r"]{background:linear-gradient(180deg,#FFE9A8,${C.gold});border:1px solid rgba(181,119,49,.5);}
+.pp-flower-cell[data-kind="gap"]{border:1px dashed rgba(181,119,49,.55);background:rgba(255,255,255,.35);}
+.pp-flower-cell-mark{font-size:9px;font-weight:800;font-style:normal;color:${C.inkSoft};line-height:1;}
+.pp-flower-cell[data-kind="b"] .pp-flower-cell-mark{color:${C.blue};}
+.pp-flower-cell[data-kind="r"] .pp-flower-cell-mark{color:${C.brown};}
+.pp-flower-layout-note{margin:6px 0 0;font-size:10px;line-height:1.6;color:${C.inkSoft};}
+
 .pp-flower-family-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
 .pp-flower-family-card{display:flex;align-items:center;gap:9px;min-width:0;padding:10px;border-radius:16px;
   text-align:left;cursor:pointer;font-family:inherit;color:${C.ink};
