@@ -55,3 +55,4 @@
 - 需真机（已登录 GUI）确认：图鉴首屏图标加载、分类角标与绑定数据一致、`/petit-planet/api/catalog` 在真实鉴权下的 200/304。
 - 快照是社区整理（Planet-Plugin，AGPL-3.0 仅参考字段，未复制代码），UI 尚未显示 `generatedAt` 与来源说明；PRD 要求标注，列入后续。
 - `data/catalog.json` 随包分发，插件体积增加约 1.45MB。
+- **安装副本不会跟随源码**：profile 的 `node_modules/dsh-petit-planet` 是真实目录（安装时拷贝），`node build.mjs` 只更新仓库；每次发版必须 `rsync` 或 `remove_bundle` + `install_bundle`，否则用户看到的是旧 bundle（本次图鉴一度因此不可见）。
