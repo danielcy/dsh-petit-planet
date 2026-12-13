@@ -134,3 +134,20 @@ test('requires exactly one of family / color / pair', async () => {
   const invalid = events.filter((event) => event.event === 'tool.flower.invalid')
   assert.deepEqual(invalid.map((event) => event.fields.reason), ['no-query', 'multiple', 'pair-size'])
 })
+
+test('条件花色在花种与花色输出里带状态和季节', async () => {
+  const { guide } = createTools()
+
+  const family = await guide.execute({ family: '百子莲' })
+  assert.match(family, /白百子莲（丰饶之屿）/)
+  assert.match(family, /紫百子莲（丰富之屿）/)
+  assert.match(family, /蓝百子莲(?!（)/)
+
+  const gated = await guide.execute({ color: '紫百子莲' })
+  assert.match(gated, /出现条件：仅在丰富之屿出现/)
+  assert.match(gated, /分布：塔法/)
+
+  const seasonal = await guide.execute({ color: '白冰凌花' })
+  assert.match(seasonal, /季节：沐雪季限定/)
+  assert.match(seasonal, /分布：沐雪季/)
+})

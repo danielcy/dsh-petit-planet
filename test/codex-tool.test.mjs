@@ -98,6 +98,22 @@ test('entry appends 生长 when the snapshot carries growth', async () => {
   assert.match(hybrid, /生长：花苞 → 花株 → 采摘（杂交，成熟 1 天）/)
 })
 
+test('entry appends 分布 with 稀有状态 when the snapshot carries it', async () => {
+  const locations = JSON.parse(await readFile(new URL('../data/locations.json', import.meta.url), 'utf8'))
+  const items = catalog.items.map((item) =>
+    locations.entries[item.id] ? { ...item, locations: locations.entries[item.id] } : item,
+  )
+  const local = Object.fromEntries(
+    createCodexTools({ store: { load: async () => ({ catalog: { ...catalog, items }, etag: '"l"' }) }, log: silent })
+      .map((tool) => [tool.name, tool]),
+  )
+  const gated = await local.planet_codex_entry.execute({ name: '紫百子莲' })
+  assert.match(gated, /分布：.*仅在丰富之屿出现/)
+
+  const creature = await local.planet_codex_entry.execute({ name: '三色锦鲤' })
+  assert.match(creature, /出现条件：/)
+})
+
 test('ambiguous and missing names stay actionable', async () => {
   const partial = resolveEntry(catalog, '苹果')
   assert.equal(partial.entry, null)

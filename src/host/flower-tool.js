@@ -110,7 +110,8 @@ function renderFamily(flowers, index, family) {
     if (colors.length === 0) continue
     const names = colors.map((color) => {
       const self = color?.recipe?.self === true
-      return self ? `${color.name}（自交）` : color.name
+      const gate = color?.condition ? `（${color.condition.label}）` : ''
+      return self ? `${color.name}（自交）${gate}` : `${color.name}${gate}`
     })
     lines.push(`${TIER_LABELS[tier]}：${names.join('、')}`)
   }
@@ -142,6 +143,25 @@ function renderColor(flowers, index, color) {
         lines.push(`${position + 1}. ${pairLine(step.parents[0], step.parents[1], step.result)}`)
       })
     }
+  }
+
+  if (color.condition) {
+    lines.push(`出现条件：${color.condition.badge}（${color.condition.hint || color.condition.label}）`)
+  }
+  if (color.season) {
+    lines.push(`季节：${color.season.badge}，只在 ${color.season.label} 的星屿上出现`)
+  }
+  const locations = color.locations
+  if (locations) {
+    const parts = []
+    if (Array.isArray(locations.regions) && locations.regions.length > 0) {
+      parts.push(locations.regions.join(' / '))
+    }
+    if (Array.isArray(locations.islands) && locations.islands.length > 0) {
+      parts.push(`${locations.islands.length} 座星屿：${locations.islands.map((island) => island.name).join('、')}`)
+    }
+    if (locations.note) parts.push(locations.note)
+    if (parts.length > 0) lines.push(`分布：${parts.join('；')}`)
   }
 
   lines.push(SOURCE_NOTE)
