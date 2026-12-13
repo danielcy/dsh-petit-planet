@@ -1,0 +1,301 @@
+// Behaviour checks for the 图鉴 (codex) view.
+// The view is bundled to a temporary ESM file with esbuild, then rendered
+// with react-dom/server so the tests exercise the real component.
+//
+// Run with: node --test test/codex-view.test.mjs
+
+import assert from 'node:assert/strict'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { join } from 'node:path'
+import test, { after } from 'node:test'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+
+import { buildSync } from 'esbuild'
+import React from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+
+const repoRoot = fileURLToPath(new URL('..', import.meta.url))
+const tmpDir = await mkdtemp(join(repoRoot, 'test', '.codex-build-'))
+
+after(async () => {
+  await rm(tmpDir, { recursive: true, force: true })
+})
+
+buildSync({
+  entryPoints: [join(repoRoot, 'src/client/codex/CodexView.tsx')],
+  outfile: join(tmpDir, 'CodexView.mjs'),
+  bundle: true,
+  format: 'esm',
+  jsx: 'automatic',
+  platform: 'node',
+  target: 'node20',
+  external: ['react', 'react-dom', 'react/jsx-runtime'],
+  logLevel: 'silent',
+})
+
+const codex = await import(pathToFileURL(join(tmpDir, 'CodexView.mjs')).href)
+const { CodexView, QUALITY_COLORS, SEARCH_DEBOUNCE_MS, formatQuality } = codex
+
+// ---------------------------------------------------------------------------
+// Fixture: nine categories, one large category (家具, 130 items) to exercise
+// the 60-per-batch grid, two searchable names, and one neighbour entry.
+// ---------------------------------------------------------------------------
+
+const QUALITY_CYCLE = ['白色', '蓝色', '紫色', '金色', '幻彩']
+
+function makeItem(category, index, subcategory) {
+  return {
+    id: `fixture:${category}:${index}`,
+    name: `测试${category}${String(index).padStart(3, '0')}`,
+    category,
+    subcategory,
+    quality: QUALITY_CYCLE[index % QUALITY_CYCLE.length],
+    qualityLevel: index % QUALITY_CYCLE.length,
+    icon: `https://example.test/icons/${encodeURIComponent(category)}-${index}.png`,
+    description: '来自测试快照的描述。\n第二行说明。',
+    facts: [
+      { label: '颜色', value: '白色、棕色' },
+      { label: '获取方式', value: '测试商店' },
+    ],
+  }
+}
+
+const categorySpecs = [
+  { id: '家具', count: 130, subcategories: ['功能家具', '装饰物'], items: 130 },
+  { id: '服饰', count: 590, subcategories: ['上装', '饰品'], items: 3 },
+  { id: '生物', count: 317, subcategories: ['走兽'], items: 2 },
+  { id: '植物', count: 202, subcategories: ['树木'], items: 2 },
+  { id: '菜肴', count: 121, subcategories: ['主食'], items: 2 },
+  { id: '发型', count: 30, subcategories: ['短发'], items: 2 },
+  { id: '露卡果实', count: 23, subcategories: ['普通'], items: 2 },
+  { id: '杂物', count: 16, subcategories: ['杂项'], items: 2 },
+  { id: '友邻', count: 12, subcategories: [], items: 0 },
+]
+
+const categories = categorySpecs.map(spec => ({
+  id: spec.id,
+  name: spec.id,
+  count: spec.count,
+  subcategories: spec.subcategories.map(name => ({ id: name, name, count: 1 })),
+}))
+
+const items = []
+for (const spec of categorySpecs) {
+  for (let index = 1; index <= spec.items; index += 1) {
+    const subcategory = spec.subcategories.length === 0
+      ? '未分类'
+      : spec.subcategories[index % spec.subcategories.length]
+    items.push(makeItem(spec.id, index, subcategory))
+  }
+}
+
+// Two searchable entries in different categories.
+const appleLamp = items.find(item => item.id === 'fixture:家具:90')
+appleLamp.name = '稀有苹果灯'
+appleLamp.quality = '紫色'
+const appleCape = items.find(item => item.id === 'fixture:服饰:1')
+appleCape.name = '苹果披风'
+
+const neighbors = [
+  {
+    id: 'neighbor:yunguo',
+    name: '云果',
+    job: '种植家',
+    birthday: '9月19日',
+    origin: '禾夏',
+    introTitle: '粒粒皆辛苦，蔬果配五谷',
+    introText: '云果趴在田地里，认真检查蔬果作物们。\n胆小腼腆的云果又被吓了一跳。',
+    avatar: 'https://example.test/neighbors/yunguo-avatar.png',
+    portrait: 'https://example.test/neighbors/yunguo.png',
+    likes: [
+      { name: '外婆菜饭', detail: '香糯的大米配上各种蔬菜。', icon: 'https://example.test/likes/cai-fan.png' },
+      { name: '苹果', detail: '苹果的甜味刚刚好。', icon: 'https://example.test/likes/apple.png' },
+    ],
+    giftGuide: {
+      功能: '帮浇水+种植园',
+      喜爱: '外婆菜饭、竹香苹果冰、苹果',
+      好感: '农牧装饰、绿色、红色',
+      反感: '黑色、塑料',
+    },
+  },
+  {
+    id: 'neighbor:other',
+    name: '测试友邻',
+    job: '旅行家',
+    birthday: '1月1日',
+    origin: '星海',
+    introText: '一位路过的旅行家。',
+    avatar: '',
+    likes: [],
+  },
+]
+
+const catalog = {
+  version: 'test',
+  generatedAt: '2026-12-13T00:00:00.000Z',
+  source: 'fixture',
+  categories,
+  items,
+  neighbors,
+}
+
+function render(props) {
+  return renderToStaticMarkup(React.createElement(CodexView, props))
+}
+
+function countMatches(markup, pattern) {
+  return (markup.match(pattern) ?? []).length
+}
+
+// ---------------------------------------------------------------------------
+
+test('品质色映射：幻彩/金/紫/蓝/绿/白', () => {
+  const cases = [
+    ['幻彩', '幻彩'],
+    ['金色', '金'],
+    ['紫色', '紫'],
+    ['蓝色', '蓝'],
+    ['绿色', '绿'],
+    ['白色', '白'],
+  ]
+  for (const [quality, key] of cases) {
+    const formatted = formatQuality(quality)
+    assert.equal(formatted.key, key, `${quality} 应映射到 ${key}`)
+    assert.equal(formatted.label, quality)
+    assert.equal(formatted.color, QUALITY_COLORS[key])
+  }
+  assert.equal(formatQuality('幻彩').color, QUALITY_COLORS['幻彩'])
+  assert.equal(formatQuality('未知品质').key, null)
+  assert.equal(formatQuality(undefined).label, '未标注')
+  assert.equal(SEARCH_DEBOUNCE_MS, 200)
+})
+
+test('index 渲染九个分类名与各自数量', () => {
+  const markup = render({ catalog })
+
+  for (const spec of categorySpecs) {
+    assert.ok(
+      markup.includes(`data-codex-category="${spec.id}"`),
+      `缺少分类卡片：${spec.id}`,
+    )
+    assert.ok(markup.includes(`data-codex-count="${spec.count}"`), `分类 ${spec.id} 数量不符`)
+  }
+
+  // Category names are visible labels, not just ids in data attributes.
+  assert.match(markup, />图鉴</)
+  for (const name of ['家具', '服饰', '生物', '植物', '菜肴', '发型', '露卡果实', '杂物', '友邻']) {
+    assert.ok(markup.includes(`>${name}<`), `缺少分类名文本：${name}`)
+  }
+  assert.equal(countMatches(markup, /data-codex-category="/g), 9)
+  assert.ok(markup.includes('loading="lazy"'))
+  assert.match(markup, /referrerpolicy="no-referrer"/i)
+})
+
+test('progress 存在时出现角标，未传时不出现', () => {
+  const withProgress = render({ catalog, progress: { 家具: { cur: 12, total: 130 } } })
+  assert.equal(countMatches(withProgress, /data-codex-progress="/g), 1)
+  assert.ok(withProgress.includes('data-codex-progress="家具"'))
+  assert.ok(withProgress.includes('>12/130<'))
+
+  const withoutProgress = render({ catalog })
+  assert.equal(countMatches(withoutProgress, /data-codex-progress/g), 0)
+  assert.ok(!withoutProgress.includes('12/130'))
+})
+
+test('分类页默认只显示前 60 条', () => {
+  const markup = render({ catalog, initial: { view: 'category', categoryId: '家具' } })
+
+  assert.equal(countMatches(markup, /data-codex-item="/g), 60)
+  assert.ok(markup.includes('已显示 60 / 130'))
+  assert.ok(markup.includes('data-codex-item="fixture:家具:1"'))
+  assert.ok(markup.includes('data-codex-item="fixture:家具:60"'))
+  assert.ok(!markup.includes('data-codex-item="fixture:家具:61"'))
+
+  // Subcategory pills: 全部 plus the declared subcategories.
+  assert.ok(markup.includes('>全部<'))
+  assert.ok(markup.includes('>功能家具<'))
+  assert.ok(markup.includes('>装饰物<'))
+})
+
+test('搜索按名称筛出跨分类条目，空结果有空状态', () => {
+  const matched = render({ catalog, initial: { search: '苹果' } })
+
+  assert.ok(matched.includes('data-codex-search-hit="item:fixture:家具:90"'))
+  assert.ok(matched.includes('稀有苹果灯'))
+  assert.ok(matched.includes('data-codex-search-hit="item:fixture:服饰:1"'))
+  assert.ok(matched.includes('苹果披风'))
+  assert.equal(countMatches(matched, /data-codex-search-hit="/g), 2)
+  assert.ok(!matched.includes('data-codex-search-hit="item:fixture:服饰:2"'))
+
+  // Case-insensitive substring matching works for ASCII names too.
+  const upperCased = render({
+    catalog: {
+      ...catalog,
+      items: [{ ...items[0], name: 'Apple Lamp' }],
+      neighbors: [],
+    },
+    initial: { search: 'apple' },
+  })
+  assert.ok(upperCased.includes('Apple Lamp'))
+
+  const empty = render({ catalog, initial: { search: '不存在的东西xyz' } })
+  assert.ok(empty.includes('没有找到匹配的图鉴条目'))
+  assert.equal(countMatches(empty, /data-codex-empty="search"/g), 1)
+})
+
+test('友邻详情包含生日、职业、来历与「喜好礼物」', () => {
+  const markup = render({ catalog, initial: { view: 'entry', entryId: 'neighbor:yunguo' } })
+
+  assert.ok(markup.includes('data-codex-entry="neighbor:yunguo"'))
+  assert.ok(markup.includes('云果'))
+  assert.ok(markup.includes('生日'))
+  assert.ok(markup.includes('9月19日'))
+  assert.ok(markup.includes('职业'))
+  assert.ok(markup.includes('种植家'))
+  assert.ok(markup.includes('来历'))
+  assert.ok(markup.includes('禾夏'))
+  assert.ok(markup.includes('喜好礼物'))
+  assert.ok(markup.includes('外婆菜饭'))
+  assert.ok(markup.includes('帮浇水+种植园'))
+})
+
+test('条目详情渲染品质、子类、描述与 facts 定义列表', () => {
+  const markup = render({ catalog, initial: { view: 'entry', entryId: 'fixture:家具:90' } })
+
+  assert.ok(markup.includes('data-codex-entry="fixture:家具:90"'))
+  assert.ok(markup.includes('稀有苹果灯'))
+  assert.ok(markup.includes('data-codex-quality="紫"'))
+  assert.ok(markup.includes('功能家具'))
+  assert.ok(markup.includes('来自测试快照的描述。'))
+  assert.match(markup, /<dl[^>]*data-codex-facts="item"/)
+  assert.match(markup, /<dt>颜色<\/dt><dd>白色、棕色<\/dd>/)
+})
+
+test('没有图标的条目使用品质色块与名称首字兜底', () => {
+  const noIcon = {
+    ...catalog,
+    items: [{ ...items[0], id: 'fixture:noicon', name: '无图标', icon: '' }],
+    neighbors: [],
+  }
+  const index = render({
+    catalog: {
+      ...noIcon,
+      categories: [{ id: '家具', name: '家具', count: 1, subcategories: [] }],
+    },
+  })
+  assert.ok(index.includes('pp-codex-imgfb'), '索引卡片应出现色块兜底')
+  assert.ok(index.includes('>家<'), '兜底块应显示分类首字')
+
+  const entry = render({ catalog: noIcon, initial: { view: 'entry', entryId: 'fixture:noicon' } })
+  assert.ok(entry.includes('pp-codex-imgfb'))
+  assert.ok(entry.includes('>无<'), '兜底块应显示条目名称首字')
+  assert.ok(!entry.includes('src=""'), '不应渲染空 src')
+})
+
+test('onExit 只在传入时渲染退出按钮', () => {
+  const withExit = render({ catalog, onExit: () => {} })
+  assert.ok(withExit.includes('>退出<'))
+
+  const withoutExit = render({ catalog })
+  assert.ok(!withoutExit.includes('>退出<'))
+})
