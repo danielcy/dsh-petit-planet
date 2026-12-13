@@ -27,6 +27,21 @@ export interface FlowerColor {
   icon?: string
   origin?: string
   recipe?: FlowerRecipe
+  /** Where the base color can be collected; absent for hybrids and shop seeds. */
+  locations?: FlowerLocations
+}
+
+export interface FlowerLocationIsland {
+  name: string
+  zone?: string
+  zoneName?: string
+}
+
+export interface FlowerLocations {
+  regions?: string[]
+  islands?: FlowerLocationIsland[]
+  note?: string
+  universal?: boolean
 }
 
 export interface FlowerFamily {
@@ -40,6 +55,7 @@ export interface FlowerFamily {
 export interface FlowerSnapshot {
   families: FlowerFamily[]
   colors: FlowerColor[]
+  locationsNote?: string
 }
 
 /**
@@ -193,6 +209,26 @@ const FLOWER_CSS = `
 
 .pp-flower-origin{margin-top:auto;padding-top:2px;font-size:9px;line-height:1.35;text-align:center;
   color:${C.inkSoft};word-break:break-word;}
+
+.pp-flower-tip{position:absolute;z-index:6;width:196px;pointer-events:none;
+  padding:9px 11px 10px;border-radius:12px;background:rgba(255,253,246,.98);
+  border:1px solid rgba(211,188,142,.9);box-shadow:0 10px 24px rgba(58,46,34,.18);
+  display:flex;flex-direction:column;gap:6px;}
+.pp-flower-tip::after{content:"";position:absolute;left:50%;width:8px;height:8px;background:inherit;
+  border:1px solid rgba(211,188,142,.9);transform:translateX(-50%) rotate(45deg);}
+.pp-flower-tip[data-side="above"]::after{bottom:-5px;border-top:0;border-left:0;}
+.pp-flower-tip[data-side="below"]::after{top:-5px;border-bottom:0;border-right:0;}
+.pp-flower-tip-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;}
+.pp-flower-tip-head b{font-size:11.5px;font-weight:800;color:${C.ink};}
+.pp-flower-tip-head span{font-size:9px;font-weight:700;color:${C.brown};letter-spacing:.06em;}
+.pp-flower-tip-regions{display:flex;flex-wrap:wrap;gap:4px;}
+.pp-flower-tip-regions span{padding:1.5px 7px;border-radius:999px;font-size:9px;font-weight:700;
+  color:${C.brown};background:rgba(245,200,75,.22);border:1px solid rgba(211,188,142,.7);}
+.pp-flower-tip-islands{display:flex;flex-wrap:wrap;gap:4px;margin:0;padding:0;list-style:none;}
+.pp-flower-tip-islands li{padding:1.5px 6px;border-radius:999px;font-size:9px;color:${C.inkSoft};
+  background:rgba(143,211,232,.16);border:1px solid rgba(143,211,232,.5);}
+.pp-flower-tip-islands .pp-flower-tip-more{background:none;border-color:transparent;color:${C.brown};}
+.pp-flower-tip-note{margin:0;font-size:9px;line-height:1.5;color:${C.inkSoft};}
 .pp-flower-parents{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;margin-top:auto;padding-top:3px;}
 .pp-flower-parent{display:inline-flex;align-items:center;gap:3px;min-width:0;max-width:100%;
   padding:2px 6px 2px 2px;border-radius:99px;font-size:9px;font-weight:600;color:${C.inkSoft};

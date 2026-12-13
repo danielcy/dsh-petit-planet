@@ -6,7 +6,7 @@
  * spot clears the selection. All state is local, so the view renders under SSR.
  */
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { MouseEvent, ReactNode } from 'react'
 
 import { TIERS, TIER_LABELS, chainFor } from '../../shared/flower-guide.js'
@@ -88,8 +88,10 @@ function ColorCard(props: {
   byId: Map<string, FlowerColor>
   activeChain: Set<string> | null
   onPick: (colorId: string) => void
+  onShowTip?: (color: FlowerColor, element: HTMLElement) => void
+  onHideTip?: () => void
 }): ReactNode {
-  const { color, byId, activeChain, onPick } = props
+  const { color, byId, activeChain, onPick, onShowTip, onHideTip } = props
   const parents = Array.isArray(color.recipe?.parents) ? color.recipe.parents : []
   const isSelf = color.recipe?.self === true
     || (parents.length === 2 && parents[0] === parents[1])
@@ -105,7 +107,12 @@ function ColorCard(props: {
       data-flower-self={isSelf ? 'true' : undefined}
       data-active={isActive ? 'true' : undefined}
       data-dim={isDim ? 'true' : undefined}
+      data-flower-locations={color.locations ? 'true' : undefined}
       onClick={() => onPick(color.id)}
+      onMouseEnter={onShowTip ? event => onShowTip(color, event.currentTarget) : undefined}
+      onMouseLeave={onHideTip}
+      onFocus={onShowTip ? event => onShowTip(color, event.currentTarget) : undefined}
+      onBlur={onHideTip}
     >
       {isSelf ? <span className="pp-flower-tag">自交</span> : null}
       <span className="pp-flower-cardimg">
@@ -131,6 +138,62 @@ function ColorCard(props: {
   )
 }
 
+/**
+ * Hover box for a base color: where it grows. Region pills plus up to four
+ * islands; the rest is collapsed into a count so the box stays small.
+ */
+function FlowerTip({ color, left, top, below }: {
+  color: FlowerColor
+  left: number
+  top: number
+  below: boolean
+}): ReactNode {
+  const locations = color.locations
+  if (!locations) return null
+  const regions = Array.isArray(locations.regions) ? locations.regions : []
+  const islands = Array.isArray(locations.islands) ? locations.islands : []
+  const shown = islands.slice(0, 4)
+  const head = regions.length > 0 ? '分布' : locations.note ?? '分布'
+
+  return (
+    <div
+      className="pp-flower-tip"
+      role="tooltip"
+      data-flower-tip={color.id}
+      data-side={below ? 'below' : 'above'}
+      style={{
+        left,
+        top,
+        transform: below ? 'translate(-50%,0)' : 'translate(-50%,-100%)',
+      }}
+    >
+      <div className="pp-flower-tip-head">
+        <b>{color.name}</b>
+        <span>{head}</span>
+      </div>
+      {regions.length > 0 ? (
+        <div className="pp-flower-tip-regions">
+          {regions.map(region => <span key={region}>{region}</span>)}
+        </div>
+      ) : null}
+      {shown.length > 0 ? (
+        <ul className="pp-flower-tip-islands">
+          {shown.map(island => (
+            <li key={island.name}>{island.name}</li>
+          ))}
+          {islands.length > shown.length
+            ? <li className="pp-flower-tip-more">等 {islands.length} 座星屿</li>
+            : null}
+        </ul>
+      ) : (
+        <p className="pp-flower-tip-note">
+          {locations.note ?? (locations.universal ? '所有星屿通用产出' : '暂无固定产地')}
+        </p>
+      )}
+    </div>
+  )
+}
+
 export function FlowerFamilyView({
   flowers,
   familyId,
@@ -143,6 +206,13 @@ export function FlowerFamilyView({
   onPickFamily: (familyId: string) => void
 }): ReactNode {
   const [activeColorId, setActiveColorId] = useState<string | null>(null)
+  const [tip, setTip] = useState<{
+    color: FlowerColor
+    left: number
+    top: number
+    below: boolean
+  } | null>(null)
+  const rootRef = useRef<HTMLDivElement>(null)
 
   // A family switch starts a fresh selection even when the parent drives it.
   useEffect(() => {
@@ -181,8 +251,30 @@ export function FlowerFamilyView({
     setActiveColorId(null)
   }
 
+  // The tip is anchored to the pane, not the card: cards live in a clipping
+  // scroll container, and a hover box has to be able to leave that box.
+  const showTip = (color: FlowerColor, element: HTMLElement): void => {
+    if (!color.locations) return
+    const root = rootRef.current
+    if (!root) return
+    const card = element.getBoundingClientRect()
+    const pane = root.getBoundingClientRect()
+    const width = 196
+    const left = Math.min(
+      Math.max(card.left - pane.left + card.width / 2, 10 + width / 2),
+      pane.width - 10 - width / 2,
+    )
+    const below = card.top - pane.top < 178
+    setTip({
+      color,
+      left,
+      top: below ? card.bottom - pane.top + 6 : card.top - pane.top - 6,
+      below,
+    })
+  }
+
   return (
-    <div className="pp-flower-root">
+    <div className="pp-flower-root" ref={rootRef}>
       <FlowerStyles />
       <div className="pp-flower-head">
         <button
@@ -265,6 +357,8 @@ export function FlowerFamilyView({
                     byId={byId}
                     activeChain={activeChain}
                     onPick={pickColor}
+                    onShowTip={showTip}
+                    onHideTip={() => setTip(null)}
                     key={color.id}
                   />
                 ))}
@@ -273,6 +367,10 @@ export function FlowerFamilyView({
           ))
         )}
       </div>
+
+      {tip ? (
+        <FlowerTip color={tip.color} left={tip.left} top={tip.top} below={tip.below} />
+      ) : null}
     </div>
   )
 }

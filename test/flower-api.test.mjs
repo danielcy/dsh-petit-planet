@@ -15,6 +15,7 @@ import { createApiHandler } from '../src/host/routes.js'
 
 const FLOWERS_URL = `${ROUTE_PREFIX}/flowers`
 const FLOWERS_PATH = new URL('../data/flowers.json', import.meta.url)
+const LOCATIONS_PATH = new URL('../data/locations.json', import.meta.url)
 
 /** A snapshot small enough to inspect by eye, but shaped like the real one. */
 const SMALL = {
@@ -244,7 +245,14 @@ test('store 默认解析到包内快照，并缓存同一份数据', async () =>
   assert.equal(first.flowers.colors.length, 93)
 
   const { size } = await stat(FLOWERS_PATH)
-  assert.equal(first.etag, `"pp-flowers-1-${size}"`)
+  const locationsSize = (await stat(LOCATIONS_PATH)).size
+  assert.equal(first.etag, `"pp-flowers-1-${size}-${locationsSize}"`)
+  // 分布 is attached on load, so the guide can answer "where" per base color.
+  const white = first.flowers.colors.find((color) => color.name === '白大花马齿苋')
+  assert.equal(white?.locations?.regions?.[0], '塔法')
+  assert.ok(Array.isArray(white?.locations?.islands) && white.locations.islands.length > 0)
+  const hybrid = first.flowers.colors.find((color) => color.name === '朝颜矮牵牛')
+  assert.equal(hybrid?.locations, undefined)
 
   const done = collector.events.find((event) => event.event === 'flowers.load.done')
   assert.equal(done?.fields.recipes, 51)

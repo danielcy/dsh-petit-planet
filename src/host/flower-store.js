@@ -11,6 +11,7 @@ import { readFile, stat } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 
 import { MiyousheError } from './errors.js'
+import { LOCATION_CANDIDATES, attachLocations, readLocations } from './locations.js'
 import { log as hostLog } from './log.js'
 
 /**
@@ -50,6 +51,12 @@ export function countRecipes(flowers) {
  */
 export function createFlowerStore({ filePath, log = hostLog } = {}) {
   const paths = filePath ? [toPath(filePath)] : DEFAULT_CANDIDATES
+  const ownPath = filePath ? toPath(filePath) : ''
+  const locationPaths = filePath
+    ? ownPath.endsWith('flowers.json')
+      ? [ownPath.replace(/flowers\.json$/, 'locations.json')]
+      : []
+    : LOCATION_CANDIDATES
 
   /** @type {{key: string, path: string, flowers: any, etag: string} | null} */
   let cached = null
@@ -65,11 +72,16 @@ export function createFlowerStore({ filePath, log = hostLog } = {}) {
       try {
         const [buffer, info] = await Promise.all([readFile(path), stat(path)])
         const flowers = JSON.parse(buffer.toString('utf8'))
+        const locations = await readLocations(locationPaths)
+        const merged = attachLocations(flowers.colors, locations)
+        if (merged > 0 && locations?.note) flowers.locationsNote = locations.note
         // Byte length of what was actually read, so the etag follows the file.
         const bytes = buffer.byteLength
-        const etag = `"pp-flowers-${flowers.version}-${bytes}"`
+        const suffix = locations?.byteLength ? `-${locations.byteLength}` : ''
+        const etag = `"pp-flowers-${flowers.version}-${bytes}${suffix}"`
         log.info('flowers.load.done', {
           bytes,
+          locations: merged,
           families: Array.isArray(flowers.families) ? flowers.families.length : 0,
           colors: Array.isArray(flowers.colors) ? flowers.colors.length : 0,
           recipes: countRecipes(flowers),
