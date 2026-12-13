@@ -1,6 +1,6 @@
 # PRD：星布谷地图鉴（纯百科）
 
-Status: needs-triage
+Status: implemented
 
 ## Problem Statement
 
@@ -60,9 +60,9 @@ Status: needs-triage
 ### 接口与数据形状
 
 - 快照：`{ version, generatedAt, source, categories[], items[], neighbors[] }`。
-  - `categories[]`：`{ id, name, count, subcategories[{ id, name, count }] }`，顺序固定。
+  - `categories[]`：`{ id, name, count, subcategories: string[] }`，顺序固定。
   - `items[]`：`{ id, name, category, subcategory, quality, qualityLevel, icon, description, facts[{ label, value }] }`。
-  - `neighbors[]`：`{ id, name, job, birthday, origin, introTitle, introText, avatar, portrait, likes[], dislikes[] }`。
+  - `neighbors[]`：`{ id, name, job, birthday, origin, introTitle, introText, avatar, portrait, likes[], giftGuide }`。
 - 路由：`GET /petit-planet/api/catalog` → `{ ok: true, catalog }`；快照未变时返回 304。
 - 图鉴导航状态：`{ layer: 'index' | 'category' | 'entry', categoryId?, subcategoryId?, entryId?, query, scrollTop }`；切 tab 时整体保留。
 - 搜索：在已加载到内存的条目上做名称子串匹配（不区分大小写），输入防抖 200ms；结果按分类顺序分组展示。
@@ -80,8 +80,8 @@ Status: needs-triage
 好测试的标准：只断言外部可观察的行为（输入 → 可见结果），不测组件内部状态名、不测 CSS 类名拼装、不 mock 自己的模块。
 
 - `catalog-data`：给定原始快照，断言条目总数、九类计数、子类计数与 `categories[].count` 一致；缺字段的条目被丢弃并计数；未知分类不进入快照。
-- `codex-match`：同名命中、别名命中、英文/带后缀名称不误配、完全对不上返回 null。
-- `catalog-api`：未鉴权返回 401；正常返回 200 且 `catalog.items` 非空；重复请求命中 ETag 返回 304。
+- `codex-match`：同名优先于别名、别名命中、英文/带后缀名称不误配、重复命中相加、完全对不上进入 `unmatched`。
+- `catalog-api`：不读取登录态，路由鉴权由宿主 webServer 统一处理；正常返回 200 且 `catalog.items` 非空；重复请求命中 ETag 返回 304；快照缺失返回错误信封。
 - `codex-view`：分类首页渲染九个入口；进入分类后按子类筛选；搜索无结果显示空状态；详情页渲染 `facts` 全部字段；加载更多追加且不重复。
 - `panel-nav`：未绑定时默认档案、图鉴仍可切；切走再切回保留分类与滚动位置。
 - 现有测试先例：本功能之前的 PRD 已规划状态机、签名、错误映射的单测；沿用同一套 Node 内置 test runner 与假服务方式，不引入新的测试框架。
