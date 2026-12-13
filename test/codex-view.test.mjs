@@ -280,6 +280,38 @@ test('条目详情渲染品质、子类、描述与 facts 定义列表', () => {
   assert.match(markup, /<dt>颜色<\/dt><dd>白色、棕色<\/dd>/)
 })
 
+test('有分布数据时渲染区域与星屿，没有时不渲染', () => {
+  const located = {
+    ...catalog,
+    items: [
+      {
+        ...items[0],
+        id: 'fixture:located',
+        name: '白冰凌花',
+        locations: {
+          regions: ['沐雪季'],
+          islands: [
+            { name: '松泉屿', zone: 'h84', zoneName: '沐雪季', code: 'H84' },
+            { name: '雪原屿', zone: 'h84', zoneName: '沐雪季', code: 'H84' },
+          ],
+        },
+      },
+    ],
+    neighbors: [],
+  }
+
+  const markup = render({ catalog: located, initial: { view: 'entry', entryId: 'fixture:located' } })
+  assert.ok(markup.includes('data-codex-dist="islands"'))
+  assert.ok(markup.includes('沐雪季'))
+  assert.ok(markup.includes('松泉屿'))
+  assert.ok(markup.includes('雪原屿'))
+  assert.ok(markup.includes('版本差异以游戏内为准'))
+  assert.equal(countMatches(markup, /<li class="pp-codex-dist-island"/g), 2)
+
+  const plain = render({ catalog, initial: { view: 'entry', entryId: 'fixture:家具:90' } })
+  assert.equal(plain.includes('data-codex-dist='), false)
+})
+
 test('没有图标的条目使用品质色块与名称首字兜底', () => {
   const noIcon = {
     ...catalog,

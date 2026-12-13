@@ -15,6 +15,7 @@ import { createApiHandler } from '../src/host/routes.js'
 
 const CATALOG_URL = `${ROUTE_PREFIX}/catalog`
 const CATALOG_PATH = new URL('../data/catalog.json', import.meta.url)
+const LOCATIONS_PATH = new URL('../data/locations.json', import.meta.url)
 
 function createReq({ method = 'GET', url = CATALOG_URL, headers = {} } = {}) {
   return { method, url, headers }
@@ -72,7 +73,8 @@ test('GET /catalog 返回 200、完整快照与可缓存头', async () => {
   assert.equal(res.getHeader('cache-control'), 'private, max-age=300')
 
   const { size } = await stat(CATALOG_PATH)
-  assert.equal(res.getHeader('etag'), `"pp-catalog-1-${size}"`)
+  const { size: locationsSize } = await stat(LOCATIONS_PATH)
+  assert.equal(res.getHeader('etag'), `"pp-catalog-1-${size}-${locationsSize}"`)
 
   const body = JSON.parse(res.body)
   assert.equal(body.ok, true)
@@ -86,10 +88,16 @@ test('GET /catalog 返回 200、完整快照与可缓存头', async () => {
   const done = collector.events.find((event) => event.event === 'catalog.load.done')
   assert.equal(done?.fields.bytes, size)
   assert.equal(done?.fields.items, 2186)
+  assert.equal(done?.fields.locations, 193)
   assert.ok(Number.isInteger(done?.fields.ms) && done.fields.ms >= 0)
 
   const served = collector.events.find((event) => event.event === 'catalog.served')
-  assert.deepEqual(served?.fields, { etag: `"pp-catalog-1-${size}"`, items: 2186 })
+  assert.deepEqual(served?.fields, { etag: `"pp-catalog-1-${size}-${locationsSize}"`, items: 2186 })
+
+  const flower = body.catalog.items.find((item) => item.name === '白冰凌花')
+  assert.deepEqual(flower?.locations?.regions, ['沐雪季'])
+  assert.ok(flower.locations.islands.length >= 3)
+  assert.equal(body.catalog.locationsNote.includes('社区整理'), true)
 })
 
 test('if-none-match 命中时返回 304 且无 body', async () => {

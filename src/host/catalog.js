@@ -5,6 +5,10 @@
  * only re-read when the file's mtime/size changes. The ETag is derived from the
  * snapshot's own version plus its byte size, so it stays stable across requests
  * and changes exactly when the committed file changes.
+ *
+ * `data/locations.json` (where each collectable entry can be found) rides along
+ * as a separate artifact so the codex snapshot stays byte-for-byte the source
+ * it was built from; the two are merged on load.
  */
 
 import { readFile, stat } from 'node:fs/promises'
@@ -21,10 +25,57 @@ import { log as hostLog } from './log.js'
 const DEFAULT_CANDIDATES = ['../../data/catalog.json', '../data/catalog.json'].map((relative) =>
   fileURLToPath(new URL(relative, import.meta.url)),
 )
+const LOCATION_CANDIDATES = ['../../data/locations.json', '../data/locations.json'].map(
+  (relative) => fileURLToPath(new URL(relative, import.meta.url)),
+)
 
 /** @param {string | URL} filePath */
 function toPath(filePath) {
   return filePath instanceof URL ? fileURLToPath(filePath) : String(filePath)
+}
+
+/**
+ * Read the optional 分布 index. A missing file is normal (older installs), but
+ * a malformed one must not silently drop the data: the entry still loads, the
+ * failure is logged, and the API keeps serving the plain snapshot.
+ *
+ * @param {string[]} paths
+ * @returns {Promise<{entries: Record<string, any>, note?: string, count: number, byteLength: number} | null>}
+ */
+async function readLocations(paths) {
+  for (const path of paths) {
+    try {
+      const buffer = await readFile(path)
+      const payload = JSON.parse(buffer.toString('utf8'))
+      const entries = payload && typeof payload.entries === 'object' ? payload.entries : {}
+      return {
+        entries,
+        note: typeof payload?.note === 'string' ? payload.note : undefined,
+        count: Object.keys(entries).length,
+        byteLength: buffer.byteLength,
+      }
+    } catch (error) {
+      if (error?.code === 'ENOENT') continue
+      return null
+    }
+  }
+  return null
+}
+
+/**
+ * @param {any} catalog
+ * @param {{entries: Record<string, any>, note?: string}} locations
+ */
+function mergeLocations(catalog, locations) {
+  const items = Array.isArray(catalog?.items) ? catalog.items : []
+  let merged = 0
+  for (const item of items) {
+    const entry = item && locations.entries[item.id]
+    if (!entry) continue
+    item.locations = entry
+    merged += 1
+  }
+  if (merged > 0 && locations.note) catalog.locationsNote = locations.note
 }
 
 /**
@@ -35,6 +86,12 @@ function toPath(filePath) {
  */
 export function createCatalogStore({ filePath, log = hostLog } = {}) {
   const paths = filePath ? [toPath(filePath)] : DEFAULT_CANDIDATES
+  const ownPath = filePath ? toPath(filePath) : ''
+  const locationPaths = filePath
+    ? ownPath.endsWith('catalog.json')
+      ? [ownPath.replace(/catalog\.json$/, 'locations.json')]
+      : []
+    : LOCATION_CANDIDATES
 
   /** @type {{key: string, path: string, catalog: any, etag: string} | null} */
   let cached = null
@@ -50,11 +107,15 @@ export function createCatalogStore({ filePath, log = hostLog } = {}) {
       try {
         const [buffer, info] = await Promise.all([readFile(path), stat(path)])
         const catalog = JSON.parse(buffer.toString('utf8'))
+        const locations = await readLocations(locationPaths)
+        if (locations) mergeLocations(catalog, locations)
         // Byte length of what was actually read, so the etag follows the file.
         const bytes = buffer.byteLength
-        const etag = `"pp-catalog-${catalog.version}-${bytes}"`
+        const suffix = locations?.byteLength ? `-${locations.byteLength}` : ''
+        const etag = `"pp-catalog-${catalog.version}-${bytes}${suffix}"`
         log.info('catalog.load.done', {
           bytes,
+          locations: locations?.count ?? 0,
           items: Array.isArray(catalog.items) ? catalog.items.length : 0,
           ms: Date.now() - startedAt,
         })

@@ -14,6 +14,20 @@ export interface CatalogFact {
   value: string
 }
 
+export interface CatalogLocationIsland {
+  name: string
+  zone: string
+  zoneName: string
+  code?: string
+}
+
+export interface CatalogLocations {
+  regions: string[]
+  islands: CatalogLocationIsland[]
+  note?: string
+  universal?: boolean
+}
+
 export interface CatalogItem {
   id: string
   name: string
@@ -24,6 +38,7 @@ export interface CatalogItem {
   icon: string
   description: string
   facts: CatalogFact[]
+  locations?: CatalogLocations
 }
 
 export interface CatalogSubcategory {
@@ -315,6 +330,52 @@ function EmptyState(props: { title: string; hint: string; kind: string }): React
   )
 }
 
+const ZONE_TONE: Record<string, string> = {
+  h83: '#7FA86A',
+  h84: '#7FB6D6',
+  t31: '#D9A24A',
+}
+
+function Distribution(props: { locations: CatalogLocations }): ReactNode {
+  const { locations } = props
+  const regions = Array.isArray(locations.regions) ? locations.regions : []
+  const islands = Array.isArray(locations.islands) ? locations.islands : []
+  if (regions.length === 0 && islands.length === 0 && locations.note === undefined) return null
+
+  return (
+    <section className="pp-codex-dist" data-codex-dist={islands.length > 0 ? 'islands' : 'region'}>
+      <div className="pp-codex-dist-head">
+        <h3 className="pp-codex-sec">分布</h3>
+        {regions.length === 0 ? null : (
+          <div className="pp-codex-dist-regions">
+            {regions.map((region) => (
+              <span className="pp-codex-dist-region" key={region}>
+                {region}
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+      {islands.length === 0 ? null : (
+        <ul className="pp-codex-dist-islands">
+          {islands.map((island) => (
+            <li
+              className="pp-codex-dist-island"
+              key={`${island.zone}-${island.name}`}
+              style={{ '--pp-zone': ZONE_TONE[island.zone] ?? '#D3BC8E' } as CSSProperties}
+            >
+              <i aria-hidden="true" />
+              {island.name}
+            </li>
+          ))}
+        </ul>
+      )}
+      {locations.note === undefined ? null : <p className="pp-codex-dist-note">{locations.note}</p>}
+      <p className="pp-codex-dist-source">社区整理的星屿产出，版本差异以游戏内为准</p>
+    </section>
+  )
+}
+
 function ItemEntry(props: { item: CatalogItem }): ReactNode {
   const { item } = props
   const quality = formatQuality(item.quality)
@@ -359,6 +420,8 @@ function ItemEntry(props: { item: CatalogItem }): ReactNode {
           </dl>
         </>
       )}
+
+      {item.locations === undefined ? null : <Distribution locations={item.locations} />}
     </article>
   )
 }
@@ -985,6 +1048,23 @@ const CODEX_CSS = `
 .pp-codex-fact:last-child{border-bottom:0;}
 .pp-codex-fact dt{color:#7A6550;letter-spacing:.02em;}
 .pp-codex-fact dd{margin:0;color:#3A2E22;word-break:break-word;}
+.pp-codex-dist{display:flex;flex-direction:column;gap:8px;padding:10px 13px 11px;border-radius:16px;
+  background:linear-gradient(160deg,rgba(143,211,232,.14),rgba(255,253,246,.78) 62%);
+  border:1px solid rgba(211,188,142,.72);}
+.pp-codex-dist-head{display:flex;align-items:center;justify-content:space-between;gap:10px;}
+.pp-codex-dist-head .pp-codex-sec{margin:0;}
+.pp-codex-dist .pp-codex-sec::after{display:none;}
+.pp-codex-dist-regions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px;}
+.pp-codex-dist-region{padding:1.5px 7px;border-radius:99px;font-size:9.5px;font-weight:700;color:#8A6A2F;
+  background:rgba(245,200,75,.2);border:1px solid rgba(181,119,49,.3);}
+.pp-codex-dist-islands{display:flex;flex-wrap:wrap;gap:5px;margin:0;padding:0;list-style:none;}
+.pp-codex-dist-island{display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:9px;
+  font-size:10.5px;font-weight:600;color:#3A2E22;background:rgba(255,253,246,.94);
+  border:1px solid rgba(211,188,142,.8);}
+.pp-codex-dist-island i{width:5px;height:5px;flex:none;border-radius:50%;background:var(--pp-zone,#D3BC8E);
+  box-shadow:0 0 0 2px rgba(211,188,142,.2);}
+.pp-codex-dist-note{margin:0;font-size:10px;line-height:1.55;color:#7A6550;}
+.pp-codex-dist-source{margin:0;font-size:9px;letter-spacing:.02em;color:#A9947C;}
 .pp-codex-gifts{display:flex;flex-direction:column;margin:0;padding:3px 13px;border-radius:16px;
   background:rgba(245,200,75,.1);border:1px solid rgba(211,188,142,.72);}
 .pp-codex-gift{display:grid;grid-template-columns:46px minmax(0,1fr);gap:10px;padding:7px 0;font-size:11.5px;

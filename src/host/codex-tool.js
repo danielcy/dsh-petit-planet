@@ -69,6 +69,18 @@ function renderEntry(entry) {
       if (fact?.label) lines.push(`${fact.label}：${oneLine(fact.value)}`)
     }
   }
+  if (entry.locations) {
+    const regions = Array.isArray(entry.locations.regions) ? entry.locations.regions : []
+    const islands = Array.isArray(entry.locations.islands) ? entry.locations.islands : []
+    const parts = []
+    if (regions.length > 0) parts.push(regions.join(' / '))
+    if (islands.length > 0) {
+      const names = islands.map((island) => island.name).join('、')
+      parts.push(`${islands.length} 座星屿：${names}`)
+    }
+    if (entry.locations.note) parts.push(entry.locations.note)
+    if (parts.length > 0) lines.push(`分布：${parts.join('；')}`)
+  }
   lines.push(SOURCE_NOTE)
   return lines.filter(Boolean).join('\n')
 }
@@ -156,7 +168,8 @@ export function createCodexTools({ store, log = hostLog }) {
     name: 'planet_codex_entry',
     description:
       '读取《星布谷地》图鉴里单个条目的完整资料：物品的分类、品质、描述、颜色材质、获取方式等 facts，'
-      + '或友邻的职业、生日、来历、介绍、喜好与礼物指南。名称可以是全名、简称或拼音 id。'
+      + '可采集条目的「分布」（所在区域与星屿），或友邻的职业、生日、来历、介绍、喜好与礼物指南。'
+      + '名称可以是全名、简称或拼音 id。'
       + '同名歧义时会返回候选列表。',
     parameters: {
       type: 'object',

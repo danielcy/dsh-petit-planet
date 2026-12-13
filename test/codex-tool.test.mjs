@@ -53,6 +53,34 @@ test('entry returns facts for items', async () => {
   assert.match(text, /获取方式/)
 })
 
+test('entry appends 分布 when the snapshot carries locations', async () => {
+  const located = {
+    ...catalog,
+    items: catalog.items.map((item) =>
+      item.name === '白冰凌花'
+        ? {
+            ...item,
+            locations: {
+              regions: ['沐雪季'],
+              islands: [
+                { name: '松泉屿', zone: 'h84', zoneName: '沐雪季', code: 'H84' },
+                { name: '雪原屿', zone: 'h84', zoneName: '沐雪季', code: 'H84' },
+              ],
+            },
+          }
+        : item,
+    ),
+  }
+  const local = Object.fromEntries(
+    createCodexTools({
+      store: { load: async () => ({ catalog: located, etag: '"loc"' }) },
+      log: silent,
+    }).map((tool) => [tool.name, tool]),
+  )
+  const text = await local.planet_codex_entry.execute({ name: '白冰凌花' })
+  assert.match(text, /分布：沐雪季；2 座星屿：松泉屿、雪原屿/)
+})
+
 test('ambiguous and missing names stay actionable', async () => {
   const partial = resolveEntry(catalog, '苹果')
   assert.equal(partial.entry, null)
