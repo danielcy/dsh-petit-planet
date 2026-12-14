@@ -17,6 +17,7 @@ import { loadArchive } from './archive.js'
 import { ASSET_PREFIX, ROUTE_PREFIX } from './constants.js'
 import { MiyousheError } from './errors.js'
 import { log } from './log.js'
+import { createMoneyStore } from './money-store.js'
 import { createMiyousheClient } from './miyoushe.js'
 import { createPassport } from './passport.js'
 import { clearBinding, publicAccount, readBinding } from './store.js'
@@ -108,6 +109,8 @@ async function readJsonBody(req) {
  *   flowerStore?: ReturnType<typeof createFlowerStore>,
  *   fishingFile?: string | URL,
  *   fishingStore?: ReturnType<typeof createFishingStore>,
+ *   moneyFile?: string | URL,
+ *   moneyStore?: ReturnType<typeof createMoneyStore>,
  *   log?: {info: Function, warn: Function, error: Function},
  * }} runtime
  */
@@ -120,6 +123,13 @@ export function createApiHandler(ctx, runtime) {
     runtime.flowerStore ?? createFlowerStore({ filePath: runtime.flowerFile, log: handlerLog })
   const fishingStore =
     runtime.fishingStore ?? createFishingStore({ filePath: runtime.fishingFile, log: handlerLog })
+  // Created on first use so a caller that never touches /money never touches
+  // data/money.json — the store itself is lazy, this just keeps construction
+  // free for existing tests and for deployments without the snapshot.
+  /** @type {ReturnType<typeof createMoneyStore> | undefined} */
+  let moneyStore = runtime.moneyStore
+  const getMoneyStore = () =>
+    (moneyStore ??= createMoneyStore({ filePath: runtime.moneyFile, log: handlerLog }))
 
   /**
    * @param {import('node:http').IncomingMessage} req
@@ -251,6 +261,45 @@ export function createApiHandler(ctx, runtime) {
         })
         sendSnapshotJson(res, { ok: true, fishing: snapshot }, etag)
         return true
+      }
+
+      // Also binding-independent: the 赚大钱 guide is a committed snapshot.
+      if (route === 'money' && req.method === 'GET') {
+        try {
+          const store = getMoneyStore()
+          const snapshot = await store.get()
+          const etag = store.etag()
+          if (!snapshot || !etag) {
+            sendJson(res, 200, {
+              ok: false,
+              error: { kind: 'empty', message: '赚大钱数据暂时不可用' },
+            })
+            return true
+          }
+          if (etagMatches(req, etag)) {
+            handlerLog.info('money.not_modified', { etag })
+            res.statusCode = 304
+            res.setHeader('etag', etag)
+            res.setHeader('cache-control', 'private, max-age=300')
+            res.end()
+            return true
+          }
+          handlerLog.info('money.served', {
+            etag,
+            orders: Array.isArray(snapshot?.order) ? snapshot.order.length : 0,
+          })
+          sendSnapshotJson(res, { ok: true, money: snapshot }, etag)
+          return true
+        } catch (error) {
+          handlerLog.error('money.served.failed', {
+            message: error instanceof Error ? error.message : String(error),
+          })
+          sendJson(res, 200, {
+            ok: false,
+            error: { kind: 'empty', message: '赚大钱数据暂时不可用' },
+          })
+          return true
+        }
       }
 
       if (route === 'archive' && req.method === 'GET') {
