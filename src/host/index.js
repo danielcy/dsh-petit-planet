@@ -10,6 +10,8 @@ import { registerFishingTools } from './fishing-tool.js'
 import { createFlowerStore } from './flower-store.js'
 import { registerFlowerTools } from './flower-tool.js'
 import { log } from './log.js'
+import { createMoneyStore } from './money-store.js'
+import { registerMoneyTools } from './money-tool.js'
 import { createApiHandler, createAssetHandler } from './routes.js'
 
 export const name = PLUGIN_ID
@@ -23,7 +25,8 @@ export function apply(ctx) {
   const catalogStore = createCatalogStore({ log })
   const flowerStore = createFlowerStore({ log })
   const fishingStore = createFishingStore({ log })
-  const api = createApiHandler(ctx, { deviceId, catalogStore, flowerStore, fishingStore })
+  const moneyStore = createMoneyStore({ log })
+  const api = createApiHandler(ctx, { deviceId, catalogStore, flowerStore, fishingStore, moneyStore })
   const assets = createAssetHandler(ctx)
 
   ctx.effect(
@@ -50,6 +53,7 @@ export function apply(ctx) {
   ctx.effect(() => registerCodexTools(ctx, { store: catalogStore }), 'petit-planet: codex tools')
   ctx.effect(() => registerFlowerTools(ctx, { store: flowerStore }), 'petit-planet: flower tools')
   ctx.effect(() => registerFishingTools(ctx, { store: fishingStore }), 'petit-planet: fishing tools')
+  ctx.effect(() => registerMoneyTools(ctx, { store: moneyStore }), 'petit-planet: money tools')
 
   const fishing = fishingStore.get()
   log.info('fishing.ready', {
