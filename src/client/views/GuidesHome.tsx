@@ -1,6 +1,6 @@
 /**
- * 攻略 home: the module shelf. Today it holds one card (鲜花杂交); later
- * modules can be appended without changing the panel.
+ * 攻略 home: the module shelf. It holds two cards today — 鲜花杂交 and 钓鱼大师 —
+ * and later modules can be appended without changing the panel.
  *
  * SSR-safe: no browser globals are read while rendering.
  */
@@ -9,14 +9,16 @@ import type { ReactNode } from 'react'
 
 import { FlowerStyles } from './flower-styles.js'
 
-export function GuidesHome({ onOpenModule }: { onOpenModule: () => void }): ReactNode {
+export type GuideModuleId = 'hybrid' | 'fishing'
+
+export function GuidesHome({ onOpenModule }: { onOpenModule: (id: GuideModuleId) => void }): ReactNode {
   return (
     <div className="pp-flower-root">
       <FlowerStyles />
       <div className="pp-flower-head">
         <span className="pp-flower-heading">
           <h2 className="pp-flower-title">攻略</h2>
-          <span className="pp-flower-sub">星布谷地的种植手记</span>
+          <span className="pp-flower-sub">星布谷地的手记</span>
         </span>
       </div>
 
@@ -25,7 +27,7 @@ export function GuidesHome({ onOpenModule }: { onOpenModule: () => void }): Reac
           type="button"
           className="pp-flower-module"
           data-flower-module="hybrid"
-          onClick={onOpenModule}
+          onClick={() => onOpenModule('hybrid')}
         >
           <span className="pp-flower-module-icon" aria-hidden="true">✿</span>
           <span className="pp-flower-module-main">
@@ -35,8 +37,22 @@ export function GuidesHome({ onOpenModule }: { onOpenModule: () => void }): Reac
           <span className="pp-flower-module-go" aria-hidden="true">›</span>
         </button>
 
+        <button
+          type="button"
+          className="pp-flower-module"
+          data-guide-module="fishing"
+          onClick={() => onOpenModule('fishing')}
+        >
+          <span className="pp-flower-module-icon" aria-hidden="true">≈</span>
+          <span className="pp-flower-module-main">
+            <span className="pp-flower-module-title">钓鱼大师</span>
+            <span className="pp-flower-module-desc">钓点、渔场与收益，一页读完</span>
+          </span>
+          <span className="pp-flower-module-go" aria-hidden="true">›</span>
+        </button>
+
         <p className="pp-flower-sub" style={{ margin: '14px 4px 0', lineHeight: 1.7 }}>
-          点开花种，按「基础色 → 蓝色 → 紫色 → 金色」看每一代配方；再点任意花色卡，会高亮它从基础色一路配过来的整条培育链。
+          点开花种，按「基础色 → 蓝色 → 紫色 → 金色」看每一代配方；点进钓鱼大师，钓点、渔场与收益都收在同一页。
         </p>
       </div>
     </div>
