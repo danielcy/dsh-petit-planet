@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "note": "碎钱收益来自社区攻略整理，版本与数值可能变化。",
+  "order": [
+    {"title": "收菜并比价", "text": "先看今日菜市哪样作物在涨价，再决定卖什么。"},
+    {"title": "接星订单", "text": "把已经做好的料理/饮品直接送达，别接了单再做。"},
+    {"title": "剩余时间赶海或钓鱼", "text": "沙滩刷新快，适合填满收尾的十几分钟。"}
+  ],
+  "oneOff": [
+    {"title": "格连高价家具", "badge": "开局前 3 次", "text": "每天 1 次、每次 200 碎钱，卖满 3 次即止；必须走『What furniture are you buying today?』对话，普通出售菜单不算。"},
+    {"title": "友邻 1 阶纪念礼", "badge": "一次性", "text": "云果、萨飞里等前期友邻的 1 阶纪念礼，约 200 碎钱。"},
+    {"title": "兑换码 CUPTPL1204", "badge": "一次性", "text": "100 碎钱；兑换码有时效，以游戏内为准。"}
+  ],
+  "daily": [
+    {"id": "stardash", "title": "星订单", "text": "每天有接单上限，收益远高于卖原材料。", "points": [
+      "1 级每天 2 单，2 级起 3 单",
+      "每单 150 + 10 配送费；4 级起外星订单 200–400 + 10–20",
+      "每单 20 分钟倒计时，订单板约每小时轮换"
+    ]},
+    {"id": "greenmarket", "title": "今日菜市", "text": "作物按当日需求涨价。", "points": [
+      "先看自家面板，再比好友星球报价",
+      "普通作物优先在这里出货，别直接倒给格连",
+      "作物品质越高，涨价后的绝对差额越大"
+    ]}
+  ],
+  "loop": [
+    {"id": "beachcombing", "title": "赶海", "text": "沙滩刷新快，适合反复扫。", "hint": "锦绣龙虾 277 · 海神后海螯虾 263 · 深海珊瑚蟹 250"},
+    {"id": "fishing", "title": "钓鱼", "text": "按水域和时段挑高价鱼。", "hint": "哲罗鲑 / 黑鲔 220 · 彩虹仙女龙鱼 206"},
+    {"id": "bugs", "title": "捕虫", "text": "顺路补图鉴和零钱。", "hint": "臭巨山蚁 199 · 兰花螳螂 194"},
+    {"id": "foraging", "title": "砍树与拾取", "text": "树胶、矿石、漂流物都是稳定副产。", "hint": "树胶 20 · 石英 20 · 铁矿石 20"}
+  ],
+  "long": [
+    {"id": "crops", "title": "作物品质阶梯", "text": "果王不是玄学，是按品质阶梯翻倍。", "tiers": ["普通 12 / 24", "丰硕·奇异 25 / 50", "梦幻果王 150 / 300", "命名果王 225 / 450", "顶配果王 270 / 540"]},
+    {"id": "flowers", "title": "3～4 阶杂交花", "text": "1～2 阶不值得卖。", "tiers": ["1 阶 2", "2 阶 12", "3 阶 48", "4 阶 240（7 款）"]},
+    {"id": "mushrooms", "title": "跨星蘑菇", "text": "把本土蘑菇带去不产它的星球，最高约 10 倍价。", "tiers": []},
+    {"id": "rack", "title": "寄售架", "text": "把多余作物、生物、服饰摆上架，让访客用碎钱买走。", "tiers": []}
+  ],
+  "goals": [
+    {"name": "迷你小瓦屋", "cost": 1200, "requirement": "第 1 天付款，过夜建成"},
+    {"name": "标致小房屋", "cost": 5000, "requirement": "房屋评分 350"},
+    {"name": "明净小房屋", "cost": 50000, "requirement": "房屋评分 600"}
+  ],
+  "keep": [
+    {"name": "树胶", "note": "DIY 与升级常用"},
+    {"name": "石英", "note": "DIY 与升级常用"},
+    {"name": "铁矿石", "note": "DIY 与升级常用"},
+    {"name": "陨星矿石", "note": "DIY 与升级常用"},
+    {"name": "纯净雪花", "note": "季节材料，错过要等"},
+    {"name": "流金石", "note": "高阶升级材料"}
+  ],
+  "ruler": [
+    {"group": "海岸生物", "items": [{"name": "锦绣龙虾", "price": 277}, {"name": "海神后海螯虾", "price": 263}], "note": "同类最高一档"},
+    {"group": "鱼类", "items": [{"name": "哲罗鲑", "price": 220}, {"name": "黑鲔", "price": 220}], "note": "基础价"},
+    {"group": "昆虫", "items": [{"name": "臭巨山蚁", "price": 199}, {"name": "兰花螳螂", "price": 194}], "note": "基础价"},
+    {"group": "作物", "items": [{"name": "普通 3 轮作物", "price": 24}, {"name": "顶配果王", "price": 540}], "note": "同种作物按品质分档"},
+    {"group": "杂交花", "items": [{"name": "3 阶杂交花", "price": 48}, {"name": "4 阶杂交花", "price": 240}], "note": "7 款 4 阶"}
+  ],
+  "sources": [
+    {"label": "petitplanetrecipes 赚钱攻略", "url": "https://petitplanetrecipes.wiki/zh/guides/make-money-fast/"},
+    {"label": "Output Lag 赚钱攻略", "url": "https://outputlag.com/guides/petit-planet-how-to-make-money/"},
+    {"label": "Output Lag 格连高价收购", "url": "https://outputlag.com/guides/petit-planet-sell-furniture-top-price-glenn/"}
+  ]
+}
