@@ -1,6 +1,6 @@
 # PRD：攻略「钓鱼大师」
 
-Status: needs-triage
+Status: implemented
 Feature-Slug: petit-planet-fishing
 
 ## Problem Statement

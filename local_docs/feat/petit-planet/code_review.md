@@ -106,3 +106,36 @@
 - `08e712d` `planet_flower_guide` 花种按品质分层、标注自交，配对结果带品质（验证发现输出格式不足后补齐）
 - `a3c6c61` 扫码确认后绑定失败改为可读错误，不再落到 500
 - 全量测试 85 pass；`lib/*` 与源码重建一致；安装副本已 rsync + reload。
+
+# 第三轮：钓鱼大师攻略模块（sdd-parallel，`899fdb5` 起）
+
+| 任务 | 范围 | 结论 | 未修 |
+| --- | --- | --- | --- |
+| t1 fishing-data | `tools/build-fishing.mjs`、`data/fishing.json`、测试 | FINDINGS（P2×4） | 0 |
+| t2 fishing-view | `FishingGuide.tsx`、`fishing-styles.tsx`、测试 | PASS（P2×3，已修） | 0 |
+| t3 fishing-host | store、`GET /fishing`、`planet_fishing_guide` | PASS（P2×3，已修） | 0 |
+| t4 guide-nav | `GuidesHome`、`GuideFlow`、`panel`、`api` | PASS（P2×3，已修） | 0 |
+| 集成修复 | 接口信封键、攻略视图高度约束 | 控制器修复 | 0 |
+
+## P0 / P1 闭环
+
+本轮无 P0/P1。复核阶段发现并修复一处**集成缺陷**（非单任务缺陷）：
+
+- 现象：t3 的 `GET /fishing` 返回 `{ ok, snapshot }`，t4 的 client 读 `{ ok, fishing }`，预览点开钓鱼页直接落到「钓鱼数据格式异常」。
+- 修复：`src/host/routes.js` 改为 `{ ok: true, fishing: snapshot }`，与 `catalog` / `flowers` 的命名一致；同步改 `test/fishing-api.test.mjs` 的键断言。
+- 同时修复面板内滚动：`.pp-pane > .pp-flower-root{flex:1;height:auto;min-height:0}`，否则 100% 高度在 auto 高度父级上解析失败，钓鱼单页在侧栏里既撑高又无法滚动。
+
+## P2 处置
+
+- t1：`quality` 回退用了源值而非空串（未触发）；`掉落物 → 瀑布下` 按 fact 全局映射（当前仅 1 条）；`validateTop/Weather` 冗余；分组顺序耦合。均可留待数据再变时一起收。
+- t2：锚点滚动期间 scroll spy 抢高亮 → 已修（抑制 + scrollend 兜底）；未处理 reduced-motion → 已修；全局 `document.getElementById` → 改容器内查找；间距标注位置 → 画到两塘之间。
+- t3：`tool.fishing.*` 曾把「store 抛错」与「无数据」混为一谈 → 已拆出 `tool.fishing.failed`；补损坏 JSON 降级用例。
+- t4：加载中重复点卡会重复请求、旧失败覆盖新快照 → 已加 `fishingBusy` 门与序号；补 3 条 SSR 测试。`data-flower-module="fishing"` 未加，避免破坏既有计数断言，契约以 `data-guide-module="fishing"` 为准。
+- `api.ts` 现有三份同构 fetch（catalog / flowers / fishing）：P2，留待统一抽 helper。
+
+## 验证
+
+- 全量 `node --test test/*.test.mjs`：**155 pass / 0 fail**。
+- `node build.mjs`：client 238 KB（含钓鱼页与数据资产）。
+- 预览：钓鱼首页、鱼点、渔场（13×13 与 13×13+8×8 示意、实测徽标）、收益（高价鱼 Top 10）均正常；切回鲜花杂交后 14 族列表与详情滚动正常。
+- 安装副本已 rsync；`include:petit-planet` 先 disable 再 enable，两次 `application: applied`。
