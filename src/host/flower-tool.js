@@ -272,7 +272,7 @@ export function createFlowerTools({ store, log = hostLog }) {
 
 /** @param {any} layout */
 function renderLayout(layout) {
-  const group = layout.group === 'rare' ? '稀有一方太少时' : '常规摆法'
+  const group = { common: '常规摆法', rare: '稀有一方太少时', avoid: '别这样摆' }[layout.group] ?? '常规摆法'
   const rows = layoutRows(layout).map(line => `  ${line}`).join('\n')
   return [
     `${layout.title}（${group} · ${layout.fit}）`,
@@ -296,7 +296,7 @@ function renderRulesIndex() {
     '栽种摆法（传 layout 查看示意格与说明）：',
     ...FLOWER_LAYOUTS.map(layout => `- ${layout.id}｜${layout.title}：${layout.fit}`),
     '',
-    '传 layout 可以只看某一种：strips / checker / self / rare-single / rare-row。',
+    `传 layout 可以只看某一种：${FLOWER_LAYOUTS.map(layout => layout.id).join(' / ')}。`,
     SOURCE_NOTE,
   ].join('\n')
 }

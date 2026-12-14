@@ -26,7 +26,7 @@ test('rules tool is registered next to the guide and exposes only a layout enum'
   assert.equal(rules.parameters.additionalProperties, false)
   assert.deepEqual(
     rules.parameters.properties.layout.enum,
-    ['strips', 'checker', 'self', 'rare-single', 'rare-row'],
+    ['strips', 'corner', 'seven', 'rare-row', 'full'],
   )
 })
 
@@ -34,26 +34,26 @@ test('index output covers the rules, the limits and every layout id', async () =
   const { rules } = createTools()
   const text = await rules.execute({})
 
-  assert.match(text, /同品种相邻/)
-  assert.match(text, /次日 06:00/)
-  assert.match(text, /每日蓝花上限 10 朵/)
-  for (const id of ['strips', 'checker', 'self', 'rare-single', 'rare-row']) {
+  assert.match(text, /同品种、配方内相邻/)
+  assert.match(text, /逐株判定/)
+  assert.match(text, /每日杂交上限（三测）/)
+  for (const id of ['strips', 'corner', 'seven', 'rare-row', 'full']) {
     assert.ok(text.includes(id), `目录应包含 ${id}`)
   }
   assert.match(text, /社区/)
 })
 
-test('rare-single renders the 3×3 plot with the rare parent in the centre', async () => {
+test('seven renders the rare centre, seven commons and one corner gap', async () => {
   const { rules, events } = createTools()
-  const text = await rules.execute({ layout: 'rare-single' })
+  const text = await rules.execute({ layout: 'seven' })
 
-  assert.match(text, /单株稀有 · 3×3/)
-  assert.match(text, /A · A/)
-  assert.match(text, /· 稀 ·/)
-  assert.match(text, /四角放普通花/)
+  assert.match(text, /七白围一/)
+  assert.match(text, /· A A/)
+  assert.match(text, /A 稀 A/)
+  assert.match(text, /七白围一|稀有放中心/)
   const event = events.at(-1)
   assert.equal(event.event, 'tool.flower.rules')
-  assert.equal(event.fields.layout, 'rare-single')
+  assert.equal(event.fields.layout, 'seven')
 })
 
 test('an unknown layout lists the available ids instead of guessing', async () => {
@@ -61,6 +61,6 @@ test('an unknown layout lists the available ids instead of guessing', async () =
   const text = await rules.execute({ layout: 'diagonal' })
 
   assert.match(text, /没有找到「diagonal」/)
-  assert.match(text, /rare-single \/ rare-row/)
+  assert.match(text, /seven \/ rare-row/)
   assert.equal(events.at(-1).event, 'tool.flower.rules.missing')
 })

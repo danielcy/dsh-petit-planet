@@ -181,7 +181,7 @@ test('攻略首页渲染「鲜花杂交」模块卡', () => {
   assert.ok(markup.includes('pp-flower-module'))
 })
 
-test('展开规则条时渲染五张摆法图，稀有组是 3×3 与整排替换', () => {
+test('展开规则条时渲染五张摆法图：常规两张、稀有少两张、反面一张', () => {
   const markup = markupOnly(render(familyList.FlowerFamilyList, {
     flowers,
     onPickFamily: noop,
@@ -189,37 +189,41 @@ test('展开规则条时渲染五张摆法图，稀有组是 3×3 与整排替�
   }))
 
   assert.equal(countMatches(markup, /data-flower-layout="/g), 5)
-  for (const id of ['strips', 'checker', 'self', 'rare-single', 'rare-row']) {
+  for (const id of ['strips', 'corner', 'seven', 'rare-row', 'full']) {
     assert.ok(markup.includes(`data-flower-layout="${id}"`), `应有摆法：${id}`)
   }
-  assert.equal(countMatches(markup, /data-flower-layout-group="common"/g), 3)
+  assert.equal(countMatches(markup, /data-flower-layout-group="common"/g), 2)
   assert.equal(countMatches(markup, /data-flower-layout-group="rare"/g), 2)
+  assert.equal(countMatches(markup, /data-flower-layout-group="avoid"/g), 1)
   assert.ok(markup.includes('常规摆法'))
   assert.ok(markup.includes('稀有一方太少时'))
+  assert.ok(markup.includes('别这样摆'))
+  assert.ok(markup.includes('判定是按株算的'))
   assert.ok(markup.includes('虚线格'))
 
-  const checker = markup.slice(markup.indexOf('data-flower-layout="checker"'))
-  const checkerPlot = checker.slice(0, checker.indexOf('</div>'))
-  const checkerKinds = [...checkerPlot.matchAll(/data-flower-cell="([a-z]+)"/g)].map(match => match[1])
-  assert.equal(checkerKinds.length, 25, '棋盘是 5×5')
-  for (let i = 0; i < 25; i += 1) {
-    const x = i % 5
-    const y = Math.floor(i / 5)
-    if (x === 0 || y === 0 || x === 4 || y === 4) assert.equal(checkerKinds[i], 'gap')
+  const plotOf = id => {
+    const block = markup.slice(markup.indexOf(`data-flower-layout="${id}"`))
+    return block.slice(0, block.indexOf('</div>'))
   }
-  assert.deepEqual(checkerKinds.slice(6, 9), ['a', 'b', 'a'])
+  const kindsOf = plot => [...plot.matchAll(/data-flower-cell="([a-z]+)"/g)].map(match => match[1])
 
-  const single = markup.slice(markup.indexOf('data-flower-layout="rare-single"'))
-  const plot = single.slice(0, single.indexOf('</div>'))
-  assert.ok(plot.includes('--cols:3'), '单株稀有用 3 列')
-  assert.equal(countMatches(plot, /data-flower-cell="r"/g), 1)
-  assert.equal(countMatches(plot, /data-flower-cell="a"/g), 4)
-  assert.equal(countMatches(plot, /data-flower-cell="gap"/g), 4)
-  const kinds = [...plot.matchAll(/data-flower-cell="([a-z]+)"/g)].map(match => match[1])
-  assert.deepEqual(kinds, ['a', 'gap', 'a', 'gap', 'r', 'gap', 'a', 'gap', 'a'])
+  const corner = plotOf('corner')
+  assert.ok(corner.includes('--cols:3'), '自交单元用 3 列')
+  assert.deepEqual(kindsOf(corner), ['a', 'a', 'gap', 'a', 'a', 'a', 'a', 'a', 'a'])
 
-  assert.ok(markup.includes('紫霞月季 + 紫霞月季'))
-  assert.ok(!markup.includes('data-flower-layout="rare-single"') || markup.includes('稀有放中心'))
+  const seven = plotOf('seven')
+  const sevenKinds = kindsOf(seven)
+  assert.equal(sevenKinds.filter(kind => kind === 'r').length, 1)
+  assert.equal(sevenKinds.filter(kind => kind === 'a').length, 7)
+  assert.equal(sevenKinds.filter(kind => kind === 'gap').length, 1)
+  assert.equal(sevenKinds[4], 'r', '稀有居中')
+
+  const full = plotOf('full')
+  assert.equal(countMatches(full, /data-flower-cell="gap"/g), 0, '反面示例没有缺口')
+  assert.ok(markup.includes('data-warn="true"'))
+
+  assert.ok(markup.includes('紫霞月季 → 黑绒月季'))
+  assert.ok(markup.includes('稀有放中心'))
 })
 
 test('花种列表渲染每族一张卡与「N 色」', () => {
@@ -256,13 +260,13 @@ test('规则条默认收起，rulesOpenDefault 可展开六条规则与退化说
   assert.ok(expanded.includes('data-flower-rules-body'))
   assert.match(expanded, /aria-expanded="true"/)
   for (const phrase of [
-    '同品种相邻',
-    '旁边留空地',
-    '每天浇两株',
-    '次日 06:00',
-    '同色也能自交',
-    '以配方表为准',
-    '每日蓝花上限 10',
+    '同品种、配方内相邻',
+    '逐株判定',
+    '每株每天只成一次',
+    '幼苗不算',
+    '别把九宫围满',
+    '数量决定摆法',
+    '每日杂交上限（三测）',
     '蓝 7 次',
     '紫 6 次',
     '金 5 次',
