@@ -272,13 +272,13 @@ test('四个锚点按 上手/鱼点/渔场/收益 顺序出现，并各自对应
   assert.deepEqual(sections, ['start', 'spots', 'pond', 'value'])
 
   for (const id of ['start', 'spots', 'pond', 'value']) {
-    assert.ok(markup.includes(`id="${id}"`), `分区应有 id：${id}`)
+    assert.ok(markup.includes(`id="pp-fishing-${id}"`), `分区应有 id：pp-fishing-${id}`)
   }
 
   // 默认高亮第一个分区，且只有一枚激活态。
   assert.ok(markup.includes('data-fishing-anchor="start" data-active="true"'))
   assert.equal(countMatches(markup, /data-active="true"/g), 1)
-  assert.match(markup, /aria-pressed="true"/)
+  assert.match(markup, /aria-current="true"/)
 
   // 页头返回键与标题。
   assert.ok(markup.includes('data-fishing-back="true"'))
@@ -389,7 +389,7 @@ test('收益分区用两列行渲染 10 条高价鱼，不用 <table>', () => {
     rankRows[9],
     /class="pp-fishing-rank-name"><span class="pp-fishing-rank-no">10<\/span>月亮鱼</,
   )
-  assert.match(rankRows[9], /class="pp-fishing-rank-price">189<small>金<\/small>/)
+  assert.match(rankRows[9], /class="pp-fishing-rank-price">189<small>碎钱<\/small>/)
   assert.ok(markup.includes('基础价口径'))
 
   // 每条鱼都带水域 / 时段 / 季节，行内是两列（名称+元信息 / 价格）。

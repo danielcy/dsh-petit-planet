@@ -155,7 +155,7 @@ function SectionShell(props: {
   return (
     <section
       className="pp-fishing-section"
-      id={props.id}
+      id={`pp-fishing-${props.id}`}
       data-fishing-section={props.id}
     >
       <div className="pp-fishing-section-head">
@@ -185,7 +185,7 @@ function StartSection({ start }: { start: FishingStart | undefined }): ReactNode
   const dishes = asList(start?.dishes)
 
   return (
-    <SectionShell id="pp-fishing-start" index="01" title="上手" note="解锁 · 操作 · 常见坑">
+    <SectionShell id="start" index="01" title="上手" note="解锁 · 操作 · 常见坑">
       {start === undefined ? (
         <EmptySectionNote>上手资料还没整理好。</EmptySectionNote>
       ) : (
@@ -309,7 +309,7 @@ function WaterCard({ water }: { water: FishingWater }): ReactNode {
 function SpotsSection({ waters }: { waters: FishingWater[] | undefined }): ReactNode {
   const list = asList(waters)
   return (
-    <SectionShell id="pp-fishing-spots" index="02" title="鱼点" note="五类水域 · 代表鱼">
+    <SectionShell id="spots" index="02" title="鱼点" note="五类水域 · 代表鱼">
       {list.length === 0 ? (
         <EmptySectionNote>鱼点资料还没整理好。</EmptySectionNote>
       ) : (
@@ -415,7 +415,7 @@ function PondSection({ pond }: { pond: FishingPond | undefined }): ReactNode {
   const cautions = asList(pond?.cautions)
 
   return (
-    <SectionShell id="pp-fishing-pond" index="03" title="渔场" note="社区实测 · 照着摆">
+    <SectionShell id="pond" index="03" title="渔场" note="社区实测 · 照着摆">
       {pond === undefined ? (
         <EmptySectionNote>渔场资料还没整理好。</EmptySectionNote>
       ) : (
@@ -510,7 +510,7 @@ function ValueSection(props: {
   const uses = asList(props.collect?.uses)
 
   return (
-    <SectionShell id="pp-fishing-value" index="04" title="收益" note="高价鱼 · 收集">
+    <SectionShell id="value" index="04" title="收益" note="高价鱼 · 收集">
       {top.length > 0 ? (
         <div className="pp-fishing-card">
           <h4 className="pp-fishing-card-title">

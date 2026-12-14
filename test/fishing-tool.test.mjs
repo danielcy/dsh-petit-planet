@@ -136,8 +136,8 @@ test('value renders the top ten, the base-price notes and the weather-limited fi
   const text = await guide.execute({ section: 'value' })
 
   assert.match(text, /高价鱼 Top 10（基础价）：/)
-  assert.match(text, /1\. 哲罗鲑｜基础价 220｜高地湖泊｜全天｜春季、夏季/)
-  assert.match(text, /10\. 月亮鱼｜基础价 189｜海洋｜夜晚/)
+  assert.match(text, /1\. 哲罗鲑｜基础价 220 碎钱｜高地湖泊｜全天｜春季、夏季/)
+  assert.match(text, /10\. 月亮鱼｜基础价 189 碎钱｜海洋｜夜晚/)
   assert.match(text, /说明：/)
   assert.match(text, /天气限定鱼：/)
   assert.match(text, /箱鲀｜海洋｜白天｜雨天｜全年/)
