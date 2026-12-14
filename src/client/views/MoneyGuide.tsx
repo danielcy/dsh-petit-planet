@@ -448,6 +448,18 @@ export function MoneyGuide({ money, onBack }: MoneyGuideProps): ReactNode {
   const active = spy.active
   const spyRef = useRef<MoneySpyState>(INITIAL_MONEY_SPY)
   const scrollRef = useRef<HTMLDivElement>(null)
+  const navRef = useRef<HTMLElement>(null)
+
+  // 五个胶囊在窄侧栏里放不下：活动项变化时把它滚到锚点栏中间，
+  // 免得右侧的「收益标尺」永远在视野外。
+  useEffect(() => {
+    const nav = navRef.current
+    if (!nav) return
+    const item = nav.querySelector<HTMLElement>('[data-active="true"]')
+    if (!item) return
+    const left = item.offsetLeft - Math.max(0, (nav.clientWidth - item.clientWidth) / 2)
+    nav.scrollTo({ left: Math.max(0, left), behavior: preferredScrollBehavior() })
+  }, [active])
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const stopJumpRef = useRef<(() => void) | null>(null)
 
@@ -560,7 +572,7 @@ export function MoneyGuide({ money, onBack }: MoneyGuideProps): ReactNode {
     <div className="pp-money-root" data-money-root="true">
       <MoneyStyles />
       <MoneyHead onBack={onBack} />
-      <nav className="pp-money-anchors" aria-label="赚大钱攻略分区">
+      <nav className="pp-money-anchors" aria-label="赚大钱攻略分区" ref={navRef}>
         {MONEY_SECTIONS.map(section => (
           <button
             type="button"

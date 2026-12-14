@@ -207,7 +207,7 @@ async function fetchMoney(force = false): Promise<Envelope<{ money: MoneySnapsho
       return { ok: false, error: { kind: 'server', message: `请求失败（${response.status}）`, status: response.status } }
     }
     const body = (await response.json()) as { ok: boolean; money?: MoneySnapshot; error?: ApiError }
-    if (!body.ok || body.money === undefined) {
+    if (!body.ok || !body.money) {
       return { ok: false, error: body.error ?? { kind: 'server', message: '赚大钱数据格式异常' } }
     }
     moneyCache = { etag: response.headers.get('etag') ?? '', money: body.money }

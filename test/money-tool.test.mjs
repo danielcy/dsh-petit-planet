@@ -99,6 +99,10 @@ test('无参输出每日顺序、开局一次性、分区列表与图鉴提示',
   assert.match(text, /每日顺序：1\) 收菜并比价 2\) 接星订单 3\) 剩余时间赶海或钓鱼/)
   assert.match(text, /开局一次性：/)
   assert.match(text, /格连高价家具（开局前 3 次）/)
+  // 三档概览：每日必做 / 可循环刷 / 长线各一行标题。
+  assert.match(text, /每日必做：星订单/)
+  assert.match(text, /可循环刷：赶海/)
+  assert.match(text, /长线：作物品质阶梯/)
   assert.ok(text.includes(SECTIONS.join(' / ')), '应列出全部可用分区')
   assert.match(text, /具体物品价格请用 planet_codex_search \/ planet_codex_entry 查图鉴/)
   assert.ok(text.endsWith(SOURCE_NOTE))

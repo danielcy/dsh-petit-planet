@@ -63,6 +63,11 @@ function renderBudget(snapshot) {
     }
   }
 
+  for (const [key, title] of [['daily', '每日必做'], ['loop', '可循环刷'], ['long', '长线']]) {
+    const items = list(snapshot?.[key])
+    if (items.length > 0) lines.push(`${title}：${items.map(item => oneLine(item?.title)).join(' / ')}`)
+  }
+
   lines.push(`分区：${SECTIONS.join(' / ')}。`)
   lines.push(CODEX_HINT)
   return lines

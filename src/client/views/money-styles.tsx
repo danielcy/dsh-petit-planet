@@ -97,7 +97,7 @@ export function MoneyStyles(): ReactNode {
 }
 
 const MONEY_CSS = `
-.pp-money-root{position:relative;height:100%;min-height:0;display:flex;flex-direction:column;overflow:hidden;
+.pp-money-root{position:relative;height:100%;min-height:0;display:flex;flex-direction:column;overflow:hidden;container-type:inline-size;
   color:${C.ink};background:radial-gradient(130% 80% at 8% -8%,${C.paper} 0%,${C.cream} 46%,#F3E4CB 100%);
   font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",-apple-system,system-ui,sans-serif;}
 .pp-money-root *,.pp-money-root *::before,.pp-money-root *::after{box-sizing:border-box;}
@@ -287,6 +287,14 @@ const MONEY_CSS = `
   border:1px solid rgba(181,119,49,.45);}
 
 .pp-money-root button:focus-visible{outline:2px solid rgba(245,200,75,.9);outline-offset:2px;}
+
+/* 侧栏可能很窄（约 360px）、而浏览器窗口很宽，视口媒体查询不会触发；
+   这里用容器查询按面板自身宽度收成单列。 */
+@container (max-width: 380px){
+  .pp-money-steps,.pp-money-dailies,.pp-money-longs,.pp-money-rulers,.pp-money-goals-grid{grid-template-columns:1fr;}
+  .pp-money-loop{grid-template-columns:1fr;align-items:start;}
+  .pp-money-scroll{padding:10px 12px 20px;}
+}
 
 @media (max-width:520px){
   .pp-money-steps{grid-template-columns:1fr;}
