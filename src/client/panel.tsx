@@ -6,9 +6,13 @@
  * navigation and scroll memory, so hiding them with CSS is what keeps "open a
  * category, go to the archive, come back" on the same spot. Their snapshots are
  * fetched the first time each tab is opened (and cached by ETag afterwards).
+ *
+ * 攻略 has two modules: the flower snapshot rides on the tab, while the fishing
+ * snapshot is only requested when its card is opened — both keep an ETag cache
+ * inside `api`, so a second visit costs a 304.
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 
 import { api } from './api.js'
@@ -18,6 +22,7 @@ import { BindView } from './bind-view.js'
 import { LOGO_DATA_URL } from './assets.js'
 import { CodexView } from './codex/CodexView.js'
 import type { CodexProgress } from './codex/CodexView.js'
+import type { FishingSnapshot } from './views/fishing-styles.js'
 import { GuideFlow } from './views/GuideFlow.js'
 import { matchCodexProgress } from '../shared/codex-match.js'
 import { PanelStyles, Spinner } from './theme.js'
@@ -45,6 +50,13 @@ export function Panel({}: PanelProps): ReactNode {
   const [flowers, setFlowers] = useState<Flowers | null>(null)
   const [flowersStatus, setFlowersStatus] = useState<FlowersStatus>('idle')
   const [flowersError, setFlowersError] = useState('')
+
+  const [fishing, setFishing] = useState<FishingSnapshot | null>(null)
+  const [fishingBusy, setFishingBusy] = useState(false)
+  const [fishingError, setFishingError] = useState('')
+  // Every load takes a sequence number; only the newest one may publish state,
+  // so a slow first response can never overwrite a retried one.
+  const fishingSeq = useRef(0)
 
   const loadArchive = useCallback(async () => {
     setBusy(true)
@@ -89,6 +101,25 @@ export function Panel({}: PanelProps): ReactNode {
     setFlowers(result.flowers)
     setFlowersStatus('ready')
   }, [])
+
+  // Fishing is the second guide module: no eager fetch, the card click calls
+  // this, and a retry from the error card forces past the ETag cache.
+  const loadFishing = useCallback(async (force = false) => {
+    if (fishing !== null || fishingBusy) return
+    const seq = fishingSeq.current + 1
+    fishingSeq.current = seq
+    setFishingBusy(true)
+    setFishingError('')
+    const result = await api.fishing(force)
+    if (fishingSeq.current !== seq) return
+    setFishingBusy(false)
+    if (!result.ok) {
+      setFishingError(result.error.message)
+      return
+    }
+    setFishing(result.fishing)
+    setFishingError('')
+  }, [fishing, fishingBusy])
 
   useEffect(() => {
     let cancelled = false
@@ -274,7 +305,18 @@ export function Panel({}: PanelProps): ReactNode {
         </div>
 
         <div className="pp-pane" hidden={tab !== 'guide'}>
-          {flowers !== null ? <GuideFlow flowers={flowers} /> : null}
+          {flowers !== null ? (
+            <GuideFlow
+              flowers={flowers}
+              fishing={fishing}
+              fishingBusy={fishingBusy}
+              fishingError={fishingError}
+              onRequestFishing={() => {
+                if (fishing === null) void loadFishing(false)
+              }}
+              onRetryFishing={() => void loadFishing(true)}
+            />
+          ) : null}
 
           {flowers === null && (flowersStatus === 'idle' || flowersStatus === 'loading') ? <Spinner /> : null}
 

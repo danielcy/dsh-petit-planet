@@ -3,6 +3,8 @@
  * the panel never has to translate status codes into product meaning.
  */
 
+import type { FishingSnapshot } from './views/fishing-styles.js'
+
 export interface ApiError {
   kind: 'auth' | 'empty' | 'network' | 'server'
   message: string
@@ -78,6 +80,9 @@ let catalogCache: { etag: string; catalog: Catalog } | null = null
 /** The flower snapshot is ~42 KB (about 28 KB on the wire); same ETag trick, separate cache entry. */
 let flowersCache: { etag: string; flowers: Flowers } | null = null
 
+/** 钓鱼快照只在用户点开「钓鱼大师」时才请求，缓存同样单列一份。 */
+let fishingCache: { etag: string; fishing: FishingSnapshot } | null = null
+
 async function call<T>(path: string, init?: RequestInit): Promise<Envelope<T>> {
   try {
     const response = await fetch(`${BASE}/${path}`, {
@@ -150,6 +155,34 @@ async function fetchFlowers(force = false): Promise<Envelope<{ flowers: Flowers 
   }
 }
 
+async function fetchFishing(force = false): Promise<Envelope<{ fishing: FishingSnapshot }>> {
+  const headers: Record<string, string> = {}
+  if (!force && fishingCache !== null && fishingCache.etag !== '') {
+    headers['if-none-match'] = fishingCache.etag
+  }
+  try {
+    const response = await fetch(`${BASE}/fishing`, {
+      credentials: 'same-origin',
+      headers,
+      cache: force ? 'no-store' : 'default',
+    })
+    if (response.status === 304 && fishingCache !== null) {
+      return { ok: true, fishing: fishingCache.fishing }
+    }
+    if (!response.ok) {
+      return { ok: false, error: { kind: 'server', message: `请求失败（${response.status}）`, status: response.status } }
+    }
+    const body = (await response.json()) as { ok: boolean; fishing?: FishingSnapshot; error?: ApiError }
+    if (!body.ok || body.fishing === undefined) {
+      return { ok: false, error: body.error ?? { kind: 'server', message: '钓鱼数据格式异常' } }
+    }
+    fishingCache = { etag: response.headers.get('etag') ?? '', fishing: body.fishing }
+    return { ok: true, fishing: body.fishing }
+  } catch {
+    return { ok: false, error: { kind: 'network', message: '无法连接到插件服务' } }
+  }
+}
+
 export const api = {
   state: () => call<{ bound: boolean; account?: AccountView }>('state'),
   qrCreate: () => call<QrLogin>('qr/create', { method: 'POST' }),
@@ -160,4 +193,5 @@ export const api = {
   archive: () => call<{ archive: ArchiveView }>('archive'),
   catalog: (force = false) => fetchCatalog(force),
   flowers: (force = false) => fetchFlowers(force),
+  fishing: (force = false) => fetchFishing(force),
 }

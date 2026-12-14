@@ -210,3 +210,192 @@ test('花种列表在有 onHome 时渲染回攻略首页按钮', async () => {
   assert.match(withHome, /data-flower-home="true"/)
   assert.doesNotMatch(withoutHome, /data-flower-home="true"/)
 })
+
+test('fishing 请求带 If-None-Match，304 时复用缓存', async () => {
+  const apiFile = join(dir, 'api-fishing.mjs')
+  buildSync({
+    entryPoints: ['src/client/api.ts'],
+    bundle: true,
+    format: 'esm',
+    platform: 'node',
+    external: ['react', 'react-dom', 'react/jsx-runtime'],
+    outfile: apiFile,
+    logLevel: 'silent',
+  })
+  const { api } = await import(pathToFileURL(apiFile).href)
+  const calls = []
+  const snapshot = { version: 1, start: null, spots: [], ponds: [], value: null }
+  const bodies = [
+    new Response(JSON.stringify({ ok: true, fishing: snapshot }), { status: 200, headers: { etag: '"d1"' } }),
+    new Response(null, { status: 304 }),
+  ]
+  globalThis.fetch = async (url, init) => {
+    calls.push({ url: String(url), headers: init?.headers ?? {}, cache: init?.cache })
+    return bodies.shift()
+  }
+
+  const first = await api.fishing()
+  const second = await api.fishing()
+  assert.equal(first.ok, true)
+  assert.equal(second.ok, true)
+  assert.equal(second.fishing.version, 1)
+  assert.match(calls[0].url, /\/petit-planet\/api\/fishing$/)
+  assert.equal(calls[0].cache, 'default')
+  assert.equal(calls[0].headers['if-none-match'], undefined)
+  assert.equal(calls[1].headers['if-none-match'], '"d1"')
+})
+
+test('fishing force 刷新跳过缓存并带 no-store', async () => {
+  const apiFile = join(dir, 'api-fishing-force.mjs')
+  buildSync({
+    entryPoints: ['src/client/api.ts'],
+    bundle: true,
+    format: 'esm',
+    platform: 'node',
+    external: ['react', 'react-dom', 'react/jsx-runtime'],
+    outfile: apiFile,
+    logLevel: 'silent',
+  })
+  const { api } = await import(pathToFileURL(apiFile).href)
+  const seen = []
+  globalThis.fetch = async (url, init) => {
+    seen.push({ url: String(url), cache: init?.cache, headers: init?.headers ?? {} })
+    return new Response(JSON.stringify({ ok: true, fishing: { version: 2, start: null, spots: [], ponds: [], value: null } }), {
+      status: 200,
+      headers: { etag: '"d2"' },
+    })
+  }
+
+  const result = await api.fishing(true)
+  assert.equal(result.ok, true)
+  assert.equal(result.fishing.version, 2)
+  assert.equal(seen[0].cache, 'no-store')
+  assert.equal(seen[0].headers['if-none-match'], undefined)
+})
+
+test('攻略首页渲染鲜花杂交与钓鱼大师两张卡', async () => {
+  const guideFile = join(dir, 'guide-two-modules.mjs')
+  buildSync({
+    entryPoints: ['src/client/views/GuideFlow.tsx'],
+    bundle: true,
+    format: 'esm',
+    platform: 'node',
+    jsx: 'automatic',
+    external: ['react', 'react-dom', 'react/jsx-runtime'],
+    outfile: guideFile,
+    logLevel: 'silent',
+  })
+  const { GuideFlow } = await import(pathToFileURL(guideFile).href)
+  const html = renderToStaticMarkup(createElement(GuideFlow, { flowers: null }))
+  assert.match(html, /data-flower-module="hybrid"/)
+  assert.match(html, /data-guide-module="fishing"/)
+  assert.match(html, /鲜花杂交/)
+  assert.match(html, /钓鱼大师/)
+  assert.match(html, /钓点、渔场与收益，一页读完/)
+  // 首页只是卡片架：钓鱼正文、加载态都不该在这里出现。
+  assert.doesNotMatch(html, /pp-fishing-root/)
+  assert.doesNotMatch(html, /正在取钓鱼笔记/)
+})
+
+test('攻略首页只保留一个 data-flower-module 钩子，鲜花计数不变', async () => {
+  const homeFile = join(dir, 'guides-home.mjs')
+  buildSync({
+    entryPoints: ['src/client/views/GuidesHome.tsx'],
+    bundle: true,
+    format: 'esm',
+    platform: 'node',
+    jsx: 'automatic',
+    external: ['react', 'react-dom', 'react/jsx-runtime'],
+    outfile: homeFile,
+    logLevel: 'silent',
+  })
+  const { GuidesHome } = await import(pathToFileURL(homeFile).href)
+  const html = renderToStaticMarkup(createElement(GuidesHome, { onOpenModule: () => {} }))
+  assert.equal((html.match(/data-flower-module="/g) ?? []).length, 1)
+  assert.ok(html.includes('data-flower-module="hybrid"'))
+  assert.ok(html.includes('data-guide-module="fishing"'))
+})
+
+test('面板初始不请求 /fishing，也不渲染钓鱼详情', () => {
+  const original = globalThis.fetch
+  const calls = []
+  globalThis.fetch = async url => {
+    calls.push(String(url))
+    throw new Error('渲染期不应发起请求')
+  }
+  try {
+    const html = renderToStaticMarkup(createElement(Panel, {}))
+    assert.deepEqual(calls, [])
+    assert.equal(calls.filter(url => /\/petit-planet\/api\/fishing$/.test(url)).length, 0)
+    assert.doesNotMatch(html, /pp-fishing-root/)
+    assert.doesNotMatch(html, /data-fishing-busy/)
+    assert.doesNotMatch(html, /正在取钓鱼笔记/)
+  } finally {
+    globalThis.fetch = original
+  }
+})
+
+test('钓鱼失败时渲染错误文案与「重试」，不渲染正文', async () => {
+  const guideFile = join(dir, 'guide-fishing-error.mjs')
+  buildSync({
+    entryPoints: ['src/client/views/GuideFlow.tsx'],
+    bundle: true,
+    format: 'esm',
+    platform: 'node',
+    jsx: 'automatic',
+    external: ['react', 'react-dom', 'react/jsx-runtime'],
+    outfile: guideFile,
+    logLevel: 'silent',
+  })
+  const { GuideFlow } = await import(pathToFileURL(guideFile).href)
+  let retried = 0
+  const html = renderToStaticMarkup(
+    createElement(GuideFlow, {
+      flowers: null,
+      fishing: null,
+      fishingBusy: false,
+      fishingError: '网络开小差了',
+      initialStage: 'fishing',
+      onRetryFishing: () => {
+        retried += 1
+      },
+    }),
+  )
+  assert.match(html, /钓鱼笔记取不回来/)
+  assert.match(html, /网络开小差了/)
+  assert.match(html, /data-fishing-retry="true"/)
+  assert.match(html, />重试</)
+  assert.doesNotMatch(html, /data-fishing-section/)
+  assert.doesNotMatch(html, /正在取钓鱼笔记/)
+  assert.equal(retried, 0)
+})
+
+test('错误清掉后同一 stage 直接渲染钓鱼详情，不再显示错误态', async () => {
+  const guideFile = join(dir, 'guide-fishing-ready.mjs')
+  buildSync({
+    entryPoints: ['src/client/views/GuideFlow.tsx'],
+    bundle: true,
+    format: 'esm',
+    platform: 'node',
+    jsx: 'automatic',
+    external: ['react', 'react-dom', 'react/jsx-runtime'],
+    outfile: guideFile,
+    logLevel: 'silent',
+  })
+  const { GuideFlow } = await import(pathToFileURL(guideFile).href)
+  const html = renderToStaticMarkup(
+    createElement(GuideFlow, {
+      flowers: null,
+      fishing: { version: 'test' },
+      fishingBusy: false,
+      fishingError: '',
+      initialStage: 'fishing',
+    }),
+  )
+  assert.doesNotMatch(html, /data-fishing-error/)
+  assert.doesNotMatch(html, /data-fishing-retry="true"/)
+  assert.doesNotMatch(html, /正在取钓鱼笔记/)
+  assert.match(html, /data-fishing-section="start"/)
+  assert.match(html, /data-fishing-back="true"/)
+  assert.match(html, /钓鱼大师/)
+})
