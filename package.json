@@ -30,7 +30,8 @@
     "build:flowers": "node tools/build-flowers.mjs",
     "build:locations": "node tools/build-locations.mjs",
     "build:growth": "node tools/build-growth.mjs",
-    "build:data": "node tools/build-catalog.mjs && node tools/build-flowers.mjs && node tools/build-locations.mjs && node tools/build-growth.mjs"
+    "build:fishing": "node tools/build-fishing.mjs",
+    "build:data": "node tools/build-catalog.mjs && node tools/build-flowers.mjs && node tools/build-locations.mjs && node tools/build-growth.mjs && node tools/build-fishing.mjs"
   },
   "dsh": {
     "bundle": {

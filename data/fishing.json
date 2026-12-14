@@ -1,0 +1,569 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-14T08:35:13.032Z",
+  "note": "钓鱼大师攻略源数据：机制与操作来自 Ask Petit Planet / petitplanetrecipes / 雷電 / GameWith；渔场数字来自 TapTap 玩家对照实验；价格只用 petitplanetrecipes 中文站的基础价口径。",
+  "sources": [
+    {
+      "name": "Ask Petit Planet",
+      "url": "https://askpetitplanet.com/zh-hans/wiki/fishing",
+      "note": "水域分类、解锁条件、地形改造规则、开服操作实机"
+    },
+    {
+      "name": "petitplanetrecipes（中文）",
+      "url": "https://petitplanetrecipes.wiki/zh/guides/fishing-guide/",
+      "note": "鱼种、售价、料理、昼夜与天气"
+    },
+    {
+      "name": "雷電模擬器攻略",
+      "url": "https://www.ldplayer.tw/blog/petit-planet-fishing-guide.html",
+      "note": "操作细节与高价鱼参考（价格口径不采用）"
+    },
+    {
+      "name": "TapTap 渔场对照实验",
+      "url": "https://www.taptap.cn/moment/860969027290270309",
+      "note": "单水体上限、刷新、塘尺寸与间距的玩家实测"
+    },
+    {
+      "name": "TapTap 循环渔场",
+      "url": "https://www.taptap.cn/moment/860971488499469394",
+      "note": "4 湖 1 河轮换与竭尽"
+    }
+  ],
+  "stats": {
+    "waters": 5,
+    "fishRefs": 30,
+    "top": 10,
+    "weatherFish": 7,
+    "measured": 7
+  },
+  "start": {
+    "unlock": [
+      "第一次给露卡树苗浇水",
+      "莫白发布「生态观察河鱼」",
+      "获得钓竿与生态缸",
+      "钓齐五种不同的淡水鱼，放进生态缸"
+    ],
+    "steps": [
+      "工具环里选钓竿（PC 按 Tab）",
+      "按住抛竿，把白色落点圈压在鱼影上，圈变成实线再松手",
+      "浮漂下沉、出现咬钩提示后按住收线",
+      "海鱼把鱼线拉红时松手，变白再继续"
+    ],
+    "negatives": [
+      "没有鱼饵",
+      "没有钓竿升级"
+    ],
+    "pitfalls": [
+      "体力归零后所有工具都用不了",
+      "提前收线鱼会跑",
+      "同一种鱼重复钓不会增加品种计数",
+      "鱼不理漂，多半是落点没压在鱼影上"
+    ],
+    "tips": [
+      {
+        "text": "水里带金光的鱼影是闪光鱼，价值高于同水域普通鱼；玩家观察河、海每天各约两次。",
+        "measured": true
+      }
+    ],
+    "dishes": [
+      {
+        "name": "果香鱼壶",
+        "tier": "I",
+        "duration": "25 秒"
+      },
+      {
+        "name": "番茄炸鱼披萨",
+        "tier": "I",
+        "duration": "以游戏内说明为准"
+      },
+      {
+        "name": "晶彩蒸鱼饭",
+        "tier": "II",
+        "duration": "40 秒"
+      },
+      {
+        "name": "露营方便烤鱼",
+        "tier": "II",
+        "duration": "以游戏内说明为准"
+      }
+    ]
+  },
+  "waters": [
+    {
+      "id": "river",
+      "name": "河流",
+      "access": "开局可达",
+      "howTo": "平地上的流水河道，起始星球的河边就能抛竿。",
+      "fish": [
+        {
+          "name": "马口鱼",
+          "water": "河流",
+          "time": "全天",
+          "season": "全年",
+          "weather": "任意天气",
+          "region": "全地区",
+          "quality": "白色"
+        },
+        {
+          "name": "草鱼",
+          "water": "河流",
+          "time": "全天",
+          "season": "全年",
+          "weather": "任意天气",
+          "region": "全地区",
+          "quality": "白色"
+        },
+        {
+          "name": "阴影钝鲈",
+          "water": "河流",
+          "time": "夜晚",
+          "season": "全年",
+          "weather": "任意天气",
+          "region": "全地区",
+          "quality": "紫色"
+        }
+      ],
+      "tips": [
+        {
+          "text": "阴影钝鲈只在夜晚出现。",
+          "measured": false
+        },
+        {
+          "text": "草鱼、马口鱼全天可钓，适合起手。",
+          "measured": false
+        }
+      ]
+    },
+    {
+      "id": "lake",
+      "name": "平原湖泊",
+      "access": "开局可达",
+      "howTo": "平原上的湖盆，不靠山，也不需要瀑布。",
+      "fish": [
+        {
+          "name": "青鳉",
+          "water": "低地湖泊",
+          "time": "全天",
+          "season": "全年",
+          "weather": "任意天气",
+          "region": "全地区",
+          "quality": "紫色"
+        },
+        {
+          "name": "一眉道人鱼",
+          "water": "低地湖泊",
+          "time": "全天",
+          "season": "全年",
+          "weather": "任意天气",
+          "region": "禾夏",
+          "quality": "紫色"
+        },
+        {
+          "name": "地图鱼",
+          "water": "低地湖泊",
+          "time": "白天",
+          "season": "全年",
+          "weather": "任意天气",
+          "region": "塔法",
+          "quality": "紫色"
+        }
+      ],
+      "tips": [
+        {
+          "text": "一眉道人鱼只在禾夏。",
+          "measured": false
+        },
+        {
+          "text": "地图鱼只在塔法，而且白天出没。",
+          "measured": false
+        }
+      ]
+    },
+    {
+      "id": "waterfall",
+      "name": "瀑布下",
+      "access": "找到山崖瀑布即可",
+      "howTo": "对着落水处正下方的水潭抛竿，不是瀑布上方的河道。",
+      "fish": [
+        {
+          "name": "红月雷龙",
+          "water": "瀑布下",
+          "time": "夜晚",
+          "season": "全年",
+          "weather": "任意天气",
+          "region": "全地区",
+          "quality": "金色"
+        }
+      ],
+      "tips": [
+        {
+          "text": "红月雷龙只在夜晚出现。",
+          "measured": false
+        },
+        {
+          "text": "落点要压在水潭里的鱼影上，站得太远会够不到。",
+          "measured": false
+        }
+      ]
+    },
+    {
+      "id": "mountain",
+      "name": "山地湖泊",
+      "access": "露卡树 13 级开放高山",
+      "howTo": "山崖上方的高处湖泊；按备忘找莫白，再学简木斜坡，把坡道摆在山崖边上去。",
+      "fish": [
+        {
+          "name": "虹鳟",
+          "water": "高地湖泊",
+          "time": "白天",
+          "season": "全年",
+          "weather": "任意天气",
+          "region": "全地区",
+          "quality": "紫色"
+        },
+        {
+          "name": "金鳟",
+          "water": "高地湖泊",
+          "time": "全天",
+          "season": "全年",
+          "weather": "任意天气",
+          "region": "全地区",
+          "quality": "金色"
+        },
+        {
+          "name": "哲罗鲑",
+          "water": "高地湖泊",
+          "time": "全天",
+          "season": "春季、夏季",
+          "weather": "任意天气",
+          "region": "禾夏",
+          "quality": "金色"
+        }
+      ],
+      "tips": [
+        {
+          "text": "虹鳟白天出没，金鳟全天。",
+          "measured": false
+        },
+        {
+          "text": "露卡树还没到 13 级时，可以请已开高山的同星系好友开采集权限。",
+          "measured": false
+        }
+      ]
+    },
+    {
+      "id": "sea",
+      "name": "近海",
+      "access": "海滩开放后",
+      "howTo": "海滩边的海水，海鱼普遍比淡水鱼拉力大。",
+      "fish": [
+        {
+          "name": "黑鲔",
+          "water": "海洋",
+          "time": "全天",
+          "season": "全年",
+          "weather": "任意天气",
+          "region": "沐雪季星屿特产",
+          "quality": "金色"
+        },
+        {
+          "name": "红薄荷神仙鱼",
+          "water": "海洋",
+          "time": "白天",
+          "season": "春季、夏季",
+          "weather": "任意天气",
+          "region": "禾夏",
+          "quality": "金色"
+        },
+        {
+          "name": "月亮鱼",
+          "water": "海洋",
+          "time": "夜晚",
+          "season": "全年",
+          "weather": "任意天气",
+          "region": "全地区",
+          "quality": "金色"
+        }
+      ],
+      "tips": [
+        {
+          "text": "鱼线拉红就松手，变白再按住；反复几次就能拉上来。",
+          "measured": false
+        },
+        {
+          "text": "月亮鱼只在夜晚出现。",
+          "measured": false
+        },
+        {
+          "text": "天气限定鱼大多在雨天或雪天出没。",
+          "measured": false
+        }
+      ]
+    }
+  ],
+  "pond": {
+    "params": [
+      {
+        "label": "单个水体上限",
+        "value": "6",
+        "unit": "条",
+        "measured": true
+      },
+      {
+        "label": "钓空后刷新",
+        "value": "约 25",
+        "unit": "秒",
+        "measured": true
+      },
+      {
+        "label": "触发刷新需离开",
+        "value": "约 15",
+        "unit": "格",
+        "measured": true
+      },
+      {
+        "label": "推荐塘尺寸",
+        "value": "13 × 13",
+        "unit": "",
+        "measured": true
+      },
+      {
+        "label": "塘与塘间距",
+        "value": "4 ～ 5",
+        "unit": "格",
+        "measured": true
+      }
+    ],
+    "diagrams": [
+      {
+        "id": "single",
+        "title": "单塘：13 × 13 方塘",
+        "size": "13 × 13",
+        "gap": "与其他水体隔 4 ～ 5 格",
+        "caption": "一个水体最多同时有 6 条鱼；钓空后跑开再回来，约 25 秒补满。"
+      },
+      {
+        "id": "pair",
+        "title": "双塘：不同生态各一个",
+        "size": "13 × 13 + 8 × 8",
+        "gap": "4 ～ 5 格",
+        "caption": "实测两个不同生态的水体可以同时出鱼，5 + 2 条；单位面积比铺十个塘更高。"
+      }
+    ],
+    "comparison": [
+      {
+        "label": "13 × 13 方塘 × 10 个",
+        "detail": "平均 1.4 条/塘，合计 5.9 条"
+      },
+      {
+        "label": "13 × 13 × 4 个（隔 4 格）",
+        "detail": "刷新更快，合计不超过 5.6 条"
+      },
+      {
+        "label": "窄长池",
+        "detail": "约 2 条/池"
+      },
+      {
+        "label": "接近方形的池",
+        "detail": "约 4 条/池"
+      },
+      {
+        "label": "两个不同生态的塘",
+        "detail": "5 + 2 = 7 条，单位面积最高"
+      },
+      {
+        "label": "4 湖 + 1 河",
+        "detail": "约 3 轮后进入竭尽"
+      }
+    ],
+    "cycle": {
+      "steps": [
+        "在 4 个湖与 1 条河之间轮换，钓空一处就换下一处",
+        "离开上一处 15 格以上，触发回鱼",
+        "绕回第一处时通常已经补满，继续循环",
+        "约 3 轮后水色变深进入竭尽，等待或重登"
+      ],
+      "note": "公测版每个区域的湖泊互不联通，按区单独检查效率。"
+    },
+    "cautions": [
+      {
+        "text": "自建或改造的水域算哪一类，公开客户端表无法确认；想稳定钓目标鱼，优先天然水域。",
+        "measured": false
+      },
+      {
+        "text": "塘不是越多越好：十个 13 × 13 的总量不如两个不同生态的塘。",
+        "measured": true
+      },
+      {
+        "text": "塔法星球的出鱼与禾夏是否不同，目前只有玩家说法，未证实。",
+        "measured": false
+      }
+    ]
+  },
+  "value": {
+    "top": [
+      {
+        "fish": "哲罗鲑",
+        "price": 220,
+        "water": "高地湖泊",
+        "time": "全天",
+        "season": "春季、夏季",
+        "region": "禾夏"
+      },
+      {
+        "fish": "黑鲔",
+        "price": 220,
+        "water": "海洋",
+        "time": "全天",
+        "season": "全年",
+        "region": "沐雪季星屿特产"
+      },
+      {
+        "fish": "彩虹仙女龙鱼",
+        "price": 206,
+        "water": "海洋",
+        "time": "全天",
+        "season": "冬季、春季",
+        "region": "禾夏"
+      },
+      {
+        "fish": "鳇鱼",
+        "price": 197,
+        "water": "低地湖泊",
+        "time": "全天",
+        "season": "冬季、春季",
+        "region": "禾夏"
+      },
+      {
+        "fish": "青衣鱼",
+        "price": 197,
+        "water": "海洋",
+        "time": "全天",
+        "season": "全年",
+        "region": "全地区"
+      },
+      {
+        "fish": "黄金突额隆头鱼",
+        "price": 192,
+        "water": "海洋",
+        "time": "全天",
+        "season": "全年",
+        "region": "沐雪季星屿特产"
+      },
+      {
+        "fish": "黑斑狗鱼",
+        "price": 191,
+        "water": "河流",
+        "time": "全天",
+        "season": "全年",
+        "region": "沐雪季星屿特产"
+      },
+      {
+        "fish": "红薄荷神仙鱼",
+        "price": 190,
+        "water": "海洋",
+        "time": "白天",
+        "season": "春季、夏季",
+        "region": "禾夏"
+      },
+      {
+        "fish": "黑斑条尾魟",
+        "price": 190,
+        "water": "海洋",
+        "time": "全天",
+        "season": "全年",
+        "region": "沐雪季星屿特产"
+      },
+      {
+        "fish": "月亮鱼",
+        "price": 189,
+        "water": "海洋",
+        "time": "夜晚",
+        "season": "全年",
+        "region": "全地区"
+      }
+    ],
+    "weatherFish": [
+      {
+        "fish": "箱鲀",
+        "water": "海洋",
+        "time": "白天",
+        "weather": "雨天",
+        "season": "全年"
+      },
+      {
+        "fish": "红钻吸鳅",
+        "water": "高地湖泊",
+        "time": "夜晚",
+        "weather": "雨天",
+        "season": "全年"
+      },
+      {
+        "fish": "鹿斑浅黄锦鲤",
+        "water": "高地湖泊",
+        "time": "全天",
+        "weather": "雨天",
+        "season": "全年"
+      },
+      {
+        "fish": "翻车鲀",
+        "water": "海洋",
+        "time": "全天",
+        "weather": "雪天",
+        "season": "冬季"
+      },
+      {
+        "fish": "鳕鱼",
+        "water": "海洋",
+        "time": "全天",
+        "weather": "雪天",
+        "season": "冬季"
+      },
+      {
+        "fish": "池沼公鱼",
+        "water": "河流",
+        "time": "全天",
+        "weather": "雪天",
+        "season": "冬季"
+      },
+      {
+        "fish": "大马哈鱼",
+        "water": "河流",
+        "time": "全天",
+        "weather": "雪天",
+        "season": "冬季"
+      }
+    ],
+    "notes": [
+      "表内是普通体型的基础价；体型与星级会加成，实际售价更高。",
+      "只采用 petitplanetrecipes 中文站的基础价口径，不混用其他站的高价数字。"
+    ]
+  },
+  "collect": {
+    "donate": "每种鱼只能捐一次（墨尔斯生态缸 / 万象馆），捐完计入收集值。",
+    "milestones": [
+      {
+        "count": 20,
+        "reward": "收集里程碑"
+      },
+      {
+        "count": 45,
+        "reward": "万象礼券 ×10"
+      },
+      {
+        "count": 70,
+        "reward": "收集里程碑"
+      },
+      {
+        "count": 100,
+        "reward": "收集里程碑"
+      }
+    ],
+    "fourSeasons": "「鱼荡四季」集满 20 种，给万象礼券 ×10。",
+    "uses": [
+      "卖给格连换碎钱",
+      "做时鱼汤，+40 力气",
+      "做促生长肥，加快作物生长"
+    ]
+  }
+}
