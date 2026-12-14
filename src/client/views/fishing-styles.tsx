@@ -286,8 +286,8 @@ const FISHING_CSS = `
   font-variant-numeric:tabular-nums;white-space:nowrap;}
 .pp-fishing-pond-stage{padding:12px 10px 8px;border-radius:12px;border:1px dashed rgba(181,119,49,.32);
   background:radial-gradient(circle at 50% 18%,#F8F2E3 0%,#EFE3CB 100%);}
-.pp-fishing-pond-row{display:flex;align-items:flex-end;justify-content:center;gap:16px;}
-.pp-fishing-pond-wrap{flex:none;min-width:0;}
+.pp-fishing-pond-row{display:flex;align-items:flex-end;justify-content:center;gap:8px;}
+.pp-fishing-pond-wrap{flex:1 1 0;min-width:0;}
 .pp-fishing-pond{position:relative;display:flex;align-items:center;justify-content:center;width:100%;
   border-radius:10px;border:2px solid rgba(85,106,208,.30);
   background:linear-gradient(160deg,#EDF9FC 0%,#CBE7F0 58%,#AFD7E5 100%);
@@ -297,10 +297,13 @@ const FISHING_CSS = `
   background:linear-gradient(180deg,rgba(255,255,255,.34),rgba(255,255,255,0) 55%);}
 .pp-fishing-pond-label{position:relative;z-index:1;font-size:10px;font-weight:800;color:#2C5C74;
   font-variant-numeric:tabular-nums;letter-spacing:.02em;text-shadow:0 1px 0 rgba(255,255,255,.65);}
-.pp-fishing-gap{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:9px;padding-top:6px;
-  border-top:1px dashed rgba(181,119,49,.55);font-size:9.5px;line-height:1.5;color:${C.inkSoft};
-  text-align:center;}
+.pp-fishing-gap{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  align-self:center;flex:none;max-width:58px;font-size:9px;line-height:1.3;color:${C.inkSoft};
+  text-align:center;font-variant-numeric:tabular-nums;}
 .pp-fishing-gap-arrow{flex:none;font-size:13px;line-height:1;color:${C.brown};}
+.pp-fishing-gap-text{overflow-wrap:anywhere;}
+.pp-fishing-gap-below{flex-direction:row;max-width:none;width:100%;margin-top:9px;padding-top:6px;
+  border-top:1px dashed rgba(181,119,49,.55);font-size:9.5px;line-height:1.5;}
 .pp-fishing-diagram-caption{margin:9px 0 0;font-size:10px;line-height:1.6;color:${C.inkSoft};
   word-break:break-word;}
 
@@ -357,8 +360,14 @@ const FISHING_CSS = `
   .pp-fishing-param-value{font-size:15px;}
   .pp-fishing-param{padding:8px;}
   .pp-fishing-pond-row{gap:10px;}
+  .pp-fishing-gap{max-width:52px;font-size:8.5px;}
   .pp-fishing-pond-label{font-size:9px;}
   .pp-fishing-rank-price{font-size:13px;}
   .pp-fishing-section-note{display:none;}
+}
+
+@media (prefers-reduced-motion: reduce){
+  .pp-fishing-scroll{scroll-behavior:auto;}
+  .pp-fishing-anchor,.pp-fishing-back,.pp-fishing-empty-action,.pp-fishing-source{transition:none;}
 }
 `

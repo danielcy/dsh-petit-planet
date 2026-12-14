@@ -35,7 +35,14 @@ buildSync({
   logLevel: 'silent',
 })
 
-const { FishingGuide } = await import(
+const {
+  FishingBackButton,
+  FishingGuide,
+  findSection,
+  preferredScrollBehavior,
+  reduceScrollSpy,
+  shouldReduceMotion,
+} = await import(
   pathToFileURL(join(tmpDir, 'FishingGuide.mjs')).href
 )
 
@@ -233,6 +240,13 @@ function markupOnly(markup) {
   return markup.replace(/<style>[\s\S]*?<\/style>/g, '')
 }
 
+function diagramSlice(markup, id) {
+  const start = markup.indexOf(`data-fishing-diagram="${id}"`)
+  assert.ok(start > -1, `缺少示意图：${id}`)
+  const end = markup.indexOf('data-fishing-diagram="', start + 1)
+  return markup.slice(start, end === -1 ? undefined : end)
+}
+
 const noop = () => {}
 
 function measuredCountOf(data) {
@@ -284,15 +298,17 @@ test('鱼点分区渲染五张水域卡，高山湖带上「13」与「简木斜
     mountainStart,
     markup.indexOf('data-fishing-water="sea"', mountainStart),
   )
-  assert.ok(mountainCard.includes('13'))
-  assert.ok(mountainCard.includes('简木斜坡'))
-  assert.ok(mountainCard.includes('露卡树 13 级开放高山'))
-  assert.ok(mountainCard.includes('哲罗鲑'))
+  // 13 级解锁在通行标签里，斜坡在进入方式里，代表鱼在鱼行里。
+  assert.match(mountainCard, /class="pp-fishing-access">露卡树 13 级开放高山</)
+  assert.match(mountainCard, /class="pp-fishing-water-how">从简木斜坡上到高山湖，水深，鱼影大。</)
+  assert.match(mountainCard, /class="pp-fishing-fish-name">哲罗鲑</)
+  assert.match(mountainCard, /class="pp-fishing-fish-meta">白天 · 沐雪季 · 晴天</)
 
   // 代表鱼同时给出名字与出没时段。
-  assert.ok(markup.includes('红薄荷神仙鱼'))
-  assert.ok(markup.includes('夜晚'))
-  assert.ok(markup.includes('禾夏'))
+  assert.match(
+    markup,
+    /class="pp-fishing-fish-name">红薄荷神仙鱼<\/span><span class="pp-fishing-fish-meta">夜晚 · 禾夏 · 晴天</,
+  )
 })
 
 test('只要标记 measured 就打「实测」徽标，数量与快照一致（≥5）', () => {
@@ -327,21 +343,58 @@ test('渔场分区渲染两张示意图，尺寸与间距照搬快照', () => {
   }
 })
 
+test('双池示意图的间距标注画在两个塘之间，而不是行下方', () => {
+  const markup = markupOnly(render(FishingGuide, { snapshot }))
+  const pair = diagramSlice(markup, 'pair')
+
+  const rowAt = pair.indexOf('class="pp-fishing-pond-row"')
+  const firstPondAt = pair.indexOf('class="pp-fishing-pond-wrap"', rowAt)
+  const gapAt = pair.indexOf('class="pp-fishing-gap"', firstPondAt)
+  const secondPondAt = pair.indexOf('class="pp-fishing-pond-wrap"', firstPondAt + 1)
+  const gapEndAt = pair.indexOf('</div>', gapAt)
+
+  assert.ok(rowAt > -1, '两个塘应放在同一个并排容器里')
+  assert.ok(firstPondAt > rowAt, '第一个塘应在并排容器内')
+  assert.ok(gapAt > firstPondAt && gapAt < secondPondAt, '间距标注必须夹在两个塘之间')
+  assert.ok(gapEndAt > gapAt && gapEndAt < secondPondAt, '间距标注应在第二个塘开始前结束')
+
+  const gapMarkup = pair.slice(gapAt, secondPondAt)
+  assert.match(gapMarkup, /data-fishing-gap="between"/)
+  assert.match(gapMarkup, /aria-label="两池之间隔 4 ～ 5 格"/)
+  assert.ok(gapMarkup.includes('4 ～ 5 格'), '窄列里只放实测距离')
+  assert.ok(gapMarkup.includes('pp-fishing-gap-arrow'))
+
+  // 单池图没有「两塘之间」，说明仍保留在行下方。
+  const single = diagramSlice(markup, 'single')
+  assert.match(single, /class="pp-fishing-gap pp-fishing-gap-below"/)
+  assert.ok(single.includes('与其他水体隔 4 ～ 5 格'))
+})
+
 test('收益分区用两列行渲染 10 条高价鱼，不用 <table>', () => {
   const markup = markupOnly(render(FishingGuide, { snapshot }))
 
   assert.equal(countMatches(markup, /class="pp-fishing-rank"/g), 10)
   assert.ok(!markup.includes('<table'))
-  assert.ok(markup.includes('哲罗鲑'))
-  assert.ok(markup.includes('220'))
-  assert.ok(markup.includes('189'))
-  assert.ok(markup.includes('基础价'))
+
+  // 逐行检查：名次、鱼名、元信息与「基础价」金额必须落在同一行里。
+  const rankRows = markup.split('class="pp-fishing-rank"').slice(1)
+  assert.equal(rankRows.length, 10)
+  assert.match(
+    rankRows[0],
+    /class="pp-fishing-rank-name"><span class="pp-fishing-rank-no">1<\/span>哲罗鲑</,
+  )
+  assert.match(rankRows[0], /class="pp-fishing-rank-meta">高山湖 · 白天 · 沐雪季</)
+  assert.match(rankRows[0], /class="pp-fishing-rank-price">220<small>金<\/small>/)
+  assert.match(
+    rankRows[9],
+    /class="pp-fishing-rank-name"><span class="pp-fishing-rank-no">10<\/span>月亮鱼</,
+  )
+  assert.match(rankRows[9], /class="pp-fishing-rank-price">189<small>金<\/small>/)
   assert.ok(markup.includes('基础价口径'))
 
   // 每条鱼都带水域 / 时段 / 季节，行内是两列（名称+元信息 / 价格）。
   assert.equal(countMatches(markup, /class="pp-fishing-rank-name"/g), 10)
   assert.equal(countMatches(markup, /class="pp-fishing-rank-price"/g), 10)
-  assert.ok(markup.includes('高山湖 · 白天 · 沐雪季'))
 
   // 天气限定鱼与收集用途也要出现。
   assert.ok(markup.includes('天气与时段限定'))
@@ -383,4 +436,94 @@ test('分区数据缺失时只跳过该段，其余分区照常渲染', () => {
   assert.ok(markup.includes('鱼点资料还没整理好'))
   assert.ok(markup.includes('渔场资料还没整理好'))
   assert.ok(markup.includes('哲罗鲑'))
+})
+
+test('点击锚点后 active 落在目标分区，滚动途中的中途高亮不会回跳', () => {
+  let spy = reduceScrollSpy({ active: 'start', jumping: null }, { type: 'activate', id: 'pond' })
+  assert.deepEqual(spy, { active: 'pond', jumping: 'pond' })
+
+  // 平滑滚动途中会依次经过鱼点 / 收益；这些滚动更新必须被忽略。
+  spy = reduceScrollSpy(spy, { type: 'scroll', id: 'spots' })
+  assert.equal(spy.active, 'pond')
+  spy = reduceScrollSpy(spy, { type: 'scroll', id: 'value' })
+  assert.equal(spy.active, 'pond')
+
+  // scrollend（或兜底定时器）后仍停在点击目标，并恢复滚动监听。
+  spy = reduceScrollSpy(spy, { type: 'settle' })
+  assert.deepEqual(spy, { active: 'pond', jumping: null })
+  spy = reduceScrollSpy(spy, { type: 'scroll', id: 'value' })
+  assert.deepEqual(spy, { active: 'value', jumping: null })
+
+  // 没有 jump 时，普通滚动照常更新 active。
+  assert.deepEqual(
+    reduceScrollSpy(
+      reduceScrollSpy({ active: 'start', jumping: null }, { type: 'scroll', id: 'spots' }),
+      { type: 'scroll', id: 'pond' },
+    ),
+    { active: 'pond', jumping: null },
+  )
+})
+
+test('返回键把点击交给 onBack 回调，空态也复用该回调', () => {
+  let backCalls = 0
+  const onBack = () => { backCalls += 1 }
+  const button = FishingBackButton({ onBack })
+
+  assert.equal(button.type, 'button')
+  assert.equal(button.props['data-fishing-back'], 'true')
+  assert.equal(button.props['aria-label'], '返回攻略')
+  assert.equal(button.props.onClick, onBack)
+  button.props.onClick()
+  assert.equal(backCalls, 1)
+
+  // 没有 onBack 时不挂处理器，点击不会凭空回调。
+  assert.equal(FishingBackButton({}).props.onClick, undefined)
+
+  // 空态的「返回攻略」同样只透传宿主的 onBack。
+  const markup = markupOnly(render(FishingGuide, { snapshot: null, onBack }))
+  assert.ok(markup.includes('class="pp-fishing-empty-action"'))
+  assert.ok(markup.includes('返回攻略'))
+})
+
+test('prefers-reduced-motion 时不平滑滚动（CSS 媒体查询 + JS 判断）', () => {
+  const markup = render(FishingGuide, { snapshot })
+  const mediaAt = markup.indexOf('@media (prefers-reduced-motion: reduce)')
+  assert.ok(mediaAt > -1, 'CSS 必须有 reduced-motion 覆盖')
+  assert.ok(
+    markup.slice(mediaAt, mediaAt + 500).includes('.pp-fishing-scroll{scroll-behavior:auto;}'),
+  )
+
+  // Node 环境没有 window，默认平滑滚动。
+  assert.equal(shouldReduceMotion(), false)
+  assert.equal(preferredScrollBehavior(), 'smooth')
+
+  const originalWindow = globalThis.window
+  globalThis.window = {
+    matchMedia: query => ({ matches: query === '(prefers-reduced-motion: reduce)' }),
+  }
+  try {
+    assert.equal(shouldReduceMotion(), true)
+    assert.equal(preferredScrollBehavior(), 'auto')
+  } finally {
+    if (originalWindow === undefined) delete globalThis.window
+    else globalThis.window = originalWindow
+  }
+})
+
+test('分区定位限制在滚动容器内，不依赖全局 document', () => {
+  assert.equal(typeof globalThis.document, 'undefined')
+
+  const section = { dataset: { fishingSection: 'pond' } }
+  const selectors = []
+  const scroller = {
+    querySelector: selector => {
+      selectors.push(selector)
+      return section
+    },
+  }
+
+  assert.equal(findSection(scroller, 'pond'), section)
+  assert.deepEqual(selectors, ['[data-fishing-section="pond"]'])
+  assert.equal(findSection(null, 'pond'), null)
+  assert.equal(findSection(undefined, 'pond'), null)
 })

@@ -7,7 +7,7 @@
  * silently does nothing when its section is missing.
  */
 
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useReducer, useRef } from 'react'
 import type { ReactNode } from 'react'
 
 import type {
@@ -38,6 +38,62 @@ const SECTIONS = [
 
 type SectionId = (typeof SECTIONS)[number]['id']
 
+// ---------------------------------------------------------------------------
+// Navigation state
+// ---------------------------------------------------------------------------
+
+export type ScrollSpyAction =
+  | { type: 'activate'; id: SectionId }
+  | { type: 'scroll'; id: SectionId }
+  | { type: 'settle' }
+
+export interface ScrollSpyState {
+  active: SectionId
+  jumping: SectionId | null
+}
+
+export const INITIAL_SCROLL_SPY: ScrollSpyState = { active: 'start', jumping: null }
+
+/**
+ * Anchor clicks switch the spy into `jumping` mode. A smooth scroll fires
+ * `scroll` events for every section it passes, so those updates must be
+ * ignored until the scroll settles on the clicked section — otherwise the
+ * highlight visibly jumps back to a section in the middle of the trip.
+ */
+export function reduceScrollSpy(state: ScrollSpyState, action: ScrollSpyAction): ScrollSpyState {
+  if (action.type === 'activate') return { active: action.id, jumping: action.id }
+  if (action.type === 'settle') {
+    return state.jumping === null ? state : { active: state.jumping, jumping: null }
+  }
+  // `scroll`: updates are paused while a programmatic jump is in flight.
+  if (state.jumping !== null) return state
+  return state.active === action.id ? state : { active: action.id, jumping: null }
+}
+
+export interface SectionRoot {
+  querySelector(selector: string): Element | null
+}
+
+/** Section lookups stay inside the page's own scroll container. */
+export function findSection(root: SectionRoot | null | undefined, id: SectionId): Element | null {
+  if (root === null || root === undefined) return null
+  return root.querySelector(`[data-fishing-section="${id}"]`)
+}
+
+/** `prefers-reduced-motion` must also apply to programmatic scrolling. */
+export function shouldReduceMotion(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false
+  try {
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches === true
+  } catch {
+    return false
+  }
+}
+
+export function preferredScrollBehavior(): 'auto' | 'smooth' {
+  return shouldReduceMotion() ? 'auto' : 'smooth'
+}
+
 function asList<T>(value: T[] | undefined | null): T[] {
   return Array.isArray(value) ? value : []
 }
@@ -62,18 +118,25 @@ function TipLine({ tip }: { tip: FishingTip }): ReactNode {
   )
 }
 
+/** Back button, exported so the host callback wiring is testable on its own. */
+export function FishingBackButton({ onBack }: { onBack?: () => void }): ReactNode {
+  return (
+    <button
+      type="button"
+      className="pp-fishing-back"
+      data-fishing-back="true"
+      aria-label="返回攻略"
+      onClick={onBack}
+    >
+      ←
+    </button>
+  )
+}
+
 function FishingHead(props: { onBack?: () => void }): ReactNode {
   return (
     <div className="pp-fishing-head">
-      <button
-        type="button"
-        className="pp-fishing-back"
-        data-fishing-back="true"
-        aria-label="返回攻略"
-        onClick={props.onBack}
-      >
-        ←
-      </button>
+      <FishingBackButton onBack={props.onBack} />
       <div className="pp-fishing-heading">
         <h2 className="pp-fishing-title">钓鱼大师</h2>
         <span className="pp-fishing-sub">解锁 · 鱼点 · 渔场 · 收益，一页看完</span>
@@ -290,7 +353,10 @@ function parsePondSizes(size: string | undefined): PondSize[] {
 function PondDiagram({ diagram }: { diagram: FishingDiagram }): ReactNode {
   const parsed = parsePondSizes(diagram.size)
   const ponds = parsed.length > 0 ? parsed : [{ w: 13, h: 13 }]
-  const totalWidth = ponds.reduce((sum, pond) => sum + pond.w, 0)
+  const gap = diagram.gap
+  // Narrow annotation between two ponds: keep just the measured distance,
+  // the full sentence stays on the wrapper for screen readers.
+  const shortGap = gap?.match(/\d[\d\s～~\-–]*格/)?.[0].replace(/\s+/g, ' ').trim()
 
   return (
     <figure className="pp-fishing-diagram" data-fishing-diagram={diagram.id}>
@@ -301,31 +367,38 @@ function PondDiagram({ diagram }: { diagram: FishingDiagram }): ReactNode {
       <div className="pp-fishing-pond-stage">
         <div className="pp-fishing-pond-row">
           {ponds.map((pond, index) => {
-            // Leave room for the flex gap on the two-pond diagram.
-            const width = ponds.length === 1
-              ? 100
-              : Math.max(20, Math.round((pond.w / totalWidth) * 100) - 4)
             return (
-              <div
-                className="pp-fishing-pond-wrap"
-                style={{ width: `${width}%` }}
-                key={`${pond.w}x${pond.h}:${index}`}
-              >
-                <div
-                  className="pp-fishing-pond"
-                  style={{ aspectRatio: `${pond.w} / ${pond.h}` }}
-                >
-                  <span className="pp-fishing-pond-edge" aria-hidden="true" />
-                  <span className="pp-fishing-pond-label">{pond.w} × {pond.h}</span>
+              <Fragment key={`${pond.w}x${pond.h}:${index}`}>
+                {index > 0 && gap ? (
+                  <div
+                    className="pp-fishing-gap"
+                    data-fishing-gap="between"
+                    role="note"
+                    aria-label={gap}
+                    title={gap}
+                  >
+                    <span className="pp-fishing-gap-arrow" aria-hidden="true">↔</span>
+                    <span className="pp-fishing-gap-text">{shortGap ?? gap}</span>
+                  </div>
+                ) : null}
+                {/* Flex-grow keeps the two water surfaces in true proportion. */}
+                <div className="pp-fishing-pond-wrap" style={{ flexGrow: pond.w }}>
+                  <div
+                    className="pp-fishing-pond"
+                    style={{ aspectRatio: `${pond.w} / ${pond.h}` }}
+                  >
+                    <span className="pp-fishing-pond-edge" aria-hidden="true" />
+                    <span className="pp-fishing-pond-label">{pond.w} × {pond.h}</span>
+                  </div>
                 </div>
-              </div>
+              </Fragment>
             )
           })}
         </div>
-        {diagram.gap ? (
-          <div className="pp-fishing-gap">
+        {ponds.length === 1 && gap ? (
+          <div className="pp-fishing-gap pp-fishing-gap-below">
             <span className="pp-fishing-gap-arrow" aria-hidden="true">↔</span>
-            <span>{diagram.gap}</span>
+            <span>{gap}</span>
           </div>
         ) : null}
       </div>
@@ -575,43 +648,92 @@ function SourcesFooter(props: {
 // ---------------------------------------------------------------------------
 
 export function FishingGuide({ snapshot, onBack }: FishingGuideProps): ReactNode {
-  const [active, setActive] = useState<SectionId>('start')
+  const [spy, dispatch] = useReducer(reduceScrollSpy, INITIAL_SCROLL_SPY)
+  const active = spy.active
+  const spyRef = useRef<ScrollSpyState>(INITIAL_SCROLL_SPY)
   const scrollRef = useRef<HTMLDivElement>(null)
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const stopJumpRef = useRef<(() => void) | null>(null)
+
+  // Keep a ref in sync so scroll events fired between `dispatch` and the next
+  // render already see the new navigation state.
+  const apply = (action: ScrollSpyAction): void => {
+    const next = reduceScrollSpy(spyRef.current, action)
+    if (next === spyRef.current) return
+    spyRef.current = next
+    dispatch(action)
+  }
 
   // Scroll spy. Runs only in the browser, so SSR never touches `document`.
   useEffect(() => {
     const scroller = scrollRef.current
     if (!scroller) return
     const update = (): void => {
+      if (spyRef.current.jumping !== null) return
       const sections = Array.from(scroller.querySelectorAll<HTMLElement>('[data-fishing-section]'))
       if (sections.length === 0) return
       // At the very bottom the last section's top may still sit below the
       // reading line, so highlight it explicitly instead of the previous one.
       const canScroll = scroller.scrollHeight > scroller.clientHeight + 4
       if (canScroll && scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 4) {
-        setActive('value')
+        apply({ type: 'scroll', id: 'value' })
         return
       }
       const line = scroller.getBoundingClientRect().top + 28
-      let next = sections[0].dataset.fishingSection as SectionId | undefined
+      let next = sections[0].dataset.fishingSection as SectionId
       for (const section of sections) {
         if (section.getBoundingClientRect().top > line) break
-        next = section.dataset.fishingSection as SectionId | undefined
+        next = section.dataset.fishingSection as SectionId
       }
-      if (next !== undefined) setActive(current => (current === next ? current : next))
+      apply({ type: 'scroll', id: next })
     }
     update()
     scroller.addEventListener('scroll', update, { passive: true })
     return () => scroller.removeEventListener('scroll', update)
   }, [snapshot])
 
-  const jump = (id: SectionId): void => {
-    setActive(id)
-    if (typeof document === 'undefined') return
-    const target = document.getElementById(id)
-    if (!target) return
-    target.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  const endJump = (): void => {
+    if (spyRef.current.jumping === null) return
+    stopJumpRef.current?.()
+    stopJumpRef.current = null
+    apply({ type: 'settle' })
   }
+
+  const armJumpTimer = (ms: number): void => {
+    if (timerRef.current !== null) clearTimeout(timerRef.current)
+    timerRef.current = setTimeout(endJump, ms)
+  }
+
+  const jump = (id: SectionId): void => {
+    const scroller = scrollRef.current
+    if (!scroller) return
+    const target = findSection(scroller, id)
+    if (!target) return
+    // A second click mid-flight replaces the previous jump cleanly.
+    stopJumpRef.current?.()
+    stopJumpRef.current = null
+    apply({ type: 'activate', id })
+    const onJumpScroll = (): void => { armJumpTimer(140) }
+    const onScrollEnd = (): void => { endJump() }
+    scroller.addEventListener('scroll', onJumpScroll, { passive: true })
+    scroller.addEventListener('scrollend', onScrollEnd)
+    stopJumpRef.current = () => {
+      scroller.removeEventListener('scroll', onJumpScroll)
+      scroller.removeEventListener('scrollend', onScrollEnd)
+      if (timerRef.current !== null) {
+        clearTimeout(timerRef.current)
+        timerRef.current = null
+      }
+    }
+    target.scrollIntoView({ behavior: preferredScrollBehavior(), block: 'start' })
+    // Fallback for engines without `scrollend`, or a jump that does not move.
+    armJumpTimer(260)
+  }
+
+  useEffect(() => () => {
+    stopJumpRef.current?.()
+    stopJumpRef.current = null
+  }, [])
 
   const usable = snapshot ?? null
 
