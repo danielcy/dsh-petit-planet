@@ -207,7 +207,8 @@ test('missing snapshot answers with a prompt instead of throwing', async () => {
   const missing = collector.events.find((event) => event.event === 'tool.fishing.missing')
   assert.deepEqual(missing?.fields, { reason: 'no-snapshot' })
 
-  // A store that throws is treated the same way.
+  // A store that throws keeps the same fallback copy, but must be logged as a
+  // failure rather than as "no data" — the two need different follow-up.
   const broken = createCollector()
   const [guarded] = createFishingTools({
     store: {
@@ -217,5 +218,15 @@ test('missing snapshot answers with a prompt instead of throwing', async () => {
     },
     log: broken.log,
   })
-  assert.match(await guarded.execute({ section: 'pond' }), /攻略数据暂时不可用/)
+
+  const guardedText = await guarded.execute({ section: 'pond' })
+  assert.equal(guardedText, '钓鱼攻略数据暂时不可用（data/fishing.json 未加载），请稍后再试。')
+
+  const failed = broken.events.find((event) => event.event === 'tool.fishing.failed')
+  assert.deepEqual(failed?.fields, { reason: 'boom' })
+  assert.equal(
+    broken.events.some((event) => event.event === 'tool.fishing.missing'),
+    false,
+    '抛错不应同时报成「无数据」',
+  )
 })
