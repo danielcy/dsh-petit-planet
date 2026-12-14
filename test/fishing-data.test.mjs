@@ -163,6 +163,10 @@ test('五类水域的 id、名称与顺序固定，鱼名与源一致', () => {
   const mountain = snapshot.waters.find((water) => water.id === 'mountain')
   assert.ok(mountain.fish.some((fish) => fish.name === '哲罗鲑'))
   assert.equal(mountain.fish.find((fish) => fish.name === '虹鳟')?.time, '白天')
+
+  // 图鉴把瀑布专有鱼记作 出没地=掉落物，快照按 瀑布下 展示。
+  const waterfall = snapshot.waters.find((water) => water.id === 'waterfall')
+  assert.equal(waterfall.fish.find((fish) => fish.name === '红月雷龙')?.water, '瀑布下')
 })
 
 test('高价鱼表 10 条：价格为正整数、非递增，且每条都能在图鉴找到', () => {
@@ -204,7 +208,9 @@ test('五张水域卡里的每条鱼都有非空的出没地与出没时间', ()
       assert.equal(typeof fish.time, 'string')
       assert.ok(fish.water.trim() !== '', `${fish.name} 缺少出没地`)
       assert.ok(fish.time.trim() !== '', `${fish.name} 缺少出没时间`)
-      assert.equal(fish.water, facts['出没地'] ?? '')
+      // 出没地 原样取自 facts，唯一例外是瀑布专有鱼的 掉落物 → 瀑布下 展示映射。
+      const rawWater = facts['出没地'] ?? ''
+      assert.equal(fish.water, rawWater === '掉落物' ? '瀑布下' : rawWater)
       assert.equal(fish.time, facts['出没时间'] ?? '')
       assert.equal(fish.season, facts['活跃季节'] ?? '')
       assert.equal(fish.weather, facts['活跃天气'] ?? '')

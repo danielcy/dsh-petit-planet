@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-14T08:33:03.399Z",
+  "generatedAt": "2026-12-14T08:35:13.032Z",
   "note": "钓鱼大师攻略源数据：机制与操作来自 Ask Petit Planet / petitplanetrecipes / 雷電 / GameWith；渔场数字来自 TapTap 玩家对照实验；价格只用 petitplanetrecipes 中文站的基础价口径。",
   "sources": [
     {
@@ -187,7 +187,7 @@
       "fish": [
         {
           "name": "红月雷龙",
-          "water": "掉落物",
+          "water": "瀑布下",
           "time": "夜晚",
           "season": "全年",
           "weather": "任意天气",

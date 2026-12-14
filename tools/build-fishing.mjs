@@ -20,7 +20,8 @@
  * The fish names are the one hard contract: a name that does not resolve to a
  * fish entry aborts the build instead of shipping a card the view cannot fill.
  * Prices are checked here (10 rows, positive integers, non-increasing) so the
- * generator cannot silently produce a wrong table.
+ * generator cannot silently produce a wrong table. Waterfall-only fish carry
+ * 出没地=掉落物 in the catalog; the snapshot shows them as 瀑布下.
  */
 
 import { readFile, writeFile } from 'node:fs/promises'
@@ -209,10 +210,20 @@ function resolveFish(byName, references) {
   return resolved
 }
 
+/**
+ * The catalog records waterfall-only fish with 出没地=掉落物 because the client
+ * data cannot tell them apart from drops. The guide shows them as 瀑布下; every
+ * other fact is copied verbatim.
+ */
+function waterOf(item) {
+  const water = factOf(item, '出没地')
+  return water === '掉落物' ? '瀑布下' : water
+}
+
 function fishCard(item) {
   return {
     name: item.name,
-    water: factOf(item, '出没地'),
+    water: waterOf(item),
     time: factOf(item, '出没时间'),
     season: factOf(item, '活跃季节'),
     weather: factOf(item, '活跃天气'),
@@ -225,7 +236,7 @@ function fishTopRow(item, price) {
   return {
     fish: item.name,
     price,
-    water: factOf(item, '出没地'),
+    water: waterOf(item),
     time: factOf(item, '出没时间'),
     season: factOf(item, '活跃季节'),
     region: factOf(item, '地区'),
@@ -235,7 +246,7 @@ function fishTopRow(item, price) {
 function fishWeatherRow(item) {
   return {
     fish: item.name,
-    water: factOf(item, '出没地'),
+    water: waterOf(item),
     time: factOf(item, '出没时间'),
     weather: factOf(item, '活跃天气'),
     season: factOf(item, '活跃季节'),
