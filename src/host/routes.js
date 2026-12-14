@@ -249,7 +249,7 @@ export function createApiHandler(ctx, runtime) {
           waters: Array.isArray(snapshot?.waters) ? snapshot.waters.length : 0,
           entries: countEntries(snapshot),
         })
-        sendSnapshotJson(res, { ok: true, snapshot }, etag)
+        sendSnapshotJson(res, { ok: true, fishing: snapshot }, etag)
         return true
       }
 

@@ -352,4 +352,7 @@ const PANEL_TAB_STYLES = `
 .pp-panes{display:flex;flex:1;min-height:0;flex-direction:column;}
 .pp-pane{display:flex;flex:1;min-height:0;flex-direction:column;}
 .pp-pane[hidden]{display:none;}
+/* A module view inside a pane must be a bounded flex child; otherwise its
+   100%-height root resolves against auto height and the page cannot scroll. */
+.pp-pane > .pp-flower-root{flex:1 1 auto;height:auto;min-height:0;}
 `

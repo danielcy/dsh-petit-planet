@@ -105,11 +105,11 @@ test('GET /fishing 返回 200、完整快照与可缓存头', async () => {
     assert.equal(res.getHeader('etag'), `"pp-fishing-1-${size}"`)
 
     const body = JSON.parse(res.body)
-    assert.deepEqual(Object.keys(body), ['ok', 'snapshot'])
+    assert.deepEqual(Object.keys(body), ['ok', 'fishing'])
     assert.equal(body.ok, true)
-    assert.equal(body.snapshot.version, 1)
-    assert.equal(body.snapshot.waters[0].id, 'river')
-    assert.equal(countEntries(body.snapshot), 3)
+    assert.equal(body.fishing.version, 1)
+    assert.equal(body.fishing.waters[0].id, 'river')
+    assert.equal(countEntries(body.fishing), 3)
 
     const done = collector.events.find((event) => event.event === 'fishing.load.done')
     assert.equal(done?.fields.bytes, size)
@@ -146,7 +146,7 @@ test('if-none-match 命中时返回 304 且无 body', async () => {
 
     const miss = await request(handler, { headers: { 'if-none-match': '"pp-fishing-1-0"' } })
     assert.equal(miss.statusCode, 200)
-    assert.equal(JSON.parse(miss.body).snapshot.version, 1)
+    assert.equal(JSON.parse(miss.body).fishing.version, 1)
   })
 })
 
@@ -215,7 +215,7 @@ test('快照字节变化后重新加载并产生新 etag', async () => {
     assert.equal(second.statusCode, 200)
     const nextEtag = second.getHeader('etag')
     assert.notEqual(nextEtag, etag)
-    assert.equal(JSON.parse(second.body).snapshot.waters.length, 2)
+    assert.equal(JSON.parse(second.body).fishing.waters.length, 2)
     assert.equal(nextEtag, `"pp-fishing-1-${(await stat(file)).size}"`)
   })
 })
