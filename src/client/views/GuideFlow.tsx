@@ -1,13 +1,13 @@
 /**
  * The 攻略 tab's internal navigation: module home → species list → species
- * detail, plus the single-page 钓鱼大师 module.
+ * detail, plus the single-page 钓鱼大师 and 赚大钱 modules.
  *
  * The panel keeps this component mounted for the whole session, so opening a
  * family, switching to 档案 and coming back lands on the same ladder with the
  * same highlighted chain. All stages are props-in views; only the stage pointer
- * and the selected family live here. The fishing snapshot is fetched by the
- * panel when the card is clicked, so this file only renders its three states:
- * error / loading / ready.
+ * and the selected family live here. The fishing / money snapshots are fetched
+ * by the panel when the tab (or the card) needs them, so this file only renders
+ * their three states: error / loading / ready.
  */
 
 import { useCallback, useState } from 'react'
@@ -20,19 +20,27 @@ import { FlowerFamilyList } from './FlowerFamilyList.js'
 import { FlowerFamilyView } from './FlowerFamilyView.js'
 import { GuidesHome } from './GuidesHome.js'
 import type { GuideModuleId } from './GuidesHome.js'
+import { MoneyBackButton, MoneyGuide } from './MoneyGuide.js'
+import type { MoneySnapshot } from './MoneyGuide.js'
+import { MoneyStyles } from './money-styles.js'
 import type { FlowerSnapshot } from './flower-styles.js'
 
-type Stage = 'home' | 'list' | 'family' | 'fishing'
+type Stage = 'home' | 'list' | 'family' | 'fishing' | 'money'
 
 export interface GuideFlowProps {
   flowers: FlowerSnapshot | null
   fishing?: FishingSnapshot | null
   fishingBusy?: boolean
   fishingError?: string
+  money?: MoneySnapshot | null
+  moneyBusy?: boolean
+  moneyError?: string
   /** SSR / 深链用的初始 stage，默认 'home'；只读一次，之后由本组件自己推进。 */
   initialStage?: Stage
   onRequestFishing?: () => void
   onRetryFishing?: () => void
+  onRequestMoney?: () => void
+  onRetryMoney?: () => void
 }
 
 export function GuideFlow({
@@ -40,12 +48,20 @@ export function GuideFlow({
   fishing,
   fishingBusy = false,
   fishingError = '',
+  money,
+  moneyBusy = false,
+  moneyError = '',
   initialStage,
   onRequestFishing,
   onRetryFishing,
+  onRequestMoney,
+  onRetryMoney,
 }: GuideFlowProps): ReactNode {
   const [stage, setStage] = useState<Stage>(initialStage ?? 'home')
   const [familyId, setFamilyId] = useState('')
+  // 赚大钱一旦打开就一直挂着：在攻略内部回首页再点进来时，MoneyGuide 的
+  // 滚动位置与锚点高亮都还在原位（只把外层容器隐藏，不卸载组件）。
+  const [moneyOpened, setMoneyOpened] = useState(initialStage === 'money')
 
   const showHome = useCallback(() => setStage('home'), [])
   const showList = useCallback(() => setStage('list'), [])
@@ -57,9 +73,15 @@ export function GuideFlow({
         onRequestFishing?.()
         return
       }
+      if (id === 'money') {
+        setMoneyOpened(true)
+        setStage('money')
+        onRequestMoney?.()
+        return
+      }
       setStage('list')
     },
-    [onRequestFishing],
+    [onRequestFishing, onRequestMoney],
   )
 
   const pickFamily = useCallback((id: string) => {
@@ -129,6 +151,54 @@ export function GuideFlow({
           <FishingGuide snapshot={snapshot} onBack={showHome} />
         )
       ) : null}
+      {moneyOpened ? (
+        <div
+          className="pp-guide-money-stage"
+          hidden={stage !== 'money'}
+          style={{
+            display: stage === 'money' ? 'flex' : 'none',
+            flexDirection: 'column',
+            flex: '1 1 auto',
+            minHeight: 0,
+          }}
+        >
+          {money != null ? <MoneyGuide money={money} onBack={showHome} /> : null}
+          {stage === 'money' && money == null && moneyError !== '' ? (
+            <MoneyShell onBack={showHome}>
+              <div className="pp-money-empty" data-money-error="true">
+                <div className="pp-money-empty-mark" aria-hidden="true">◇</div>
+                <p className="pp-money-empty-title">赚大钱攻略取不回来</p>
+                <p className="pp-money-empty-hint">{moneyError}</p>
+                <button
+                  type="button"
+                  className="pp-money-empty-action"
+                  data-money-retry="true"
+                  onClick={onRetryMoney}
+                >
+                  重试
+                </button>
+                <button
+                  type="button"
+                  className="pp-money-empty-action"
+                  style={{ marginLeft: '8px' }}
+                  onClick={showHome}
+                >
+                  返回
+                </button>
+              </div>
+            </MoneyShell>
+          ) : null}
+          {stage === 'money' && money == null && moneyError === '' ? (
+            <MoneyShell onBack={showHome}>
+              <div className="pp-money-empty" data-money-busy="true">
+                <div className="pp-money-empty-mark" aria-hidden="true">…</div>
+                <p className="pp-money-empty-title">正在取赚大钱攻略…</p>
+                <p className="pp-money-empty-hint">每日顺序、必做与收益标尺马上就来。</p>
+              </div>
+            </MoneyShell>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   )
 }
@@ -150,6 +220,27 @@ function FishingShellHead({ onBack }: { onBack: () => void }): ReactNode {
         <h2 className="pp-fishing-title">钓鱼大师</h2>
         <span className="pp-fishing-sub">解锁 · 鱼点 · 渔场 · 收益，一页看完</span>
       </div>
+    </div>
+  )
+}
+
+/**
+ * 赚大钱的加载 / 失败占位页。MoneyGuide 只在快照就绪时挂载，所以这两个
+ * 轻量态自己复用 money-styles 的壳与空态样式，页头与 MoneyGuide 保持一致。
+ */
+function MoneyShell({ onBack, children }: { onBack: () => void; children: ReactNode }): ReactNode {
+  return (
+    <div className="pp-money-root">
+      <MoneyStyles />
+      <div className="pp-money-head" data-money-head="true">
+        <MoneyBackButton onBack={onBack} />
+        <div className="pp-money-heading">
+          <h2 className="pp-money-title">赚大钱</h2>
+          <span className="pp-money-sub">先做每天有上限的，再填满零碎时间。</span>
+        </div>
+        <span className="pp-money-coin">碎钱</span>
+      </div>
+      <div className="pp-money-scroll pp-money-scroll-center">{children}</div>
     </div>
   )
 }

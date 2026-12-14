@@ -7,9 +7,11 @@
  * category, go to the archive, come back" on the same spot. Their snapshots are
  * fetched the first time each tab is opened (and cached by ETag afterwards).
  *
- * 攻略 has two modules: the flower snapshot rides on the tab, while the fishing
- * snapshot is only requested when its card is opened — both keep an ETag cache
- * inside `api`, so a second visit costs a 304.
+ * 攻略 has three modules: the flower snapshot rides on the tab, while the
+ * fishing snapshot is only requested when its card is opened — both keep an
+ * ETag cache inside `api`, so a second visit costs a 304. 赚大钱 follows the
+ * tab: it is fetched the first time 攻略 is opened, and a card click is only a
+ * fallback for a snapshot that has not landed yet.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -24,6 +26,7 @@ import { CodexView } from './codex/CodexView.js'
 import type { CodexProgress } from './codex/CodexView.js'
 import type { FishingSnapshot } from './views/fishing-styles.js'
 import { GuideFlow } from './views/GuideFlow.js'
+import type { MoneySnapshot } from './views/MoneyGuide.js'
 import { matchCodexProgress } from '../shared/codex-match.js'
 import { PanelStyles, Spinner } from './theme.js'
 
@@ -57,6 +60,11 @@ export function Panel({}: PanelProps): ReactNode {
   // Every load takes a sequence number; only the newest one may publish state,
   // so a slow first response can never overwrite a retried one.
   const fishingSeq = useRef(0)
+
+  const [money, setMoney] = useState<MoneySnapshot | null>(null)
+  const [moneyBusy, setMoneyBusy] = useState(false)
+  const [moneyError, setMoneyError] = useState('')
+  const moneySeq = useRef(0)
 
   const loadArchive = useCallback(async () => {
     setBusy(true)
@@ -121,6 +129,25 @@ export function Panel({}: PanelProps): ReactNode {
     setFishingError('')
   }, [fishing, fishingBusy])
 
+  // 赚大钱是第三个攻略模块：同样没有首屏请求，跟着攻略 tab 懒加载；重试
+  // 从错误卡强制刷新，绕过 ETag 缓存。序号规则与 fishing 一致。
+  const loadMoney = useCallback(async (force = false) => {
+    if (money !== null || moneyBusy) return
+    const seq = moneySeq.current + 1
+    moneySeq.current = seq
+    setMoneyBusy(true)
+    setMoneyError('')
+    const result = await api.money(force)
+    if (moneySeq.current !== seq) return
+    setMoneyBusy(false)
+    if (!result.ok) {
+      setMoneyError(result.error.message)
+      return
+    }
+    setMoney(result.money)
+    setMoneyError('')
+  }, [money, moneyBusy])
+
   useEffect(() => {
     let cancelled = false
     void (async () => {
@@ -154,6 +181,13 @@ export function Panel({}: PanelProps): ReactNode {
     if (tab !== 'guide' || flowersStatus !== 'idle') return
     void loadFlowers()
   }, [tab, flowersStatus, loadFlowers])
+
+  // 攻略 tab 第一次打开时顺带取赚大钱快照。失败后停在错误卡上等用户重试，
+  // 所以 error 非空时不再自动触发，避免 effect 变成无限重试。
+  useEffect(() => {
+    if (tab !== 'guide' || money !== null || moneyBusy || moneyError !== '') return
+    void loadMoney()
+  }, [tab, money, moneyBusy, moneyError, loadMoney])
 
   const progress = useMemo<CodexProgress | undefined>(() => {
     if (catalog === null || archive?.codex == null) return undefined
@@ -311,10 +345,17 @@ export function Panel({}: PanelProps): ReactNode {
               fishing={fishing}
               fishingBusy={fishingBusy}
               fishingError={fishingError}
+              money={money}
+              moneyBusy={moneyBusy}
+              moneyError={moneyError}
               onRequestFishing={() => {
                 if (fishing === null) void loadFishing(false)
               }}
               onRetryFishing={() => void loadFishing(true)}
+              onRequestMoney={() => {
+                if (money === null) void loadMoney(false)
+              }}
+              onRetryMoney={() => void loadMoney(true)}
             />
           ) : null}
 

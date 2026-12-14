@@ -4,6 +4,9 @@
  */
 
 import type { FishingSnapshot } from './views/fishing-styles.js'
+// Type-only import: esbuild erases it, so api.ts never pulls the view module
+// into the host bundle or creates a runtime cycle.
+import type { MoneySnapshot } from './views/MoneyGuide.js'
 
 export interface ApiError {
   kind: 'auth' | 'empty' | 'network' | 'server'
@@ -82,6 +85,9 @@ let flowersCache: { etag: string; flowers: Flowers } | null = null
 
 /** 钓鱼快照只在用户点开「钓鱼大师」时才请求，缓存同样单列一份。 */
 let fishingCache: { etag: string; fishing: FishingSnapshot } | null = null
+
+/** 赚大钱快照同样按需请求；单独一份 ETag 缓存，切回攻略时直接回填。 */
+let moneyCache: { etag: string; money: MoneySnapshot } | null = null
 
 async function call<T>(path: string, init?: RequestInit): Promise<Envelope<T>> {
   try {
@@ -183,6 +189,34 @@ async function fetchFishing(force = false): Promise<Envelope<{ fishing: FishingS
   }
 }
 
+async function fetchMoney(force = false): Promise<Envelope<{ money: MoneySnapshot }>> {
+  const headers: Record<string, string> = {}
+  if (!force && moneyCache !== null && moneyCache.etag !== '') {
+    headers['if-none-match'] = moneyCache.etag
+  }
+  try {
+    const response = await fetch(`${BASE}/money`, {
+      credentials: 'same-origin',
+      headers,
+      cache: force ? 'no-store' : 'default',
+    })
+    if (response.status === 304 && moneyCache !== null) {
+      return { ok: true, money: moneyCache.money }
+    }
+    if (!response.ok) {
+      return { ok: false, error: { kind: 'server', message: `请求失败（${response.status}）`, status: response.status } }
+    }
+    const body = (await response.json()) as { ok: boolean; money?: MoneySnapshot; error?: ApiError }
+    if (!body.ok || body.money === undefined) {
+      return { ok: false, error: body.error ?? { kind: 'server', message: '赚大钱数据格式异常' } }
+    }
+    moneyCache = { etag: response.headers.get('etag') ?? '', money: body.money }
+    return { ok: true, money: body.money }
+  } catch {
+    return { ok: false, error: { kind: 'network', message: '无法连接到插件服务' } }
+  }
+}
+
 export const api = {
   state: () => call<{ bound: boolean; account?: AccountView }>('state'),
   qrCreate: () => call<QrLogin>('qr/create', { method: 'POST' }),
@@ -194,4 +228,5 @@ export const api = {
   catalog: (force = false) => fetchCatalog(force),
   flowers: (force = false) => fetchFlowers(force),
   fishing: (force = false) => fetchFishing(force),
+  money: (force = false) => fetchMoney(force),
 }
