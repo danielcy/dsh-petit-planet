@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url'
 
 import { bindWithCookie } from './binding.js'
 import { createCatalogStore } from './catalog.js'
+import { countEntries, createFishingStore } from './fishing-store.js'
 import { countRecipes, createFlowerStore } from './flower-store.js'
 import { formatCookie } from './cookie.js'
 import { loadArchive } from './archive.js'
@@ -105,6 +106,8 @@ async function readJsonBody(req) {
  *   catalogStore?: ReturnType<typeof createCatalogStore>,
  *   flowerFile?: string | URL,
  *   flowerStore?: ReturnType<typeof createFlowerStore>,
+ *   fishingFile?: string | URL,
+ *   fishingStore?: ReturnType<typeof createFishingStore>,
  *   log?: {info: Function, warn: Function, error: Function},
  * }} runtime
  */
@@ -115,6 +118,8 @@ export function createApiHandler(ctx, runtime) {
     runtime.catalogStore ?? createCatalogStore({ filePath: runtime.catalogFile, log: handlerLog })
   const flowerStore =
     runtime.flowerStore ?? createFlowerStore({ filePath: runtime.flowerFile, log: handlerLog })
+  const fishingStore =
+    runtime.fishingStore ?? createFishingStore({ filePath: runtime.fishingFile, log: handlerLog })
 
   /**
    * @param {import('node:http').IncomingMessage} req
@@ -218,6 +223,33 @@ export function createApiHandler(ctx, runtime) {
           recipes: countRecipes(flowers),
         })
         sendSnapshotJson(res, { ok: true, flowers }, etag)
+        return true
+      }
+
+      // Also binding-independent: the fishing guide is a committed snapshot.
+      if (route === 'fishing' && req.method === 'GET') {
+        const { snapshot, etag } = await fishingStore.load()
+        if (!snapshot || !etag) {
+          sendJson(res, 200, {
+            ok: false,
+            error: { kind: 'server', message: '攻略数据暂时不可用' },
+          })
+          return true
+        }
+        if (etagMatches(req, etag)) {
+          handlerLog.info('fishing.not_modified', { etag })
+          res.statusCode = 304
+          res.setHeader('etag', etag)
+          res.setHeader('cache-control', 'private, max-age=300')
+          res.end()
+          return true
+        }
+        handlerLog.info('fishing.served', {
+          etag,
+          waters: Array.isArray(snapshot?.waters) ? snapshot.waters.length : 0,
+          entries: countEntries(snapshot),
+        })
+        sendSnapshotJson(res, { ok: true, snapshot }, etag)
         return true
       }
 
