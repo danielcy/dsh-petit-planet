@@ -5,6 +5,8 @@ import { randomUUID } from 'node:crypto'
 import { ASSET_PREFIX, PLUGIN_ID, ROUTE_PREFIX } from './constants.js'
 import { createCatalogStore } from './catalog.js'
 import { registerCodexTools } from './codex-tool.js'
+import { countEntries, createFishingStore } from './fishing-store.js'
+import { registerFishingTools } from './fishing-tool.js'
 import { createFlowerStore } from './flower-store.js'
 import { registerFlowerTools } from './flower-tool.js'
 import { log } from './log.js'
@@ -20,7 +22,8 @@ export function apply(ctx) {
   const deviceId = randomUUID()
   const catalogStore = createCatalogStore({ log })
   const flowerStore = createFlowerStore({ log })
-  const api = createApiHandler(ctx, { deviceId, catalogStore, flowerStore })
+  const fishingStore = createFishingStore({ log })
+  const api = createApiHandler(ctx, { deviceId, catalogStore, flowerStore, fishingStore })
   const assets = createAssetHandler(ctx)
 
   ctx.effect(
@@ -46,6 +49,12 @@ export function apply(ctx) {
 
   ctx.effect(() => registerCodexTools(ctx, { store: catalogStore }), 'petit-planet: codex tools')
   ctx.effect(() => registerFlowerTools(ctx, { store: flowerStore }), 'petit-planet: flower tools')
+  ctx.effect(() => registerFishingTools(ctx, { store: fishingStore }), 'petit-planet: fishing tools')
 
+  const fishing = fishingStore.get()
+  log.info('fishing.ready', {
+    loaded: Boolean(fishing),
+    entries: fishing ? countEntries(fishing) : 0,
+  })
   log.info('plugin.ready', { route: ROUTE_PREFIX, assets: ASSET_PREFIX })
 }
