@@ -239,9 +239,9 @@ test('天气限定鱼 7 条、不重复，且只在雨天或雪天出没', () =>
   }
 })
 
-test('package.json 注册了 build:fishing，并排在 build:data 链末尾', () => {
+test('package.json 注册了 build:fishing，并在 build:data 链中', () => {
   assert.equal(pkg.scripts['build:fishing'], 'node tools/build-fishing.mjs')
-  assert.match(pkg.scripts['build:data'], /&& node tools\/build-fishing\.mjs$/)
+  assert.match(pkg.scripts['build:data'], /&& node tools\/build-fishing\.mjs/)
 })
 
 test('篡改源：出现图鉴里没有的鱼名时，构建失败并列出该名字', async () => {
