@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { test } from 'node:test'
@@ -11,7 +11,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 /**
  * The panel is a .tsx module, so it is bundled once per test run and then
  * imported as plain ESM. Effects do not run during SSR, which is exactly the
- * shell we want to assert: the tab strip and the two mounted panes.
+ * shell we want to assert: the tab strip and the three mounted panes.
  */
 const dir = mkdtempSync(join(process.cwd(), 'test', '.tmp-panel-'))
 const outfile = join(dir, 'panel.mjs')
@@ -28,6 +28,10 @@ buildSync({
 const { Panel } = await import(pathToFileURL(outfile).href)
 
 test.after(() => rmSync(dir, { recursive: true, force: true }))
+
+// 赚大钱快照直接取仓库里的真数据：宁可跟着数据一起长，也不手写一份会腐烂的
+// fixture。MoneyGuide 只消费字段形状，这里不需要额外的装配。
+const moneySnapshot = JSON.parse(readFileSync(new URL('../data/money.json', import.meta.url), 'utf8'))
 
 test('渲染三个 tab，默认选中档案', () => {
   const html = renderToStaticMarkup(createElement(Panel, {}))
@@ -273,7 +277,90 @@ test('fishing force 刷新跳过缓存并带 no-store', async () => {
   assert.equal(seen[0].headers['if-none-match'], undefined)
 })
 
-test('攻略首页渲染鲜花杂交与钓鱼大师两张卡', async () => {
+test('money 请求带 If-None-Match，304 时复用缓存（切回攻略不空白）', async () => {
+  const apiFile = join(dir, 'api-money.mjs')
+  buildSync({
+    entryPoints: ['src/client/api.ts'],
+    bundle: true,
+    format: 'esm',
+    platform: 'node',
+    external: ['react', 'react-dom', 'react/jsx-runtime'],
+    outfile: apiFile,
+    logLevel: 'silent',
+  })
+  const { api } = await import(pathToFileURL(apiFile).href)
+  const calls = []
+  const snapshot = { version: 1, note: '', order: [], oneOff: [], daily: [], loop: [], long: [], goals: [], keep: [], ruler: [], sources: [] }
+  const bodies = [
+    new Response(JSON.stringify({ ok: true, money: snapshot }), { status: 200, headers: { etag: '"m1"' } }),
+    new Response(null, { status: 304 }),
+  ]
+  globalThis.fetch = async (url, init) => {
+    calls.push({ url: String(url), headers: init?.headers ?? {}, cache: init?.cache })
+    return bodies.shift()
+  }
+
+  const first = await api.money()
+  const second = await api.money()
+  assert.equal(first.ok, true)
+  assert.equal(second.ok, true)
+  // 304 拿到的是同一份缓存快照：从档案切回攻略时不需要重新装配页面。
+  assert.equal(second.money, first.money)
+  assert.equal(second.money.version, 1)
+  assert.match(calls[0].url, /\/petit-planet\/api\/money$/)
+  assert.equal(calls[0].cache, 'default')
+  assert.equal(calls[0].headers['if-none-match'], undefined)
+  assert.equal(calls[1].headers['if-none-match'], '"m1"')
+})
+
+test('money force 刷新跳过缓存并带 no-store', async () => {
+  const apiFile = join(dir, 'api-money-force.mjs')
+  buildSync({
+    entryPoints: ['src/client/api.ts'],
+    bundle: true,
+    format: 'esm',
+    platform: 'node',
+    external: ['react', 'react-dom', 'react/jsx-runtime'],
+    outfile: apiFile,
+    logLevel: 'silent',
+  })
+  const { api } = await import(pathToFileURL(apiFile).href)
+  const seen = []
+  globalThis.fetch = async (url, init) => {
+    seen.push({ url: String(url), cache: init?.cache, headers: init?.headers ?? {} })
+    return new Response(JSON.stringify({ ok: true, money: { version: 2, note: '', order: [], oneOff: [], daily: [], loop: [], long: [], goals: [], keep: [], ruler: [], sources: [] } }), {
+      status: 200,
+      headers: { etag: '"m2"' },
+    })
+  }
+
+  const result = await api.money(true)
+  assert.equal(result.ok, true)
+  assert.equal(result.money.version, 2)
+  assert.equal(seen[0].cache, 'no-store')
+  assert.equal(seen[0].headers['if-none-match'], undefined)
+})
+
+test('money 接口失败时返回信封错误而不是抛错', async () => {
+  const apiFile = join(dir, 'api-money-error.mjs')
+  buildSync({
+    entryPoints: ['src/client/api.ts'],
+    bundle: true,
+    format: 'esm',
+    platform: 'node',
+    external: ['react', 'react-dom', 'react/jsx-runtime'],
+    outfile: apiFile,
+    logLevel: 'silent',
+  })
+  const { api } = await import(pathToFileURL(apiFile).href)
+  globalThis.fetch = async () => new Response(null, { status: 500 })
+  const result = await api.money()
+  assert.equal(result.ok, false)
+  assert.equal(result.error.kind, 'server')
+  assert.equal(result.error.status, 500)
+})
+
+test('攻略首页渲染鲜花杂交、钓鱼大师与赚大钱三张卡', async () => {
   const guideFile = join(dir, 'guide-two-modules.mjs')
   buildSync({
     entryPoints: ['src/client/views/GuideFlow.tsx'],
@@ -287,14 +374,25 @@ test('攻略首页渲染鲜花杂交与钓鱼大师两张卡', async () => {
   })
   const { GuideFlow } = await import(pathToFileURL(guideFile).href)
   const html = renderToStaticMarkup(createElement(GuideFlow, { flowers: null }))
+  // 流程根节点自带壳规则：切到 fishing / money 后 FlowerStyles 不再渲染，
+  // 根节点仍必须有 flex/height/overflow，否则整页不可滚、锚点失效。
+  assert.match(html, /class="pp-flower-root pp-guide-root"/)
+  assert.match(html, /\.pp-guide-root\{[^}]*overflow:hidden/)
   assert.match(html, /data-flower-module="hybrid"/)
   assert.match(html, /data-guide-module="fishing"/)
+  assert.match(html, /data-guide-module="money"/)
+  assert.match(html, /data-money-module="money"/)
   assert.match(html, /鲜花杂交/)
   assert.match(html, /钓鱼大师/)
   assert.match(html, /钓点、渔场与收益，一页读完/)
-  // 首页只是卡片架：钓鱼正文、加载态都不该在这里出现。
+  assert.match(html, /赚大钱/)
+  assert.match(html, /碎钱怎么来、今天先做哪件/)
+  // 首页只是卡片架：钓鱼与赚大钱的正文、加载态都不该在这里出现。
   assert.doesNotMatch(html, /pp-fishing-root/)
   assert.doesNotMatch(html, /正在取钓鱼笔记/)
+  assert.doesNotMatch(html, /data-money-root/)
+  assert.doesNotMatch(html, /data-money-section/)
+  assert.doesNotMatch(html, /正在取赚大钱攻略/)
 })
 
 test('攻略首页只保留一个 data-flower-module 钩子，鲜花计数不变', async () => {
@@ -314,6 +412,9 @@ test('攻略首页只保留一个 data-flower-module 钩子，鲜花计数不变
   assert.equal((html.match(/data-flower-module="/g) ?? []).length, 1)
   assert.ok(html.includes('data-flower-module="hybrid"'))
   assert.ok(html.includes('data-guide-module="fishing"'))
+  assert.ok(html.includes('data-guide-module="money"'))
+  assert.ok(html.includes('data-money-module="money"'))
+  assert.equal((html.match(/data-money-module="/g) ?? []).length, 1)
 })
 
 test('面板初始不请求 /fishing，也不渲染钓鱼详情', () => {
@@ -398,4 +499,127 @@ test('错误清掉后同一 stage 直接渲染钓鱼详情，不再显示错误�
   assert.match(html, /data-fishing-section="start"/)
   assert.match(html, /data-fishing-back="true"/)
   assert.match(html, /钓鱼大师/)
+})
+
+test('面板初始不请求 /money，也不渲染赚大钱内容', () => {
+  const original = globalThis.fetch
+  const calls = []
+  globalThis.fetch = async url => {
+    calls.push(String(url))
+    throw new Error('渲染期不应发起请求')
+  }
+  try {
+    const html = renderToStaticMarkup(createElement(Panel, {}))
+    assert.deepEqual(calls, [])
+    assert.equal(calls.filter(url => /\/petit-planet\/api\/money$/.test(url)).length, 0)
+    assert.doesNotMatch(html, /data-money-root/)
+    assert.doesNotMatch(html, /data-money-busy/)
+    assert.doesNotMatch(html, /正在取赚大钱攻略/)
+  } finally {
+    globalThis.fetch = original
+  }
+})
+
+test('赚大钱首帧渲染加载态占位卡，不渲染正文', async () => {
+  const guideFile = join(dir, 'guide-money-busy.mjs')
+  buildSync({
+    entryPoints: ['src/client/views/GuideFlow.tsx'],
+    bundle: true,
+    format: 'esm',
+    platform: 'node',
+    jsx: 'automatic',
+    external: ['react', 'react-dom', 'react/jsx-runtime'],
+    outfile: guideFile,
+    logLevel: 'silent',
+  })
+  const { GuideFlow } = await import(pathToFileURL(guideFile).href)
+  const html = renderToStaticMarkup(
+    createElement(GuideFlow, {
+      flowers: null,
+      money: null,
+      moneyBusy: true,
+      moneyError: '',
+      initialStage: 'money',
+    }),
+  )
+  assert.match(html, /data-money-busy="true"/)
+  assert.match(html, /正在取赚大钱攻略/)
+  assert.match(html, /data-money-back="true"/)
+  assert.doesNotMatch(html, /data-money-root/)
+  assert.doesNotMatch(html, /data-money-section/)
+  assert.doesNotMatch(html, /data-money-retry="true"/)
+})
+
+test('赚大钱失败时渲染错误文案与「重试」，不渲染正文', async () => {
+  const guideFile = join(dir, 'guide-money-error.mjs')
+  buildSync({
+    entryPoints: ['src/client/views/GuideFlow.tsx'],
+    bundle: true,
+    format: 'esm',
+    platform: 'node',
+    jsx: 'automatic',
+    external: ['react', 'react-dom', 'react/jsx-runtime'],
+    outfile: guideFile,
+    logLevel: 'silent',
+  })
+  const { GuideFlow } = await import(pathToFileURL(guideFile).href)
+  let retried = 0
+  const html = renderToStaticMarkup(
+    createElement(GuideFlow, {
+      flowers: null,
+      money: null,
+      moneyBusy: false,
+      moneyError: '网络开小差了',
+      initialStage: 'money',
+      onRetryMoney: () => {
+        retried += 1
+      },
+    }),
+  )
+  assert.match(html, /赚大钱攻略取不回来/)
+  assert.match(html, /网络开小差了/)
+  assert.match(html, /data-money-retry="true"/)
+  assert.match(html, />重试</)
+  assert.doesNotMatch(html, /data-money-section/)
+  assert.doesNotMatch(html, /正在取赚大钱攻略/)
+  assert.equal(retried, 0)
+})
+
+test('快照就绪后进入赚大钱：五个锚点与分区齐全，不再显示占位卡', async () => {
+  const guideFile = join(dir, 'guide-money-ready.mjs')
+  buildSync({
+    entryPoints: ['src/client/views/GuideFlow.tsx'],
+    bundle: true,
+    format: 'esm',
+    platform: 'node',
+    jsx: 'automatic',
+    external: ['react', 'react-dom', 'react/jsx-runtime'],
+    outfile: guideFile,
+    logLevel: 'silent',
+  })
+  const { GuideFlow } = await import(pathToFileURL(guideFile).href)
+  const html = renderToStaticMarkup(
+    createElement(GuideFlow, {
+      flowers: null,
+      money: moneySnapshot,
+      moneyBusy: false,
+      moneyError: '',
+      initialStage: 'money',
+    }),
+  )
+  assert.match(html, /class="pp-flower-root pp-guide-root"/)
+  assert.match(html, /\.pp-guide-root\{[^}]*flex-direction:column/)
+  assert.match(html, /data-money-root="true"/)
+  assert.match(html, /data-money-back="true"/)
+  for (const id of ['order', 'daily', 'loop', 'long', 'ruler']) {
+    assert.match(html, new RegExp(`data-money-anchor="${id}"`))
+    assert.match(html, new RegExp(`data-money-section="${id}"`))
+  }
+  assert.match(html, /赚大钱/)
+  assert.doesNotMatch(html, /data-money-busy/)
+  assert.doesNotMatch(html, /data-money-error/)
+  assert.doesNotMatch(html, /正在取赚大钱攻略/)
+  // 攻略首页的卡片架不在了：进入模块后只保留模块自己的返回按钮。
+  assert.doesNotMatch(html, /data-guide-module="fishing"/)
+  assert.doesNotMatch(html, /data-guide-module="money"/)
 })
