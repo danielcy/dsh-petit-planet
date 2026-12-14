@@ -1,6 +1,6 @@
 # PRD：攻略「赚大钱」
 
-Status: needs-triage
+Status: implemented
 Feature-Slug: petit-planet-money
 
 ## Problem Statement

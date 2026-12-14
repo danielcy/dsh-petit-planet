@@ -139,3 +139,41 @@
 - `node build.mjs`：client 238 KB（含钓鱼页与数据资产）。
 - 预览：钓鱼首页、鱼点、渔场（13×13 与 13×13+8×8 示意、实测徽标）、收益（高价鱼 Top 10）均正常；切回鲜花杂交后 14 族列表与详情滚动正常。
 - 安装副本已 rsync；`include:petit-planet` 先 disable 再 enable，两次 `application: applied`。
+
+## 第四轮：赚大钱（攻略第三模块）
+
+| 任务 | 范围 | 结论 | 未修 |
+| --- | --- | --- | --- |
+| t1 money-data | `tools/build-money.mjs`、`data/money.json`、测试 | CLEAN（P2×3） | 3 |
+| t2 money-view | `MoneyGuide.tsx`、`money-styles.tsx`、测试 | PASS（P2×5） | 2 |
+| t3 money-host | store、`GET /money`、`planet_dough_guide` | PASS（P2×4） | 4 |
+| t4 guide-nav | 第三卡、`GuideFlow` money stage、panel 懒加载 | FAIL→PASS（P1 已修） | 2 |
+| 终审 | 整分支 `20e13f7..5b6f3bf` | 需修（P0×1、P1×1） | 1 |
+
+### P0 闭环
+
+- 终审 P0：分支里的 `lib/*` 不含 money，安装后点不到「赚大钱」。
+  - 修复：提交 `src/client/views/money-styles.tsx` 的窄栏容器查询后重新 `node build.mjs`，把 `lib/host.js`、`lib/client.js`、`lib/client.cjs.js` 一并入库；`ff60bcd` 复核 host 含 `money` 27 处、client 含 `pp-money` 与 `@container`。
+
+### P1 闭环
+
+- t4 P1：进入赚大钱后整页不可滚、锚点不可达（`GuideFlow` 根节点不再渲染 `FlowerStyles`，`.pp-flower-root` 的基础 flex/overflow 规则整表消失）。
+  - 修复：`errata` —— `GuideFlow` 根节点改为 `pp-flower-root pp-guide-root`，并内联只含壳规则的 `GUIDE_FLOW_CSS`（position/height/flex column/overflow hidden + 子元素 `flex:1;min-height:0`）；`test/panel-nav.test.mjs` 补两条 SSR 断言。复核（r4）：390×844 下 money 页 686/2790 可滚、锚点滚到 1960 入视口、切 tab 保留 scrollTop 600。
+- 终审 P1：真实交互（滚动/锚点/切 tab）没有自动化覆盖，SSR 测试是假绿。
+  - 处置：**明确接受**。本轮用 r4 与终审两套 headless Chrome 实测留档（400×790 与 390×844），记录在 `r4-money-nav-report.md`、「复核」节与 `final-review-money.md`；后续若要补，需要引入浏览器测试依赖，不在本模块范围内。
+
+### P2 处置（已修）
+
+- 工具无参输出缺三档概览 → `renderBudget` 增「每日必做 / 可循环刷 / 长线」各一行。
+- 菜市未写跨星出售 → 文案改为「可跨星出售赚差价」，重建 `data/money.json`。
+- `{ok:true,money:null}` 被当成功 → `api.money` 改 `!body.money`。
+- 窄侧栏锚点胶囊不自动滚入视野 → `MoneyGuide` 增 `useEffect([active])`，把活动胶囊滚到栏中间，尊重 reduced-motion。
+- 窄侧栏单列不触发 → `money-styles` 加 `container-type:inline-size` + `@container (max-width:380px)`。
+
+### 验证
+
+- 全量 `node --test test/*.test.mjs`：**193 pass / 0 fail**。
+- `node build.mjs`：client 284 KB；`lib` 已随 `ff60bcd` 入库。
+- 预览：420px 与 360px 两档；360px 下每日顺序收成单列、开局一次性与每日必做可读；锚点可从「每日顺序」跳到「收益标尺」（scrollTop 1481，目标入视口）。
+- `cordis_inspect`：`planet_dough_guide` 与既有六个工具全部注册。
+- 安装副本已 rsync；`include:petit-planet` 先 disable 再 enable，两次 `application: applied`。
