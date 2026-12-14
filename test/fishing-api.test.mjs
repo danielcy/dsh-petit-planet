@@ -173,6 +173,33 @@ test('快照文件不存在时返回错误信封', async () => {
   assert.equal(store.etag, null)
 })
 
+test('快照文件损坏时同样返回 200 降级信封', async () => {
+  await withSnapshotFile(async (file) => {
+    const collector = createCollector()
+    const handler = createApiHandler(
+      {},
+      { deviceId: 'test-device', fishingFile: file, log: collector.log },
+    )
+    await writeFile(file, '{ "version": 1, "waters": [ }')
+
+    const res = await request(handler)
+    assert.equal(res.statusCode, 200)
+    assert.equal(res.getHeader('etag'), undefined)
+    assert.deepEqual(JSON.parse(res.body), {
+      ok: false,
+      error: { kind: 'server', message: '攻略数据暂时不可用' },
+    })
+
+    const failed = collector.events.filter((event) => event.event === 'fishing.load.failed')
+    assert.ok(failed.length >= 1)
+    assert.match(String(failed.at(-1)?.fields.reason), /JSON|position|Unexpected/i)
+
+    const store = createFishingStore({ filePath: file, log: collector.log })
+    assert.equal(store.get(), null)
+    assert.equal(store.etag, null)
+  })
+})
+
 test('快照字节变化后重新加载并产生新 etag', async () => {
   await withSnapshotFile(async (file) => {
     const collector = createCollector()

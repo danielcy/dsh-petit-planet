@@ -282,14 +282,24 @@ const RENDERERS = {
  * @param {{info: Function, warn: Function, error: Function}} [deps.log]
  */
 export function createFishingTools({ store, log = hostLog } = {}) {
-  /** A missing or broken store must answer with a prompt, not a thrown tool. */
+  /**
+   * A missing or broken store must answer with a prompt, not a thrown tool.
+   * `failed` separates "the store blew up" (logged, actionable) from "the
+   * snapshot is simply absent" (missing log).
+   * @returns {Promise<{snapshot: any, failed: boolean}>}
+   */
   async function snapshotOrNull() {
-    if (!store || typeof store.load !== 'function') return null
+    if (!store || typeof store.load !== 'function') return { snapshot: null, failed: false }
     try {
       const loaded = await store.load()
-      return loaded?.snapshot ?? (typeof store.get === 'function' ? store.get() : null)
-    } catch {
-      return null
+      const snapshot =
+        loaded?.snapshot ?? (typeof store.get === 'function' ? store.get() : null)
+      return { snapshot: snapshot ?? null, failed: false }
+    } catch (error) {
+      log.warn('tool.fishing.failed', {
+        reason: error instanceof Error ? error.message : String(error),
+      })
+      return { snapshot: null, failed: true }
     }
   }
 
@@ -323,9 +333,9 @@ export function createFishingTools({ store, log = hostLog } = {}) {
       render: (_args, value) => [{ type: 'text', text: String(value) }],
     },
     execute: async (args) => {
-      const snapshot = await snapshotOrNull()
+      const { snapshot, failed } = await snapshotOrNull()
       if (!snapshot) {
-        log.info('tool.fishing.missing', { reason: 'no-snapshot' })
+        if (!failed) log.info('tool.fishing.missing', { reason: 'no-snapshot' })
         return MISSING_TEXT
       }
 
