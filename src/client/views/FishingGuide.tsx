@@ -185,7 +185,7 @@ function StartSection({ start }: { start: FishingStart | undefined }): ReactNode
   const dishes = asList(start?.dishes)
 
   return (
-    <SectionShell id="start" index="01" title="上手" note="解锁 · 操作 · 常见坑">
+    <SectionShell id="pp-fishing-start" index="01" title="上手" note="解锁 · 操作 · 常见坑">
       {start === undefined ? (
         <EmptySectionNote>上手资料还没整理好。</EmptySectionNote>
       ) : (
@@ -309,7 +309,7 @@ function WaterCard({ water }: { water: FishingWater }): ReactNode {
 function SpotsSection({ waters }: { waters: FishingWater[] | undefined }): ReactNode {
   const list = asList(waters)
   return (
-    <SectionShell id="spots" index="02" title="鱼点" note="五类水域 · 代表鱼">
+    <SectionShell id="pp-fishing-spots" index="02" title="鱼点" note="五类水域 · 代表鱼">
       {list.length === 0 ? (
         <EmptySectionNote>鱼点资料还没整理好。</EmptySectionNote>
       ) : (
@@ -415,7 +415,7 @@ function PondSection({ pond }: { pond: FishingPond | undefined }): ReactNode {
   const cautions = asList(pond?.cautions)
 
   return (
-    <SectionShell id="pond" index="03" title="渔场" note="社区实测 · 照着摆">
+    <SectionShell id="pp-fishing-pond" index="03" title="渔场" note="社区实测 · 照着摆">
       {pond === undefined ? (
         <EmptySectionNote>渔场资料还没整理好。</EmptySectionNote>
       ) : (
@@ -505,11 +505,12 @@ function ValueSection(props: {
   const top = asList(props.value?.top)
   const weatherFish = asList(props.value?.weatherFish)
   const notes = asList(props.value?.notes)
+  const currency = props.value?.currency ?? '碎钱'
   const milestones = asList(props.collect?.milestones)
   const uses = asList(props.collect?.uses)
 
   return (
-    <SectionShell id="value" index="04" title="收益" note="高价鱼 · 收集">
+    <SectionShell id="pp-fishing-value" index="04" title="收益" note="高价鱼 · 收集">
       {top.length > 0 ? (
         <div className="pp-fishing-card">
           <h4 className="pp-fishing-card-title">
@@ -533,7 +534,7 @@ function ValueSection(props: {
               </div>
               <span className="pp-fishing-rank-price">
                 {row.price}
-                <small>金</small>
+                <small>{currency}</small>
               </span>
             </div>
           ))}
@@ -771,7 +772,7 @@ export function FishingGuide({ snapshot, onBack }: FishingGuideProps): ReactNode
             className="pp-fishing-anchor"
             data-fishing-anchor={section.id}
             data-active={active === section.id ? 'true' : undefined}
-            aria-pressed={active === section.id}
+            aria-current={active === section.id ? 'true' : undefined}
             onClick={() => jump(section.id)}
             key={section.id}
           >

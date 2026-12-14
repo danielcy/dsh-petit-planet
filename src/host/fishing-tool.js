@@ -202,7 +202,7 @@ function renderValue(snapshot) {
     lines.push(`高价鱼 Top ${top.length}（基础价）：`)
     top.forEach((row, index) => {
       lines.push(
-        `${index + 1}. ${oneLine(row?.fish)}｜基础价 ${oneLine(row?.price)}`
+        `${index + 1}. ${oneLine(row?.fish)}｜基础价 ${oneLine(row?.price)} ${oneLine(value?.currency ?? '碎钱')}`
           + `｜${oneLine(row?.water)}｜${oneLine(row?.time)}｜${oneLine(row?.season)}`,
       )
     })

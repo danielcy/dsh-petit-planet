@@ -384,7 +384,7 @@ test('收益分区用两列行渲染 10 条高价鱼，不用 <table>', () => {
     /class="pp-fishing-rank-name"><span class="pp-fishing-rank-no">1<\/span>哲罗鲑</,
   )
   assert.match(rankRows[0], /class="pp-fishing-rank-meta">高山湖 · 白天 · 沐雪季</)
-  assert.match(rankRows[0], /class="pp-fishing-rank-price">220<small>金<\/small>/)
+  assert.match(rankRows[0], /class="pp-fishing-rank-price">220<small>碎钱<\/small>/)
   assert.match(
     rankRows[9],
     /class="pp-fishing-rank-name"><span class="pp-fishing-rank-no">10<\/span>月亮鱼</,

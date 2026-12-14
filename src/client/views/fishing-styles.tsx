@@ -91,6 +91,7 @@ export interface FishingWeatherFish {
 }
 
 export interface FishingValue {
+  currency?: string
   top?: FishingTopFish[]
   weatherFish?: FishingWeatherFish[]
   notes?: string[]

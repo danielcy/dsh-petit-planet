@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-14T08:35:13.032Z",
+  "generatedAt": "2026-12-14T09:30:51.843Z",
   "note": "钓鱼大师攻略源数据：机制与操作来自 Ask Petit Planet / petitplanetrecipes / 雷電 / GameWith；渔场数字来自 TapTap 玩家对照实验；价格只用 petitplanetrecipes 中文站的基础价口径。",
   "sources": [
     {
@@ -401,6 +401,7 @@
     ]
   },
   "value": {
+    "currency": "碎钱",
     "top": [
       {
         "fish": "哲罗鲑",
@@ -544,7 +545,7 @@
     "milestones": [
       {
         "count": 20,
-        "reward": "收集里程碑"
+        "reward": "万象礼券"
       },
       {
         "count": 45,
@@ -552,11 +553,11 @@
       },
       {
         "count": 70,
-        "reward": "收集里程碑"
+        "reward": "万象礼券"
       },
       {
         "count": 100,
-        "reward": "收集里程碑"
+        "reward": "收集奖励（来源未列明细）"
       }
     ],
     "fourSeasons": "「鱼荡四季」集满 20 种，给万象礼券 ×10。",

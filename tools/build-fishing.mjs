@@ -345,6 +345,7 @@ async function main() {
   })
 
   const value = {
+    currency: source.value.currency ?? '碎钱',
     top: source.value.top.map((entry, index) => fishTopRow(topRefs[index].item, entry.price)),
     weatherFish: source.value.weatherFish.map((_, index) => fishWeatherRow(weatherRefs[index].item)),
     notes: source.value.notes,
