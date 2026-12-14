@@ -29,6 +29,8 @@ export interface GuideFlowProps {
   fishing?: FishingSnapshot | null
   fishingBusy?: boolean
   fishingError?: string
+  /** SSR / 深链用的初始 stage，默认 'home'；只读一次，之后由本组件自己推进。 */
+  initialStage?: Stage
   onRequestFishing?: () => void
   onRetryFishing?: () => void
 }
@@ -38,10 +40,11 @@ export function GuideFlow({
   fishing,
   fishingBusy = false,
   fishingError = '',
+  initialStage,
   onRequestFishing,
   onRetryFishing,
 }: GuideFlowProps): ReactNode {
-  const [stage, setStage] = useState<Stage>('home')
+  const [stage, setStage] = useState<Stage>(initialStage ?? 'home')
   const [familyId, setFamilyId] = useState('')
 
   const showHome = useCallback(() => setStage('home'), [])

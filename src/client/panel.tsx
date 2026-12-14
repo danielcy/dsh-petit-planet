@@ -12,7 +12,7 @@
  * inside `api`, so a second visit costs a 304.
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 
 import { api } from './api.js'
@@ -54,6 +54,9 @@ export function Panel({}: PanelProps): ReactNode {
   const [fishing, setFishing] = useState<FishingSnapshot | null>(null)
   const [fishingBusy, setFishingBusy] = useState(false)
   const [fishingError, setFishingError] = useState('')
+  // Every load takes a sequence number; only the newest one may publish state,
+  // so a slow first response can never overwrite a retried one.
+  const fishingSeq = useRef(0)
 
   const loadArchive = useCallback(async () => {
     setBusy(true)
@@ -102,17 +105,21 @@ export function Panel({}: PanelProps): ReactNode {
   // Fishing is the second guide module: no eager fetch, the card click calls
   // this, and a retry from the error card forces past the ETag cache.
   const loadFishing = useCallback(async (force = false) => {
+    if (fishing !== null || fishingBusy) return
+    const seq = fishingSeq.current + 1
+    fishingSeq.current = seq
     setFishingBusy(true)
     setFishingError('')
     const result = await api.fishing(force)
+    if (fishingSeq.current !== seq) return
+    setFishingBusy(false)
     if (!result.ok) {
       setFishingError(result.error.message)
-      setFishingBusy(false)
       return
     }
     setFishing(result.fishing)
-    setFishingBusy(false)
-  }, [])
+    setFishingError('')
+  }, [fishing, fishingBusy])
 
   useEffect(() => {
     let cancelled = false

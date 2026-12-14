@@ -316,20 +316,86 @@ test('攻略首页只保留一个 data-flower-module 钩子，鲜花计数不变
   assert.ok(html.includes('data-guide-module="fishing"'))
 })
 
-test('未点开钓鱼卡时不请求 fishing，也不渲染钓鱼详情', () => {
+test('面板初始不请求 /fishing，也不渲染钓鱼详情', () => {
   const original = globalThis.fetch
   const calls = []
   globalThis.fetch = async url => {
     calls.push(String(url))
-    return new Response(JSON.stringify({ ok: true }), { status: 200 })
+    throw new Error('渲染期不应发起请求')
   }
   try {
     const html = renderToStaticMarkup(createElement(Panel, {}))
     assert.deepEqual(calls, [])
+    assert.equal(calls.filter(url => /\/petit-planet\/api\/fishing$/.test(url)).length, 0)
     assert.doesNotMatch(html, /pp-fishing-root/)
     assert.doesNotMatch(html, /data-fishing-busy/)
     assert.doesNotMatch(html, /正在取钓鱼笔记/)
   } finally {
     globalThis.fetch = original
   }
+})
+
+test('钓鱼失败时渲染错误文案与「重试」，不渲染正文', async () => {
+  const guideFile = join(dir, 'guide-fishing-error.mjs')
+  buildSync({
+    entryPoints: ['src/client/views/GuideFlow.tsx'],
+    bundle: true,
+    format: 'esm',
+    platform: 'node',
+    jsx: 'automatic',
+    external: ['react', 'react-dom', 'react/jsx-runtime'],
+    outfile: guideFile,
+    logLevel: 'silent',
+  })
+  const { GuideFlow } = await import(pathToFileURL(guideFile).href)
+  let retried = 0
+  const html = renderToStaticMarkup(
+    createElement(GuideFlow, {
+      flowers: null,
+      fishing: null,
+      fishingBusy: false,
+      fishingError: '网络开小差了',
+      initialStage: 'fishing',
+      onRetryFishing: () => {
+        retried += 1
+      },
+    }),
+  )
+  assert.match(html, /钓鱼笔记取不回来/)
+  assert.match(html, /网络开小差了/)
+  assert.match(html, /data-fishing-retry="true"/)
+  assert.match(html, />重试</)
+  assert.doesNotMatch(html, /data-fishing-section/)
+  assert.doesNotMatch(html, /正在取钓鱼笔记/)
+  assert.equal(retried, 0)
+})
+
+test('错误清掉后同一 stage 直接渲染钓鱼详情，不再显示错误态', async () => {
+  const guideFile = join(dir, 'guide-fishing-ready.mjs')
+  buildSync({
+    entryPoints: ['src/client/views/GuideFlow.tsx'],
+    bundle: true,
+    format: 'esm',
+    platform: 'node',
+    jsx: 'automatic',
+    external: ['react', 'react-dom', 'react/jsx-runtime'],
+    outfile: guideFile,
+    logLevel: 'silent',
+  })
+  const { GuideFlow } = await import(pathToFileURL(guideFile).href)
+  const html = renderToStaticMarkup(
+    createElement(GuideFlow, {
+      flowers: null,
+      fishing: { version: 'test' },
+      fishingBusy: false,
+      fishingError: '',
+      initialStage: 'fishing',
+    }),
+  )
+  assert.doesNotMatch(html, /data-fishing-error/)
+  assert.doesNotMatch(html, /data-fishing-retry="true"/)
+  assert.doesNotMatch(html, /正在取钓鱼笔记/)
+  assert.match(html, /data-fishing-section="start"/)
+  assert.match(html, /data-fishing-back="true"/)
+  assert.match(html, /钓鱼大师/)
 })
