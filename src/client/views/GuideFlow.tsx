@@ -27,6 +27,20 @@ import type { FlowerSnapshot } from './flower-styles.js'
 
 type Stage = 'home' | 'list' | 'family' | 'fishing' | 'money'
 
+/**
+ * 攻略流程自己的基础壳规则。
+ *
+ * 三个模块视图各自带一份作用域样式（flower / fishing / money），但流程根节点
+ * 在切到 fishing / money 后不会再渲染 FlowerStyles。根节点没有 flex/height/
+ * overflow 时，子视图里的 `height:100%` 和 `overflow-y:auto` 会全部失效——
+ * 页面被撑到内容高度，侧栏里既不能滚也点不动锚点。这里只补壳，不复制任何
+ * 模块样式。
+ */
+const GUIDE_FLOW_CSS = `
+.pp-guide-root{position:relative;height:100%;min-height:0;display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box;}
+.pp-guide-root>*{box-sizing:border-box;flex:1 1 auto;min-height:0;}
+`
+
 export interface GuideFlowProps {
   flowers: FlowerSnapshot | null
   fishing?: FishingSnapshot | null
@@ -93,7 +107,8 @@ export function GuideFlow({
   const fishingPending = fishingBusy || snapshot === null
 
   return (
-    <div className="pp-flower-root">
+    <div className="pp-flower-root pp-guide-root">
+      <style>{GUIDE_FLOW_CSS}</style>
       {stage === 'home' ? <GuidesHome onOpenModule={openModule} /> : null}
       {stage === 'list' ? (
         <FlowerFamilyList flowers={flowers} onPickFamily={pickFamily} onHome={showHome} />

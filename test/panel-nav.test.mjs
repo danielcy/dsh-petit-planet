@@ -374,6 +374,10 @@ test('攻略首页渲染鲜花杂交、钓鱼大师与赚大钱三张卡', async
   })
   const { GuideFlow } = await import(pathToFileURL(guideFile).href)
   const html = renderToStaticMarkup(createElement(GuideFlow, { flowers: null }))
+  // 流程根节点自带壳规则：切到 fishing / money 后 FlowerStyles 不再渲染，
+  // 根节点仍必须有 flex/height/overflow，否则整页不可滚、锚点失效。
+  assert.match(html, /class="pp-flower-root pp-guide-root"/)
+  assert.match(html, /\.pp-guide-root\{[^}]*overflow:hidden/)
   assert.match(html, /data-flower-module="hybrid"/)
   assert.match(html, /data-guide-module="fishing"/)
   assert.match(html, /data-guide-module="money"/)
@@ -603,6 +607,8 @@ test('快照就绪后进入赚大钱：五个锚点与分区齐全，不再显�
       initialStage: 'money',
     }),
   )
+  assert.match(html, /class="pp-flower-root pp-guide-root"/)
+  assert.match(html, /\.pp-guide-root\{[^}]*flex-direction:column/)
   assert.match(html, /data-money-root="true"/)
   assert.match(html, /data-money-back="true"/)
   for (const id of ['order', 'daily', 'loop', 'long', 'ruler']) {
