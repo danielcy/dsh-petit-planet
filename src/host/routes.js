@@ -113,6 +113,7 @@ async function readJsonBody(req) {
  *   moneyFile?: string | URL,
  *   moneyStore?: ReturnType<typeof createMoneyStore>,
  *   assistantWorkspace?: { getState: () => object, ensure: () => Promise<object>, setIconMode: (mode: 'css' | 'emoji') => Promise<object> },
+ *   onlineRouter?: ((request: { method?: string, route?: string, url: URL | string }) => Promise<{ status: number, body: object }>) | { handle: (request: { method?: string, route?: string, url: URL | string }) => Promise<{ status: number, body: object }> },
  *   log?: {info: Function, warn: Function, error: Function},
  * }} runtime
  */
@@ -335,6 +336,22 @@ export function createApiHandler(ctx, runtime) {
       }
 
       if (assistantApi && await assistantApi(route, req, res)) return true
+
+      if (route === 'online' || route.startsWith('online/')) {
+        const onlineRouter = runtime.onlineRouter
+        const onlineHandle =
+          typeof onlineRouter === 'function'
+            ? onlineRouter
+            : typeof onlineRouter?.handle === 'function'
+              ? (request) => onlineRouter.handle(request)
+              : null
+        if (onlineHandle) {
+          const sub = route === 'online' ? '' : route.slice('online/'.length)
+          const result = await onlineHandle({ method: req.method, route: sub, url })
+          sendJson(res, result.status, result.body)
+          return true
+        }
+      }
 
       sendJson(res, 404, { ok: false, error: { kind: 'server', message: `未知接口 ${route}` } })
       return true

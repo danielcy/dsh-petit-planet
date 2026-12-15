@@ -181,15 +181,15 @@ test('panel notice is outside every .pp-pane', () => {
   assert.ok(noticeIndex < firstPaneIndex, 'notice is not nested in a pane')
 })
 
-test('panel keeps three tabs and three panes', () => {
+test('panel keeps four tabs and four panes', () => {
   const html = renderToStaticMarkup(React.createElement(panelModule.Panel, {}))
 
-  assert.equal(countOccurrences(html, 'role="tab"'), 3)
-  for (const label of ['档案', '图鉴', '攻略']) {
+  assert.equal(countOccurrences(html, 'role="tab"'), 4)
+  for (const label of ['档案', '图鉴', '攻略', '联机']) {
     assert.ok(html.includes(`>${label}</button>`), `tab ${label} stays mounted`)
   }
-  assert.equal(countOccurrences(html, 'class="pp-pane"'), 3)
-  assert.equal(countOccurrences(html, 'aria-selected'), 3)
+  assert.equal(countOccurrences(html, 'class="pp-pane"'), 4)
+  assert.equal(countOccurrences(html, 'aria-selected'), 4)
 })
 
 test('panel source mounts <AssistantNotice /> unconditionally, once, between the top bar and the panes', () => {

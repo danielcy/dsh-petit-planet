@@ -33,7 +33,8 @@
     "build:growth": "node tools/build-growth.mjs",
     "build:fishing": "node tools/build-fishing.mjs",
     "build:money": "node tools/build-money.mjs",
-    "build:data": "node tools/build-catalog.mjs && node tools/build-recipes.mjs && node tools/build-flowers.mjs && node tools/build-locations.mjs && node tools/build-growth.mjs && node tools/build-fishing.mjs && npm run build:money"
+    "build:online-map": "node tools/build-online-item-map.mjs",
+    "build:data": "node tools/build-catalog.mjs && node tools/build-recipes.mjs && node tools/build-flowers.mjs && node tools/build-locations.mjs && node tools/build-growth.mjs && node tools/build-fishing.mjs && npm run build:money && npm run build:online-map"
   },
   "dsh": {
     "bundle": {

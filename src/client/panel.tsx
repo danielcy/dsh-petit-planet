@@ -1,8 +1,8 @@
 /**
  * Panel shell: one state machine over "checking / unbound / ready / failed",
- * plus a three-tab surface (档案 / 图鉴 / 攻略).
+ * plus a four-tab surface (档案 / 图鉴 / 攻略 / 联机).
  *
- * All three panes stay mounted. The 图鉴 and 攻略 panes own their own
+ * All four panes stay mounted. The 图鉴、攻略 and 联机 panes own their own
  * navigation and scroll memory, so hiding them with CSS is what keeps "open a
  * category, go to the archive, come back" on the same spot. Their snapshots are
  * fetched the first time each tab is opened (and cached by ETag afterwards).
@@ -28,11 +28,12 @@ import type { CodexProgress } from './codex/CodexView.js'
 import type { FishingSnapshot } from './views/fishing-styles.js'
 import { GuideFlow } from './views/GuideFlow.js'
 import type { MoneySnapshot } from './views/MoneyGuide.js'
+import { OnlineView } from './views/OnlineView.js'
 import { matchCodexProgress } from '../shared/codex-match.js'
 import { PanelStyles, Spinner } from './theme.js'
 
 type Status = 'checking' | 'unbound' | 'ready' | 'failed'
-type Tab = 'archive' | 'codex' | 'guide'
+type Tab = 'archive' | 'codex' | 'guide' | 'online'
 type CatalogStatus = 'idle' | 'loading' | 'ready' | 'failed'
 type FlowersStatus = 'idle' | 'loading' | 'ready' | 'failed'
 
@@ -251,6 +252,16 @@ export function Panel({}: PanelProps): ReactNode {
           >
             攻略
           </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'online'}
+            className="pp-tab"
+            data-active={tab === 'online' ? 'true' : 'false'}
+            onClick={() => setTab('online')}
+          >
+            联机
+          </button>
         </div>
         <div className="pp-top-actions">
           {tab === 'codex' ? (
@@ -379,6 +390,10 @@ export function Panel({}: PanelProps): ReactNode {
               </div>
             </div>
           ) : null}
+        </div>
+
+        <div className="pp-pane" hidden={tab !== 'online'}>
+          <OnlineView active={tab === 'online'} />
         </div>
       </div>
     </div>

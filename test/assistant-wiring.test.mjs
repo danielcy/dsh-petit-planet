@@ -8,10 +8,13 @@
 //   node --test test/assistant-wiring.test.mjs
 
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import test from 'node:test'
 
-import { scheduleAssistantEnsure } from '../src/host/index.js'
+import { mergeAssistantInstructions } from '../src/host/assistant-instructions.js'
+import { apply, scheduleAssistantEnsure } from '../src/host/index.js'
 
 const ENTRY = new URL('../src/host/index.js', import.meta.url)
 
@@ -131,4 +134,64 @@ test('the entry point routes startup preparation through the helper', async () =
     1,
     'the only ensure() call site is inside the helper',
   )
+})
+
+test('apply registers the online tool and every existing tool, and instructions mention it', async (t) => {
+  const home = await mkdtemp(join(tmpdir(), 'petit-planet-assistant-wiring-'))
+  const previous = process.env.DSH_HOME
+  process.env.DSH_HOME = home
+  t.after(async () => {
+    if (previous === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = previous
+    await rm(home, { recursive: true, force: true })
+  })
+
+  const tools = []
+  const effects = []
+  const ctx = {
+    get() {
+      return undefined
+    },
+    effect(factory, label) {
+      effects.push({ label, dispose: factory() })
+      return () => {}
+    },
+    webServer: {
+      register() {
+        return () => {}
+      },
+    },
+    tools: {
+      register(tool) {
+        tools.push(tool)
+        return () => {}
+      },
+    },
+  }
+
+  apply(ctx)
+
+  const names = tools.map((tool) => tool.name)
+  const expected = [
+    'planet_codex_search',
+    'planet_codex_entry',
+    'planet_codex_catalog',
+    'planet_fishing_guide',
+    'planet_flower_guide',
+    'planet_flower_rules',
+    'planet_dough_guide',
+    'planet_online_codes',
+  ]
+  assert.equal(names.length, expected.length)
+  for (const name of expected) assert.ok(names.includes(name), `应注册工具 ${name}`)
+  assert.ok(effects.some((effect) => effect.label === 'petit-planet: online tools'))
+
+  const block = mergeAssistantInstructions(null).content
+  for (const name of expected) assert.ok(block.includes(name), `托管说明应包含工具名 ${name}`)
+  assert.match(block, /星布终端/)
+  assert.match(block, /非官方/)
+  assert.match(block, /无需绑定/)
+
+  // Let the fire-and-forget startup preparation settle before the temp home is removed.
+  await new Promise((resolve) => setTimeout(resolve, 80))
 })

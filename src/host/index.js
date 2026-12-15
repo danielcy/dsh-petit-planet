@@ -13,6 +13,11 @@ import { registerFlowerTools } from './flower-tool.js'
 import { log } from './log.js'
 import { createMoneyStore } from './money-store.js'
 import { registerMoneyTools } from './money-tool.js'
+import { createOnlineRouter } from './online-api.js'
+import { createOnlineGateway } from './online-gateway.js'
+import { createOnlineItemLookup } from './online-item-lookup.js'
+import { createOnlineSource } from './online-source.js'
+import { registerOnlineTools } from './online-tool.js'
 import { createApiHandler, createAssetHandler } from './routes.js'
 
 const ASSISTANT_API_ROUTES = ['assistant/state', 'assistant/retry', 'assistant/icon-mode']
@@ -59,6 +64,10 @@ export function apply(ctx) {
   const flowerStore = createFlowerStore({ log })
   const fishingStore = createFishingStore({ log })
   const moneyStore = createMoneyStore({ log })
+  const onlineSource = createOnlineSource({ log })
+  const onlineGateway = createOnlineGateway({ source: onlineSource, catalogStore, log })
+  const onlineLookup = createOnlineItemLookup({ catalogStore, log })
+  const onlineRouter = createOnlineRouter({ gateway: onlineGateway, lookup: onlineLookup, log })
   const assistantWorkspace = createAssistantWorkspace({ ctx, log })
   const api = createApiHandler(ctx, {
     deviceId,
@@ -67,6 +76,7 @@ export function apply(ctx) {
     fishingStore,
     moneyStore,
     assistantWorkspace,
+    onlineRouter,
   })
   const assets = createAssetHandler(ctx)
 
@@ -95,6 +105,10 @@ export function apply(ctx) {
   ctx.effect(() => registerFlowerTools(ctx, { store: flowerStore }), 'petit-planet: flower tools')
   ctx.effect(() => registerFishingTools(ctx, { store: fishingStore }), 'petit-planet: fishing tools')
   ctx.effect(() => registerMoneyTools(ctx, { store: moneyStore }), 'petit-planet: money tools')
+  ctx.effect(
+    () => registerOnlineTools(ctx, { gateway: onlineGateway, lookup: onlineLookup, log }),
+    'petit-planet: online tools',
+  )
 
   const fishing = fishingStore.get()
   log.info('fishing.ready', {
@@ -110,6 +124,12 @@ export function apply(ctx) {
     workspace: Boolean(assistantWorkspace),
     ensureScheduled,
   })
-  log.info('plugin.ready', { route: ROUTE_PREFIX, assets: ASSET_PREFIX })
+  log.info('online.wiring', {
+    routePrefix: `${ROUTE_PREFIX}/online`,
+    tool: 'planet_online_codes',
+    region: 'cn',
+    readOnly: true,
+  })
+  log.info('plugin.ready', { route: ROUTE_PREFIX, assets: ASSET_PREFIX, online: true })
   log.info('plugin.log.mode', { mode: log.mode() })
 }
