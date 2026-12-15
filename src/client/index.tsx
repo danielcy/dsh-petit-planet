@@ -6,6 +6,7 @@
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import type { ReactNode } from 'react'
 
+import { installAssistantIcon } from './assistant-icon.js'
 import { ICON_DATA_URL } from './assets.js'
 import { Panel } from './panel.js'
 
@@ -17,6 +18,27 @@ export const inject = ['slots', 'sidebarRight', 'sidebarRightTabs']
 const KIND = 'planet'
 const TAB_ID = 'dsh-petit-planet'
 const ENTRY_ID = 'petit-planet-entry'
+const LOG_PREFIX = '[petit-planet]'
+
+/**
+ * DSH exposes `workspaces` only on hosts that can create one, so the probe is
+ * optional: a missing service or a throwing `get` both mean "not available".
+ */
+function hasWorkspaceService(ctx: ClientContext): boolean {
+  try {
+    if (typeof ctx.get !== 'function') return false
+    return Boolean(ctx.get('workspaces'))
+  } catch {
+    return false
+  }
+}
+
+/** Mount/dispose audit line for the icon bridge; only enums and a boolean. */
+function logIconEffect(action: 'mount' | 'dispose', workspaceServiceAvailable: boolean): void {
+  console.info(
+    `${LOG_PREFIX} event=assistant.icon.effect action=${action} workspaceServiceAvailable=${workspaceServiceAvailable}`,
+  )
+}
 
 function PanelTitle(): ReactNode {
   return <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
@@ -92,4 +114,22 @@ export function apply(ctx: ClientContext): void {
       ),
     'petit-planet: header entry',
   )
+
+  // t5's bridge owns the injected style and its subscriptions; the client only
+  // owns its lifetime and logs the mount/dispose seam. A missing `workspaces`
+  // service is legal (the bridge degrades), so installation must never throw.
+  ctx.effect(() => {
+    logIconEffect('mount', hasWorkspaceService(ctx))
+    const dispose = installAssistantIcon(ctx)
+    let disposed = false
+    return () => {
+      if (disposed) return
+      disposed = true
+      try {
+        dispose()
+      } finally {
+        logIconEffect('dispose', hasWorkspaceService(ctx))
+      }
+    }
+  }, 'petit-planet: assistant workspace icon')
 }
