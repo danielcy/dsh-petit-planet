@@ -18,6 +18,7 @@
 import { api } from './api.js'
 import type { AssistantIconMode, AssistantWorkspaceState } from './api.js'
 import { ICON_DATA_URL } from './assets.js'
+import { emitClientLog } from './log.js'
 
 type LogLevel = 'info' | 'warn' | 'error'
 type LogValue = string | number | boolean | null | undefined
@@ -290,9 +291,7 @@ export function installAssistantIcon(
       .map(([key, value]) => `${key}=${formatLogValue(value)}`)
     const line = `${LOG_PREFIX} event=${event}${parts.length > 0 ? ` ${parts.join(' ')}` : ''}`
     if (options.log) options.log(level, line)
-    else if (level === 'warn') console.warn(line)
-    else if (level === 'error') console.error(line)
-    else console.info(line)
+    else emitClientLog(level, line)
   }
 
   function resolveService(): AssistantIconWorkspaceService | null {

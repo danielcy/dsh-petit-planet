@@ -93,11 +93,14 @@ function installFetchStub() {
 function captureInfo() {
   const lines = []
   const original = console.info
+  // 客户端日志默认静默，测试里模拟开发者显式打开。
+  globalThis.__PETIT_PLANET_LOG__ = true
   console.info = (...args) => lines.push(args.map(String).join(' '))
   return {
     lines,
     restore() {
       console.info = original
+      delete globalThis.__PETIT_PLANET_LOG__
     },
   }
 }

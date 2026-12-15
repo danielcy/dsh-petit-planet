@@ -8,6 +8,7 @@ import type { ReactNode } from 'react'
 
 import { installAssistantIcon } from './assistant-icon.js'
 import { ICON_DATA_URL } from './assets.js'
+import { emitClientLog } from './log.js'
 import { Panel } from './panel.js'
 
 export const name = 'petit-planet'
@@ -35,7 +36,8 @@ function hasWorkspaceService(ctx: ClientContext): boolean {
 
 /** Mount/dispose audit line for the icon bridge; only enums and a boolean. */
 function logIconEffect(action: 'mount' | 'dispose', workspaceServiceAvailable: boolean): void {
-  console.info(
+  emitClientLog(
+    'info',
     `${LOG_PREFIX} event=assistant.icon.effect action=${action} workspaceServiceAvailable=${workspaceServiceAvailable}`,
   )
 }

@@ -29,6 +29,7 @@
 - **入口按钮**：会话右上角工具区里的星布谷地按钮，点击后打开侧边栏。
 - **侧边栏面板**：DSH 右侧的可开合面板；本插件在其中一个 tab 里渲染全部界面。
 - **面板分区**：侧边栏内部的信息编排单位（如身份头图、数据概览、收藏进度、友邻名册），用于避免把数据平铺成列表。
+- **日志开关**：插件默认**一条日志都不打**。宿主侧用 `PETIT_PLANET_LOG=1`（别名 `DSH_PETIT_PLANET_LOG=1`）或 `NODE_ENV=development` 打开，`PETIT_PLANET_LOG=0` 强制静默并压过开发标记；浏览器侧用 `localStorage['petit-planet:log']='1'` 或 `globalThis.__PETIT_PLANET_LOG__=true` 打开，`NODE_ENV=development node build.mjs` 构建的开发版默认打开。
 
 ## 谷地助理工作区
 

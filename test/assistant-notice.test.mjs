@@ -135,6 +135,8 @@ function createTransport() {
 function captureConsole(t) {
   const entries = []
   const original = { info: console.info, warn: console.warn, error: console.error }
+  // 客户端日志默认静默，测试里模拟开发者显式打开。
+  globalThis.__PETIT_PLANET_LOG__ = true
   for (const level of ['info', 'warn', 'error']) {
     console[level] = (...args) => {
       entries.push({ level, text: args.map((arg) => String(arg)).join(' ') })
@@ -144,6 +146,7 @@ function captureConsole(t) {
     console.info = original.info
     console.warn = original.warn
     console.error = original.error
+    delete globalThis.__PETIT_PLANET_LOG__
   })
   return {
     entries,

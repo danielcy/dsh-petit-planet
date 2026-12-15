@@ -111,4 +111,5 @@ export function apply(ctx) {
     ensureScheduled,
   })
   log.info('plugin.ready', { route: ROUTE_PREFIX, assets: ASSET_PREFIX })
+  log.info('plugin.log.mode', { mode: log.mode() })
 }

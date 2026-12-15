@@ -31,7 +31,9 @@ await build({
   target: 'es2022',
   jsx: 'automatic',
   external: ['react', 'react/jsx-runtime', 'react-dom', 'react-dom/client'],
-  define: { 'process.env.NODE_ENV': '"production"' },
+  // A development build keeps the client's debug logging reachable; any other
+  // build (including the default one) is silent unless a browser opts in.
+  define: { 'process.env.NODE_ENV': JSON.stringify(process.env.NODE_ENV ?? 'production') },
   logLevel: 'info',
 })
 

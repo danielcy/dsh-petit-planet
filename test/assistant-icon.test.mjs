@@ -1284,6 +1284,8 @@ test('清理时停止 pending 轮询、释放 inject fiber 且不请求 emoji；
 test('默认日志走 console.* 且为单行 [petit-planet] 前缀，覆盖关键事件且不泄露标题/路径/cookie/token/uid', async (t) => {
   const entries = []
   const original = { info: console.info, warn: console.warn, error: console.error }
+  // 客户端日志默认静默，这里模拟开发者显式打开。
+  globalThis.__PETIT_PLANET_LOG__ = true
   for (const level of ['info', 'warn', 'error']) {
     console[level] = (...args) => {
       entries.push({ level, text: args.map((arg) => String(arg)).join(' ') })
@@ -1293,6 +1295,7 @@ test('默认日志走 console.* 且为单行 [petit-planet] 前缀，覆盖关�
     console.info = original.info
     console.warn = original.warn
     console.error = original.error
+    delete globalThis.__PETIT_PLANET_LOG__
   })
 
   const workspace = createWorkspaceService([targetItem])

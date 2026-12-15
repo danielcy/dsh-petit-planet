@@ -12,6 +12,7 @@ import type { CSSProperties, ReactNode } from 'react'
 
 import { api } from './api.js'
 import type { ApiError, AssistantWorkspaceState, Envelope } from './api.js'
+import { emitClientLog, formatClientLogLine } from './log.js'
 
 const STAGE_MESSAGES: Record<string, string> = {
   directory: '无法创建或访问工作区目录',
@@ -27,24 +28,9 @@ const PENDING_MESSAGE = '谷地助理工作区准备中…'
 type LogLevel = 'info' | 'warn' | 'error'
 type LogValue = string | number | boolean | null | undefined
 
-function formatLogValue(value: LogValue): string {
-  if (value === null || value === undefined) return 'null'
-  if (typeof value === 'string') {
-    const clean = value.replace(/[\r\n]+/g, ' ').trim()
-    return /[\s"]/.test(clean) ? JSON.stringify(clean) : clean
-  }
-  return String(value)
-}
-
 /** Single-line structured log; callers only pass enums, identifiers and error text. */
 function writeLog(level: LogLevel, event: string, fields: Record<string, LogValue>): void {
-  const parts = Object.entries(fields)
-    .filter(([, value]) => value !== undefined)
-    .map(([key, value]) => `${key}=${formatLogValue(value)}`)
-  const line = `[petit-planet] event=${event}${parts.length > 0 ? ` ${parts.join(' ')}` : ''}`
-  if (level === 'warn') console.warn(line)
-  else if (level === 'error') console.error(line)
-  else console.info(line)
+  emitClientLog(level, formatClientLogLine(event, fields))
 }
 
 function assistantNoticeMessage(state: AssistantWorkspaceState): string {
