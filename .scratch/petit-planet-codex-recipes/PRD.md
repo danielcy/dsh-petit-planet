@@ -1,6 +1,6 @@
 # PRD：菜肴图鉴烹饪原料
 
-Status: needs-triage
+Status: complete
 Feature-Slug: petit-planet-codex-recipes
 
 ## Problem Statement

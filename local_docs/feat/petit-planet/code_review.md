@@ -217,3 +217,30 @@
 - 全量 `node --test test/*.test.mjs`：**300 pass / 0 fail**（批次 1 231、批次 2 273、批次 3 294，加本轮 6 条）。
 - `node build.mjs`：`lib/host.js` 146162 B、`lib/client.js` 320033 B、`lib/client.cjs.js` 319855 B，均已入库。
 - 实机：`include:petit-planet` disable → enable 两次 `application: applied`；`$DSH_HOME/planet_assistant` 已建、`AGENTS.md` 托管区块写入（7 条规则 + 7 个工具名）；`storages/workspace.json` 出现 `f2c37b7b-b08d-44e2-820f-9b601a098b2e | 谷地助理 | /Users/yangcao/.bluefatfish/planet_assistant`。
+
+## 第六轮：菜肴图鉴烹饪原料（`493c981`）
+
+本轮对应 PRD `.scratch/petit-planet-codex-recipes/PRD.md`。实现先于 PRD 落盘，进入 sdd-parallel 流程时改动已在功能分支上，因此按 Phase 0 做残留扫描与 PRD 对照校验，未重复派发实现子任务、未创建 worktree；PRD 状态置为 `complete`。
+
+### 范围与结论
+
+- 数据：BWIKI 公测快照入库、配方构建脚本与 `data/recipes.json`（121 道、113 道有配方、299 槽位、体力 121、效果 76、菜谱来源 15）。
+- 图鉴：菜肴详情「烹饪原料」独立区块（原文胶囊、品质描边、重复槽位不拆分合并、空配方隐藏、来源说明），并合并三条事实。
+- 名称：5 道菜改为公测名，旧名作为搜索别名。
+- 搜索与工具：图鉴面板与宿主搜索支持按原料/别名反查；`planet_codex_entry` 输出烹饪原料与 BWIKI 来源。
+- 结论：PRD User Stories 与 Implementation Decisions 均已在 `493c981` 覆盖，无新增缺口；无需追加修复提交。
+
+### P0 / P1
+
+None — 本轮对照校验未发现 P0/P1。
+
+### P2（记录）
+
+- 花香蜜瓜派、梦幻海贝海鲜烩的厨具在图鉴（煮锅）与 BWIKI（烤箱）之间不一致：PRD 明确不改厨具事实，保持现状（Deferred）。
+- 配方只覆盖图鉴已有的 121 道菜，BWIKI 额外菜品不在本次范围（Won't fix in this PRD）。
+
+### 验证
+
+- 全量 `npm test`：**339 pass / 0 fail**（`test/recipes-*.test.mjs` 新增 22 条，`test/catalog-api.test.mjs` 更新 ETag 断言）。
+- `node build.mjs`：`lib/host.js` 150835 B、`lib/client.js` 324357 B、`lib/client.cjs.js` 324179 B。
+- 部署：profile 副本已 rsync（`data/recipes.json`、`catalog.json` 字节一致），`include:petit-planet` disable → enable 均 `application: applied`。
