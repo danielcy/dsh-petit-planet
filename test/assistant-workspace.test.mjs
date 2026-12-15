@@ -12,6 +12,14 @@ import {
 
 const DEFAULT_TITLE = '谷地助理'
 const EMOJI_TITLE = '🌳 谷地助理'
+const CONTRACT_STAGES = ['directory', 'registry', 'create', 'title', 'instructions']
+
+function assertContractStage(stage) {
+  assert.ok(
+    stage === null || CONTRACT_STAGES.includes(stage),
+    `公开 stage 不在契约枚举内: ${String(stage)}`,
+  )
+}
 
 function captureLog() {
   const entries = []
@@ -94,6 +102,7 @@ function makeServices(options = {}) {
       calls.order.push('init')
       calls.init.push(signal)
       if (options.initError) throw options.initError
+      if (options.initReturnsUndefined) return undefined
       const record = {
         id: 'default-workspace',
         path: options.defaultPath ?? '/petit-planet-default-workspace',
@@ -234,6 +243,28 @@ test('默认工作区初始化失败只记录并继续创建', async (t) => {
   assert.equal(event(entries, 'assistant.default-workspace').fields.attempted, true)
 })
 
+test('默认工作区初始化返回 undefined 时记录 failed 而不是 created，且继续创建', async (t) => {
+  const { root, home, homedir } = await makeRoot(t)
+  const { services, calls, records } = makeServices({ initReturnsUndefined: true })
+  const { entries, log } = captureLog()
+  const ws = makeWorkspace({ root, home, homedir, log, services })
+
+  const state = await ws.ensure()
+
+  assert.equal(state.status, 'ready')
+  assert.equal(state.workspaceId, 'ws-1')
+  assert.equal(calls.init.length, 1)
+  assert.equal(calls.create.length, 1)
+  assert.equal(records.length, 1)
+  const def = event(entries, 'assistant.default-workspace')
+  assert.equal(def.fields.attempted, true)
+  assert.equal(def.fields.outcome, 'failed')
+  assert.notEqual(def.fields.outcome, 'created')
+  assert.ok(def.fields.message && def.fields.message.length > 0)
+  assert.match(def.fields.message, /initializer-returned-no-workspace/)
+  assert.equal(def.level, 'warn')
+})
+
 test('无默认初始化能力时直接创建并记录 unavailable', async (t) => {
   const { root, home, homedir } = await makeRoot(t)
   const { services, calls } = makeServices({ withInitializer: false })
@@ -312,6 +343,7 @@ test('AGENTS.md 是目录导致说明写入失败：进入 failed 且重试成�
 
   assert.equal(first.status, 'failed')
   assert.equal(first.stage, 'instructions')
+  assertContractStage(first.stage)
   assert.equal(first.workspaceId, 'ws-1')
   assert.equal(first.path, workspacePath)
   assert.ok(first.message && first.message.length > 0)
@@ -342,6 +374,141 @@ test('AGENTS.md 是目录导致说明写入失败：进入 failed 且重试成�
   assert.ok(agents.includes(INSTRUCTIONS_START))
 })
 
+test('新建挂回后说明写入失败：重试不重复挂回、sessionIds 不重复、resume 步骤不含 sessions', async (t) => {
+  const { root, home, homedir } = await makeRoot(t)
+  const workspacePath = join(home, 'planet_assistant')
+  const agentsDir = join(workspacePath, 'AGENTS.md')
+  await mkdir(agentsDir, { recursive: true })
+  const sessions = [
+    { id: 's-old', cwd: workspacePath, createdAt: 100, archived: false },
+    { id: 's-new', cwd: workspacePath, createdAt: 200, archived: true },
+  ]
+  const { services, calls, records } = makeServices({ sessions, withInitializer: false })
+  const { entries, log } = captureLog()
+  const ws = makeWorkspace({ root, home, homedir, log, services })
+
+  const first = await ws.ensure()
+
+  assert.equal(first.status, 'failed')
+  assert.equal(first.stage, 'instructions')
+  assertContractStage(first.stage)
+  assert.equal(first.workspaceId, 'ws-1')
+  assert.equal(calls.create.length, 1)
+  assert.deepEqual(calls.attach.map(([, sessionId]) => sessionId), ['s-old', 's-new'])
+  assert.deepEqual(records[0].sessionIds, ['s-new', 's-old'])
+
+  await rm(agentsDir, { recursive: true, force: true })
+  entries.length = 0
+  const second = await ws.ensure()
+
+  assert.equal(second.status, 'ready')
+  assert.equal(second.stage, null)
+  assert.equal(second.workspaceId, 'ws-1')
+  assert.equal(calls.create.length, 1)
+  assert.equal(calls.attach.length, 2)
+  assert.deepEqual(records[0].sessionIds, ['s-new', 's-old'])
+  const resume = event(entries, 'assistant.ensure.resume')
+  assert.equal(resume.fields.fromStage, 'instructions')
+  assert.ok(resume.fields.steps.includes('instructions'))
+  assert.ok(!resume.fields.steps.includes('sessions'))
+  assert.equal(events(entries, 'assistant.sessions.scan').length, 0)
+  assert.equal(events(entries, 'assistant.sessions.attached').length, 0)
+})
+
+test('ensure pending 期间公开 stage 始终属于契约枚举且不出现 sessions', async (t) => {
+  const { root, home, homedir } = await makeRoot(t)
+  const workspacePath = join(home, 'planet_assistant')
+  const sessions = [{ id: 's1', cwd: workspacePath, createdAt: 1 }]
+  const { services } = makeServices({ sessions, withInitializer: false })
+  let release
+  const gate = new Promise((resolve) => {
+    release = resolve
+  })
+  let entered
+  const enteredPromise = new Promise((resolve) => {
+    entered = resolve
+  })
+  const originalAttach = services.attachSession
+  services.attachSession = async (id, sessionId) => {
+    entered()
+    await gate
+    return originalAttach(id, sessionId)
+  }
+  const { log } = captureLog()
+  let ws
+  const observedStages = []
+  const observingLog = {
+    info: (name, fields) => {
+      observedStages.push(ws.getState().stage)
+      log.info(name, fields)
+    },
+    warn: (name, fields) => {
+      observedStages.push(ws.getState().stage)
+      log.warn(name, fields)
+    },
+    error: (name, fields) => {
+      observedStages.push(ws.getState().stage)
+      log.error(name, fields)
+    },
+  }
+  ws = makeWorkspace({ root, home, homedir, log: observingLog, services })
+
+  const ensuring = ws.ensure()
+  await enteredPromise
+  const pending = ws.getState()
+  assert.equal(pending.status, 'pending')
+  assertContractStage(pending.stage)
+  assert.notEqual(pending.stage, 'sessions')
+  assert.ok(observedStages.every((stage) => stage === null || CONTRACT_STAGES.includes(stage)))
+
+  release()
+  const state = await ensuring
+
+  assert.equal(state.status, 'ready')
+  assert.equal(state.stage, null)
+  assert.ok(observedStages.length > 0)
+  assert.ok(observedStages.every((stage) => stage === null || CONTRACT_STAGES.includes(stage)))
+  assert.ok(!observedStages.includes('sessions'))
+})
+
+test('挂回链路意外异常被捕获并映射到契约阶段，重试不重新枚举挂回', async (t) => {
+  const { root, home, homedir } = await makeRoot(t)
+  const workspacePath = join(home, 'planet_assistant')
+  const poisoned = {}
+  Object.defineProperty(poisoned, 'header', {
+    get() {
+      throw new Error('mount exploded')
+    },
+  })
+  const { services, calls } = makeServices({
+    sessions: [poisoned],
+    withInitializer: false,
+  })
+  const { entries, log } = captureLog()
+  const ws = makeWorkspace({ root, home, homedir, log, services })
+
+  const first = await ws.ensure()
+
+  assert.equal(first.status, 'failed')
+  assertContractStage(first.stage)
+  assert.equal(first.stage, 'instructions')
+  assert.equal(first.workspaceId, 'ws-1')
+  assert.match(first.message, /mount exploded/)
+  assert.equal(calls.attach.length, 0)
+  assert.equal(calls.create.length, 1)
+
+  entries.length = 0
+  const second = await ws.ensure()
+
+  assert.equal(second.status, 'ready')
+  assert.equal(second.workspaceId, 'ws-1')
+  assert.equal(calls.create.length, 1)
+  assert.equal(calls.attach.length, 0)
+  const resume = event(entries, 'assistant.ensure.resume')
+  assert.ok(!resume.fields.steps.includes('sessions'))
+  assert.equal(events(entries, 'assistant.sessions.scan').length, 0)
+})
+
 test('注册表服务缺失：ensure 不抛，进入 failed registry', async (t) => {
   const { root, home, homedir } = await makeRoot(t)
   const workspacePath = join(home, 'planet_assistant')
@@ -357,6 +524,7 @@ test('注册表服务缺失：ensure 不抛，进入 failed registry', async (t)
 
   assert.equal(state.status, 'failed')
   assert.equal(state.stage, 'registry')
+  assertContractStage(state.stage)
   assert.equal(state.workspaceId, null)
   assert.equal(state.path, workspacePath)
   assert.ok(state.message && state.message.length > 0)
@@ -380,6 +548,7 @@ test('创建能力缺失：ensure 不抛，进入 failed create', async (t) => {
 
   assert.equal(state.status, 'failed')
   assert.equal(state.stage, 'create')
+  assertContractStage(state.stage)
   assert.equal(state.workspaceId, null)
   assert.equal(event(entries, 'assistant.ensure.failed').fields.stage, 'create')
 })
@@ -397,6 +566,7 @@ test('创建失败：进入 failed create 并保留错误信息', async (t) => {
 
   assert.equal(state.status, 'failed')
   assert.equal(state.stage, 'create')
+  assertContractStage(state.stage)
   assert.equal(state.workspaceId, null)
   assert.match(state.message, /create exploded/)
   assert.equal(calls.create.length, 1)
@@ -565,6 +735,7 @@ test('create 未采用标题时只补写一次 setTitle，并在重试时继续�
 
   assert.equal(first.status, 'failed')
   assert.equal(first.stage, 'title')
+  assertContractStage(first.stage)
   assert.equal(first.workspaceId, 'ws-1')
   assert.equal(calls.create.length, 1)
   assert.equal(calls.setTitle.length, 1)

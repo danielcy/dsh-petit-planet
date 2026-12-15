@@ -18,7 +18,11 @@ import { log as defaultLog } from './log.js'
 const DEFAULT_TITLE = '谷地助理'
 const EMOJI_TITLE = '🌳 谷地助理'
 const INITIALIZE_TIMEOUT_MS = 15000
-const STAGES = ['directory', 'registry', 'create', 'title', 'sessions', 'instructions']
+// Public state contract. `sessions` is deliberately absent: mounting is an
+// internal step and must never leak into `state.stage` or failed states.
+const CONTRACT_STAGES = ['directory', 'registry', 'create', 'title', 'instructions']
+// Internal steps used only for resume logging; `sessions` may appear here.
+const RESUME_STEPS = ['directory', 'registry', 'create', 'title', 'sessions', 'instructions']
 
 function errorMessage(error) {
   return error instanceof Error ? error.message : String(error)
@@ -41,6 +45,14 @@ function titleClassOrMissing(title) {
 
 function titleOf(record) {
   return record && typeof record.title === 'string' ? record.title : ''
+}
+
+function contractStageOf(stage, fallback = 'registry') {
+  if (CONTRACT_STAGES.includes(stage)) return stage
+  // There is no public `sessions` stage; map mount-chain failures to the
+  // post-title maintenance stage the retry continues from.
+  if (stage === 'sessions') return 'instructions'
+  return CONTRACT_STAGES.includes(fallback) ? fallback : 'registry'
 }
 
 /**
@@ -348,6 +360,7 @@ export function createAssistantWorkspace({ ctx, log = defaultLog, env, homedir, 
   let createdWorkspaceId = null
   let titleMeta = null // { observedTitle: string, settled: boolean }
   let mountDone = false
+  let phase = null
 
   let tail = Promise.resolve()
   let ensureInFlight = null
@@ -372,17 +385,20 @@ export function createAssistantWorkspace({ ctx, log = defaultLog, env, homedir, 
       steps.push('instructions')
       return steps
     }
-    const index = STAGES.indexOf(fromStage)
-    if (index === -1) return [...STAGES]
-    return STAGES.slice(index)
+    const index = RESUME_STEPS.indexOf(fromStage)
+    const remaining = index === -1 ? [...RESUME_STEPS] : RESUME_STEPS.slice(index)
+    return remaining.filter(
+      (step) => step !== 'sessions' || (createdWorkspaceId !== null && !mountDone),
+    )
   }
 
   function fail(stage, message) {
+    const safeStage = contractStageOf(stage, CONTRACT_STAGES.includes(state.stage) ? state.stage : 'registry')
     state.status = 'failed'
-    state.stage = stage
+    state.stage = safeStage
     state.message = message
     runtimeLog.error('assistant.ensure.failed', {
-      stage,
+      stage: safeStage,
       workspaceId: state.workspaceId,
       path: state.path,
       message,
@@ -392,6 +408,7 @@ export function createAssistantWorkspace({ ctx, log = defaultLog, env, homedir, 
 
   async function runEnsureInner() {
     // 1. Directory
+    phase = 'directory'
     const homeSource = homeSourceOf(runtimeEnv)
     const resolvedPath = resolveAssistantWorkspacePath({ env: runtimeEnv, homedir: runtimeHomedir })
     state.path = resolvedPath
@@ -410,6 +427,7 @@ export function createAssistantWorkspace({ ctx, log = defaultLog, env, homedir, 
 
     // 2. Registry availability
     const svc = buildServices(ctx, services, runtimeLog)
+    phase = 'registry'
     state.stage = 'registry'
     if (!isFunction(svc.listWorkspaces)) {
       const message = 'workspace registry unavailable'
@@ -448,7 +466,10 @@ export function createAssistantWorkspace({ ctx, log = defaultLog, env, homedir, 
         let message = 'initialized'
         try {
           const result = await svc.initializeDefaultWorkspace(createBoundedSignal())
-          if (!result) message = 'initializer-returned-no-workspace'
+          if (!result) {
+            outcome = 'failed'
+            message = 'initializer-returned-no-workspace'
+          }
         } catch (error) {
           outcome = 'failed'
           message = errorMessage(error)
@@ -512,7 +533,6 @@ export function createAssistantWorkspace({ ctx, log = defaultLog, env, homedir, 
       if (!owned) {
         createdWorkspaceId = null
         titleMeta = null
-        mountDone = false
       }
       runtimeLog.info('assistant.workspace.reused', {
         workspaceId: record.id,
@@ -522,6 +542,8 @@ export function createAssistantWorkspace({ ctx, log = defaultLog, env, homedir, 
       if (!isFunction(svc.createWorkspace)) {
         return fail('create', 'workspace create service unavailable')
       }
+      phase = 'create'
+      state.stage = 'create'
       let created
       try {
         created = await svc.createWorkspace({ path: canonicalPath, title: DEFAULT_TITLE })
@@ -563,6 +585,7 @@ export function createAssistantWorkspace({ ctx, log = defaultLog, env, homedir, 
 
     // 5. Title fallback for a record created by this ensure flow
     if (owned && titleMeta && !titleMeta.settled) {
+      phase = 'title'
       state.stage = 'title'
       let currentTitle
       if (reused) {
@@ -641,17 +664,34 @@ export function createAssistantWorkspace({ ctx, log = defaultLog, env, homedir, 
 
     // 6. Mount matching sessions, only for a record created by this flow
     if (owned && !mountDone) {
-      state.stage = 'sessions'
-      const mounted = await attachMatchingSessions({
-        svc,
-        workspaceId: record.id,
-        canonicalPath,
-        log: runtimeLog,
-      })
-      attachedCount = mounted.attached
+      phase = 'sessions'
+      let mountError = null
+      try {
+        const mounted = await attachMatchingSessions({
+          svc,
+          workspaceId: record.id,
+          canonicalPath,
+          log: runtimeLog,
+        })
+        attachedCount = mounted.attached
+      } catch (error) {
+        mountError = error
+        runtimeLog.warn('assistant.sessions.failed', {
+          workspaceId: record.id,
+          message: errorMessage(error),
+        })
+      } finally {
+        // Completed once the attempt ends: a retry must never enumerate or
+        // attach sessions again, even when individual attaches failed.
+        mountDone = true
+      }
+      if (mountError) {
+        return fail(contractStageOf('sessions', state.stage), errorMessage(mountError))
+      }
     }
 
     // 7. Always maintain the managed AGENTS.md block
+    phase = 'instructions'
     state.stage = 'instructions'
     try {
       await ensureAssistantInstructions({ dir: canonicalPath, log: runtimeLog })
@@ -666,7 +706,6 @@ export function createAssistantWorkspace({ ctx, log = defaultLog, env, homedir, 
     state.iconMode = null
     createdWorkspaceId = null
     titleMeta = null
-    mountDone = false
     runtimeLog.info('assistant.ensure.ready', {
       workspaceId: state.workspaceId,
       path: canonicalPath,
@@ -681,8 +720,7 @@ export function createAssistantWorkspace({ ctx, log = defaultLog, env, homedir, 
     try {
       return await runEnsureInner()
     } catch (error) {
-      const stage = STAGES.includes(state.stage) ? state.stage : 'registry'
-      return fail(stage, errorMessage(error))
+      return fail(contractStageOf(phase, state.stage), errorMessage(error))
     }
   }
 
@@ -701,6 +739,7 @@ export function createAssistantWorkspace({ ctx, log = defaultLog, env, homedir, 
     state.message = null
 
     const work = enqueue(async () => {
+      phase = null
       if (previousStatus === 'failed') {
         runtimeLog.info('assistant.ensure.resume', {
           workspaceId: previousWorkspaceId,
@@ -715,8 +754,7 @@ export function createAssistantWorkspace({ ctx, log = defaultLog, env, homedir, 
       .then(
         () => getState(),
         (error) => {
-          const stage = STAGES.includes(state.stage) ? state.stage : 'registry'
-          return fail(stage, errorMessage(error))
+          return fail(contractStageOf(phase, state.stage), errorMessage(error))
         },
       )
       .then((result) => {
