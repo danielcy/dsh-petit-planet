@@ -479,13 +479,13 @@ test('搜索提交：8 位码打开星球详情；物品进入结果列表；无
   // 物品搜索收起星球详情，结果列表可见。
   assert.equal(state.planet.open, false)
 
-  state = reduceOnlineView(state, { type: 'search/success', results: [itemCrop] })
+  state = reduceOnlineView(state, { type: 'search/success', query: '粉月季', results: [itemCrop] })
   assert.equal(state.search.status, 'ready')
   assert.deepEqual(state.search.results.map((item) => item.catalogId), ['xinggu:50201'])
 
   // 非 8 位纯字母数字，无匹配时保留 formatHint。
   state = reduceOnlineView(state, { type: 'search/submit', raw: 'abc' })
-  state = reduceOnlineView(state, { type: 'search/success', results: [] })
+  state = reduceOnlineView(state, { type: 'search/success', query: 'abc', results: [] })
   assert.equal(state.search.mode, 'item')
   assert.equal(state.search.formatHint, true)
   assert.deepEqual(state.search.results, [])
@@ -500,6 +500,7 @@ test('搜索提交：8 位码打开星球详情；物品进入结果列表；无
   state = reduceOnlineView(state, { type: 'search/submit', raw: '粉月季' })
   state = reduceOnlineView(state, {
     type: 'search/failure',
+    query: '粉月季',
     error: { kind: 'network', message: '无法连接到插件服务' },
   })
   assert.equal(state.search.status, 'error')
@@ -510,7 +511,7 @@ test('搜索提交：8 位码打开星球详情；物品进入结果列表；无
 test('选中物品：可用条目打开 shops+consign，作物另开菜市；不可用不可点', () => {
   let state = initialOnlineState()
   state = reduceOnlineView(state, { type: 'search/submit', raw: '马桶' })
-  state = reduceOnlineView(state, { type: 'search/success', results: [itemFurniture, itemUnmapped, itemCrop] })
+  state = reduceOnlineView(state, { type: 'search/success', query: '马桶', results: [itemFurniture, itemUnmapped, itemCrop] })
 
   const before = state
   state = reduceOnlineView(state, { type: 'item/select', item: itemUnmapped })
@@ -1277,6 +1278,7 @@ test('SSR 物品搜索：可用项可点入并加心愿，无映射项显示暂�
   state = reduceOnlineView(state, { type: 'search/submit', raw: '粉月季' })
   state = reduceOnlineView(state, {
     type: 'search/success',
+    query: '粉月季',
     results: [itemCrop, itemFurniture, itemUnmapped],
   })
   const markup = markupOnly(render({ active: true, initialState: state }))
@@ -1309,7 +1311,7 @@ test('SSR 物品搜索：可用项可点入并加心愿，无映射项显示暂�
   // 7 位纯字母数字且无匹配 → 格式提示。
   let hintState = initialOnlineState()
   hintState = reduceOnlineView(hintState, { type: 'search/submit', raw: 'abc1234' })
-  hintState = reduceOnlineView(hintState, { type: 'search/success', results: [] })
+  hintState = reduceOnlineView(hintState, { type: 'search/success', query: 'abc1234', results: [] })
   const hintMarkup = markupOnly(render({ active: true, initialState: hintState }))
   assert.ok(hintMarkup.includes('data-online-format-hint="true"'))
   assert.ok(hintMarkup.includes('星空码应为 8 位字母或数字'))
@@ -1519,6 +1521,266 @@ test('日志：每个 log_point 字段完整且不包含搜索原文、星空码
     assert.equal(line.includes('粉月季'), false)
     assert.equal(line.includes('板栗木'), false)
   }
+})
+
+test('搜索竞态：旧 query 的成功/失败响应被忽略，当前 query 生效', () => {
+  let state = initialOnlineState()
+  state = reduceOnlineView(state, { type: 'search/submit', raw: '粉月季' })
+  const staleSuccess = reduceOnlineView(state, {
+    type: 'search/success',
+    query: '旧词',
+    results: [itemFurniture],
+  })
+  assert.equal(staleSuccess, state)
+  const staleFailure = reduceOnlineView(state, {
+    type: 'search/failure',
+    query: '旧词',
+    error: { kind: 'network', message: '无法连接到插件服务' },
+  })
+  assert.equal(staleFailure, state)
+
+  state = reduceOnlineView(state, { type: 'search/success', query: '粉月季', results: [itemCrop] })
+  assert.equal(state.search.status, 'ready')
+  assert.deepEqual(state.search.results.map((item) => item.catalogId), ['xinggu:50201'])
+
+  // 新搜索发出后，旧 query 的慢响应不能覆盖新的加载态。
+  state = reduceOnlineView(state, { type: 'search/submit', raw: '马桶' })
+  const ignored = reduceOnlineView(state, {
+    type: 'search/success',
+    query: '粉月季',
+    results: [itemCrop],
+  })
+  assert.equal(ignored, state)
+  assert.equal(ignored.search.query, '马桶')
+  assert.equal(ignored.search.status, 'loading')
+  assert.deepEqual(ignored.search.results, [])
+
+  const applied = reduceOnlineView(state, {
+    type: 'search/success',
+    query: '马桶',
+    results: [itemFurniture],
+  })
+  assert.equal(applied.search.status, 'ready')
+  assert.deepEqual(applied.search.results.map((item) => item.catalogId), ['xinggu:1166'])
+})
+
+test('星蓝图竞态：query/page 不匹配的成功/失败响应被忽略，匹配的生效', () => {
+  let state = initialOnlineState({ section: 'blueprints' })
+  state = reduceOnlineView(state, { type: 'blueprints/start', query: '', page: 1 })
+  state = reduceOnlineView(state, {
+    type: 'blueprints/success',
+    query: '',
+    page: 1,
+    data: blueprintsData,
+  })
+  assert.equal(state.blueprints.load.status, 'ready')
+
+  state = reduceOnlineView(state, { type: 'blueprints/start', query: '海边', page: 1 })
+  const staleSuccess = reduceOnlineView(state, {
+    type: 'blueprints/success',
+    query: '',
+    page: 1,
+    data: blueprintsData,
+  })
+  assert.equal(staleSuccess, state)
+  const staleFailure = reduceOnlineView(state, {
+    type: 'blueprints/failure',
+    query: '',
+    page: 1,
+    error: { kind: 'network', message: '无法连接到插件服务' },
+  })
+  assert.equal(staleFailure, state)
+  state = reduceOnlineView(state, {
+    type: 'blueprints/success',
+    query: '海边',
+    page: 1,
+    data: { ...blueprintsData, items: [blueprintsData.items[0]], total: 1, totalPages: 1 },
+  })
+  assert.equal(state.blueprints.query, '海边')
+  assert.equal(state.blueprints.load.status, 'ready')
+
+  // 翻页竞态：旧页响应不能覆盖新页加载态。
+  state = reduceOnlineView(state, { type: 'blueprints/start', query: '海边', page: 2 })
+  const stalePage = reduceOnlineView(state, {
+    type: 'blueprints/success',
+    query: '海边',
+    page: 1,
+    data: blueprintsData,
+  })
+  assert.equal(stalePage, state)
+  const stalePageFailure = reduceOnlineView(state, {
+    type: 'blueprints/failure',
+    query: '海边',
+    page: 1,
+    error: { kind: 'network', message: '无法连接到插件服务' },
+  })
+  assert.equal(stalePageFailure, state)
+
+  const applied = reduceOnlineView(state, {
+    type: 'blueprints/success',
+    query: '海边',
+    page: 2,
+    data: { ...blueprintsData, page: 2, totalPages: 2 },
+  })
+  assert.equal(applied.blueprints.page, 2)
+  assert.equal(applied.blueprints.load.status, 'ready')
+  assert.equal(applied.blueprints.load.data.page, 2)
+})
+
+test('心愿单项检查保留星空码、价格、更新时间与来源，重跑时保留旧详情', () => {
+  const wishA = { catalogId: 'xinggu:1166', title: '板栗木陶瓷马桶', addedAt: '2026-12-15T00:00:00.000Z' }
+  let state = initialOnlineState({ wishlist: [wishA] })
+  state = reduceOnlineView(state, { type: 'wishlist/check-start', catalogIds: [wishA.catalogId], at: '2026-12-15T15:05:00.000Z' })
+  state = reduceOnlineView(state, {
+    type: 'wishlist/check-item',
+    catalogId: wishA.catalogId,
+    status: 'ok',
+    shopsCount: 1,
+    consignCount: 2,
+    error: null,
+    checkedAt: '2026-12-15T15:05:01.000Z',
+    shops: [{ code: 'SHOP1111', updatedAt: '2026-12-15T13:00:00.000Z', source: '格连商店' }],
+    consign: [
+      { code: 'CONS2222', price: 388, updatedAt: '2026-12-15T12:00:00.000Z', source: '寄售' },
+      { code: 'CONS3333', price: null, updatedAt: null, source: null },
+    ],
+  })
+  const stored = state.wishlistCheck.items[wishA.catalogId]
+  assert.deepEqual(stored.shops, [
+    { code: 'SHOP1111', updatedAt: '2026-12-15T13:00:00.000Z', source: '格连商店' },
+  ])
+  assert.deepEqual(stored.consign, [
+    { code: 'CONS2222', price: 388, updatedAt: '2026-12-15T12:00:00.000Z', source: '寄售' },
+    { code: 'CONS3333', price: null, updatedAt: null, source: null },
+  ])
+
+  // 重新检查开始后，旧详情仍在，直到新结果到达。
+  state = reduceOnlineView(state, { type: 'wishlist/check-start', catalogIds: [wishA.catalogId], at: '2026-12-15T15:06:00.000Z' })
+  assert.deepEqual(state.wishlistCheck.items[wishA.catalogId].shops, stored.shops)
+  assert.deepEqual(state.wishlistCheck.items[wishA.catalogId].consign, stored.consign)
+})
+
+test('复制反馈在打开其它星球或切换板块时清除', () => {
+  let state = initialOnlineState()
+  state = reduceOnlineView(state, { type: 'planet/open', code: 'ABCD1234' })
+  state = reduceOnlineView(state, { type: 'copy/result', ok: true })
+  assert.equal(state.copyFeedback?.ok, true)
+  state = reduceOnlineView(state, { type: 'planet/open', code: 'EFGH5678' })
+  assert.equal(state.copyFeedback, null)
+
+  state = reduceOnlineView(state, { type: 'copy/result', ok: false })
+  assert.equal(state.copyFeedback?.ok, false)
+  state = reduceOnlineView(state, { type: 'section/change', section: 'shops' })
+  assert.equal(state.copyFeedback, null)
+})
+
+test('SSR 菜市初始态：加载中不误报暂无报价，概况失败显示错误重试，概况成功无作物才显示暂无报价', () => {
+  const initial = markupOnly(render({ active: true, initialState: initialOnlineState({ section: 'market' }) }))
+  const initialMarket = sliceBetween(initial, 'data-online-panel="market"', '</section>')
+  assert.ok(initialMarket.includes('正在加载菜市报价'))
+  assert.equal(initialMarket.includes('暂无报价'), false)
+
+  const overviewLoading = initialOnlineState({
+    section: 'market',
+    overview: { status: 'loading', data: null, meta: null, error: null },
+  })
+  const loadingMarket = sliceBetween(
+    markupOnly(render({ active: true, initialState: overviewLoading })),
+    'data-online-panel="market"',
+    '</section>',
+  )
+  assert.ok(loadingMarket.includes('正在加载菜市报价'))
+  assert.equal(loadingMarket.includes('暂无报价'), false)
+
+  const overviewFailed = initialOnlineState({
+    section: 'market',
+    overview: {
+      status: 'error',
+      data: null,
+      meta: null,
+      error: { kind: 'network', message: '无法连接到插件服务' },
+    },
+  })
+  const failedMarket = sliceBetween(
+    markupOnly(render({ active: true, initialState: overviewFailed })),
+    'data-online-panel="market"',
+    '</section>',
+  )
+  assert.ok(failedMarket.includes('无法连接到插件服务'))
+  assert.ok(failedMarket.includes('data-online-error="network"'))
+  assert.ok(failedMarket.includes('data-online-retry="true"'))
+  assert.equal(failedMarket.includes('暂无报价'), false)
+
+  const noCrops = initialOnlineState({
+    section: 'market',
+    overview: load({ ...overviewData, crops: [] }),
+  })
+  const noCropsMarket = sliceBetween(
+    markupOnly(render({ active: true, initialState: noCrops })),
+    'data-online-panel="market"',
+    '</section>',
+  )
+  assert.ok(noCropsMarket.includes('暂无报价'))
+})
+
+test('SSR 心愿详情：逐项展示星空码、寄售价格、更新时间与来源，空价格不显示 0', () => {
+  const wishA = { catalogId: 'xinggu:1166', title: '板栗木陶瓷马桶', addedAt: '2026-12-15T00:00:00.000Z' }
+  const wishB = { catalogId: 'xinggu:1520', title: '印花小圆凳', addedAt: '2026-12-15T00:00:00.000Z' }
+  const state = initialOnlineState({
+    section: 'wishlist',
+    wishlist: [wishA, wishB],
+    wishlistCheck: {
+      running: false,
+      items: {
+        'xinggu:1166': {
+          catalogId: 'xinggu:1166',
+          status: 'ok',
+          shopsCount: 1,
+          consignCount: 2,
+          error: null,
+          checkedAt: '2026-12-15T15:00:00.000Z',
+          shops: [{ code: 'SHOP1111', updatedAt: '2026-12-15T13:00:00.000Z', source: '格连商店' }],
+          consign: [
+            { code: 'CONS2222', price: 388, updatedAt: '2026-12-15T12:00:00.000Z', source: '寄售' },
+            { code: 'CONS3333', price: null, updatedAt: null, source: null },
+          ],
+        },
+        'xinggu:1520': {
+          catalogId: 'xinggu:1520',
+          status: 'empty',
+          shopsCount: 0,
+          consignCount: 0,
+          error: null,
+          checkedAt: '2026-12-15T15:00:01.000Z',
+          shops: [],
+          consign: [],
+        },
+      },
+      summary: { ok: 1, empty: 1, failed: 0 },
+    },
+  })
+  const panel = sliceBetween(
+    markupOnly(render({ active: true, initialState: state })),
+    'data-online-panel="wishlist"',
+    '</section>',
+  )
+  const firstWish = sliceBetween(panel, 'data-online-wishlist-item="xinggu:1166"', 'data-online-wishlist-item="xinggu:1520"')
+  assert.ok(firstWish.includes('data-online-wish-shop="SHOP1111"'))
+  assert.ok(firstWish.includes('SHOP1111'))
+  assert.ok(firstWish.includes('2026-12-15 21:00'))
+  assert.ok(firstWish.includes('格连商店'))
+  assert.ok(firstWish.includes('data-online-wish-consign="CONS2222"'))
+  assert.ok(firstWish.includes('data-online-wish-price="388"'))
+  assert.ok(firstWish.includes('388'))
+  assert.ok(firstWish.includes('2026-12-15 20:00'))
+  assert.ok(firstWish.includes('寄售'))
+  assert.ok(firstWish.includes('data-online-wish-consign="CONS3333"'))
+  assert.equal(firstWish.includes('data-online-wish-price="null"'), false)
+  assert.equal(firstWish.includes('价格 0'), false)
+  // 空的第二项不渲染详情列表。
+  const secondWish = panel.slice(panel.indexOf('data-online-wishlist-item="xinggu:1520"'))
+  assert.equal(secondWish.includes('data-online-wish-shop='), false)
+  assert.equal(secondWish.includes('data-online-wish-consign='), false)
 })
 
 // ---------------------------------------------------------------------------

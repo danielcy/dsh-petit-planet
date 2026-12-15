@@ -133,6 +133,19 @@ export interface OnlineBlueprintsState {
   load: OnlineLoad<OnlineBlueprintsData>
 }
 
+export interface OnlineWishlistCheckShop {
+  code: string
+  updatedAt: string | null
+  source: string | null
+}
+
+export interface OnlineWishlistCheckConsign {
+  code: string
+  price: number | null
+  updatedAt: string | null
+  source: string | null
+}
+
 export interface OnlineWishlistCheckItem {
   catalogId: string
   status: 'pending' | 'ok' | 'empty' | 'error'
@@ -140,6 +153,8 @@ export interface OnlineWishlistCheckItem {
   consignCount: number
   error: OnlineApiError | null
   checkedAt: string | null
+  shops: OnlineWishlistCheckShop[]
+  consign: OnlineWishlistCheckConsign[]
 }
 
 export interface OnlineWishlistSummary {
@@ -320,8 +335,8 @@ export type OnlineViewAction =
   | { type: 'blueprint/close' }
   | { type: 'blueprint/thumbnail-fail'; blueprintId: string }
   | { type: 'search/submit'; raw: string }
-  | { type: 'search/success'; results: OnlineItem[] }
-  | { type: 'search/failure'; error: OnlineApiError }
+  | { type: 'search/success'; query: string; results: OnlineItem[] }
+  | { type: 'search/failure'; query: string; error: OnlineApiError }
   | { type: 'item/select'; item: OnlineItem }
   | { type: 'planet/open'; code: string }
   | { type: 'planet/start'; code: string }
@@ -345,6 +360,8 @@ export type OnlineViewAction =
       consignCount: number
       error: OnlineApiError | null
       checkedAt: string
+      shops: OnlineWishlistCheckShop[]
+      consign: OnlineWishlistCheckConsign[]
     }
   | { type: 'wishlist/check-done'; summary: OnlineWishlistSummary }
   | { type: 'copy/result'; ok: boolean }
@@ -379,7 +396,12 @@ function openPlanetState(
 }
 
 function applyPlanetOpen(state: OnlineViewState, rawCode: string): OnlineViewState {
-  return { ...state, planet: openPlanetState(state.planet, rawCode), blueprintDetail: { ...state.blueprintDetail, open: false } }
+  return {
+    ...state,
+    planet: openPlanetState(state.planet, rawCode),
+    blueprintDetail: { ...state.blueprintDetail, open: false },
+    copyFeedback: null,
+  }
 }
 
 export function reduceOnlineView(state: OnlineViewState, action: OnlineViewAction): OnlineViewState {
@@ -394,6 +416,7 @@ export function reduceOnlineView(state: OnlineViewState, action: OnlineViewActio
         ...state,
         section: action.section,
         marketCrop,
+        copyFeedback: null,
         planet: state.planet.open ? { ...state.planet, open: false } : state.planet,
         blueprintDetail: state.blueprintDetail.open
           ? { ...state.blueprintDetail, open: false }
@@ -547,6 +570,9 @@ export function reduceOnlineView(state: OnlineViewState, action: OnlineViewActio
     }
 
     case 'blueprints/success': {
+      if (state.blueprints.query !== action.query || state.blueprints.page !== action.page) {
+        return state
+      }
       const data = action.data
       return {
         ...state,
@@ -559,14 +585,16 @@ export function reduceOnlineView(state: OnlineViewState, action: OnlineViewActio
     }
 
     case 'blueprints/failure': {
-      const same = state.blueprints.query === action.query && state.blueprints.page === action.page
+      if (state.blueprints.query !== action.query || state.blueprints.page !== action.page) {
+        return state
+      }
       return {
         ...state,
         blueprints: {
           query: action.query,
           page: action.page,
           load: failureLoad(
-            same ? state.blueprints.load : undefined,
+            state.blueprints.load,
             action.error,
             action.cached ? { data: action.cached, meta: action.cached.meta } : undefined,
           ),
@@ -699,6 +727,7 @@ export function reduceOnlineView(state: OnlineViewState, action: OnlineViewActio
     }
 
     case 'search/success':
+      if (state.search.query !== action.query) return state
       return {
         ...state,
         search: {
@@ -710,6 +739,7 @@ export function reduceOnlineView(state: OnlineViewState, action: OnlineViewActio
       }
 
     case 'search/failure':
+      if (state.search.query !== action.query) return state
       return {
         ...state,
         search: {
@@ -836,6 +866,8 @@ export function reduceOnlineView(state: OnlineViewState, action: OnlineViewActio
           consignCount: previous?.consignCount ?? 0,
           error: previous?.error ?? null,
           checkedAt: previous?.checkedAt ?? null,
+          shops: previous?.shops ?? [],
+          consign: previous?.consign ?? [],
         }
       }
       return {
@@ -859,6 +891,8 @@ export function reduceOnlineView(state: OnlineViewState, action: OnlineViewActio
               consignCount: action.consignCount,
               error: action.error,
               checkedAt: action.checkedAt,
+              shops: action.shops ?? [],
+              consign: action.consign ?? [],
             },
           },
         },

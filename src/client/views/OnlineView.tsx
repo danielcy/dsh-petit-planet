@@ -559,10 +559,10 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
       res = { ok: false, error: NETWORK_ERROR }
     }
     if (res.ok) {
-      dispatch({ type: 'search/success', results: res.items })
+      dispatch({ type: 'search/success', query, results: res.items })
       logOnlineSearch({ mode: 'item', formatHint }, res.items.length)
     } else {
-      dispatch({ type: 'search/failure', error: res.error })
+      dispatch({ type: 'search/failure', query, error: res.error })
       logOnlineSearch({ mode: 'item', formatHint }, 0)
     }
   }
@@ -621,6 +621,21 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
         const consignOk = consignRes.ok
         const shopsCount = shopsOk ? shopsRes.stores.length : 0
         const consignCount = consignOk ? consignRes.listings.length : 0
+        const shops = shopsOk
+          ? shopsRes.stores.map((store) => ({
+              code: store.code,
+              updatedAt: store.updatedAt ?? null,
+              source: store.source ?? null,
+            }))
+          : []
+        const consign = consignOk
+          ? consignRes.listings.map((listing) => ({
+              code: listing.code,
+              price: listing.price ?? null,
+              updatedAt: listing.updatedAt ?? null,
+              source: listing.source ?? null,
+            }))
+          : []
         let status: 'ok' | 'empty' | 'error'
         let error: OnlineApiError | null = null
         if (!shopsOk || !consignOk) {
@@ -642,6 +657,8 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
           consignCount,
           error,
           checkedAt: new Date(clock()).toISOString(),
+          shops,
+          consign,
         })
       }),
     )
@@ -773,8 +790,8 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
   }
 
   const handleSelectItem = (item: OnlineItem): void => {
+    logOnlineItemOpen(item.available, item.isCrop)
     if (!item.available) return
-    logOnlineItemOpen(true, item.isCrop)
     dispatch({ type: 'item/select', item })
   }
 
@@ -925,6 +942,23 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
     const list = crops.includes(state.marketCrop) || state.marketCrop === '' ? crops : [...crops, state.marketCrop]
     const load = state.marketCrop === '' ? undefined : state.market[state.marketCrop]
     const data = load?.data ?? null
+    const overviewData = state.overview.data
+    let fallback: ReactNode
+    if (load !== undefined) {
+      fallback = null
+    } else if (state.overview.status === 'idle' || state.overview.status === 'loading') {
+      fallback = renderLoading('正在加载菜市报价…')
+    } else if (state.overview.status === 'error' && overviewData === null) {
+      fallback = renderError(state.overview.error ?? NETWORK_ERROR, handleRetryOverview)
+    } else if (overviewData === null || overviewData.crops.length === 0) {
+      fallback = (
+        <div className="pp-online-empty" data-online-empty="true">
+          暂无报价
+        </div>
+      )
+    } else {
+      fallback = renderLoading('正在准备菜市报价…')
+    }
 
     return (
       <section className="pp-online-panel" data-online-panel="market">
@@ -946,9 +980,7 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
           ))}
         </div>
         {load === undefined ? (
-          <div className="pp-online-empty" data-online-empty="true">
-            暂无报价
-          </div>
+          fallback
         ) : (
           <>
             {renderStale(load, () => handleRetryMarket(state.marketCrop))}
@@ -1635,6 +1667,43 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
         {check?.checkedAt ? (
           <div className="pp-online-muted" data-online-wish-checked={catalogId}>
             上次检查：{formatOnlineTime(check.checkedAt) || '—'}
+          </div>
+        ) : null}
+        {(check?.shops ?? []).length > 0 ? (
+          <div className="pp-online-muted" data-online-wish-shops={catalogId}>
+            格连商店：
+            {(check?.shops ?? []).map((shop) => (
+              <span
+                key={shop.code}
+                data-online-wish-shop={shop.code}
+                style={{ marginRight: 8 }}
+              >
+                {shop.code}（{formatOnlineTime(shop.updatedAt) || '—'} · {shop.source ?? '—'}）
+              </span>
+            ))}
+          </div>
+        ) : null}
+        {(check?.consign ?? []).length > 0 ? (
+          <div className="pp-online-muted" data-online-wish-consigns={catalogId}>
+            寄售：
+            {(check?.consign ?? []).map((listing) => (
+              <span
+                key={listing.code}
+                data-online-wish-consign={listing.code}
+                data-online-wish-price={
+                  listing.price === null || listing.price === undefined
+                    ? undefined
+                    : String(listing.price)
+                }
+                style={{ marginRight: 8 }}
+              >
+                {listing.code}
+                {listing.price === null || listing.price === undefined
+                  ? ''
+                  : ` · ${listing.price}`}
+                （{formatOnlineTime(listing.updatedAt) || '—'} · {listing.source ?? '—'}）
+              </span>
+            ))}
           </div>
         ) : null}
       </>
