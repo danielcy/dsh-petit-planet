@@ -1,0 +1,98 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-15T00:00:00.000Z",
+  "source": "offline-fixture",
+  "categories": [
+    {
+      "id": "家具",
+      "name": "家具",
+      "count": 2,
+      "subcategories": [
+        { "id": "功能家具", "name": "功能家具", "count": 1 },
+        { "id": "装饰物", "name": "装饰物", "count": 1 }
+      ]
+    },
+    {
+      "id": "植物",
+      "name": "植物",
+      "count": 3,
+      "subcategories": [
+        { "id": "花", "name": "花", "count": 2 },
+        { "id": "作物", "name": "作物", "count": 1 }
+      ]
+    },
+    {
+      "id": "菜肴",
+      "name": "菜肴",
+      "count": 1,
+      "subcategories": [{ "id": "菜肴", "name": "菜肴", "count": 1 }]
+    },
+    {
+      "id": "友邻",
+      "name": "友邻",
+      "count": 1,
+      "subcategories": []
+    }
+  ],
+  "items": [
+    {
+      "id": "xinggu:1",
+      "name": "板栗木陶瓷马桶",
+      "category": "家具",
+      "subcategory": "功能家具",
+      "aliases": ["陶瓷马桶"],
+      "description": "能为你提供一个绝佳的独处空间。"
+    },
+    {
+      "id": "xinggu:2",
+      "name": "粉月季",
+      "category": "植物",
+      "subcategory": "花",
+      "aliases": ["月季"],
+      "description": "粉色的月季花。"
+    },
+    {
+      "id": "xinggu:3",
+      "name": "苹果",
+      "category": "植物",
+      "subcategory": "作物",
+      "aliases": ["红苹果"],
+      "description": "可以种植的作物。"
+    },
+    {
+      "id": "xinggu:4",
+      "name": "苹果",
+      "category": "菜肴",
+      "subcategory": "菜肴",
+      "aliases": [],
+      "description": "用苹果做成的菜肴。"
+    },
+    {
+      "id": "xinggu:5",
+      "name": "云朵凳",
+      "category": "家具",
+      "subcategory": "装饰物",
+      "aliases": [],
+      "description": "形似云朵的小凳子。"
+    },
+    {
+      "id": "xinggu:6",
+      "name": "青百合",
+      "category": "植物",
+      "subcategory": "花",
+      "aliases": [],
+      "description": "青色的百合花。"
+    }
+  ],
+  "neighbors": [
+    {
+      "id": "yunguo",
+      "name": "云果",
+      "job": "种植家",
+      "birthday": "9月19日",
+      "origin": "禾夏",
+      "introTitle": "粒粒皆辛苦",
+      "introText": "云果是一位友邻。"
+    }
+  ]
+}
