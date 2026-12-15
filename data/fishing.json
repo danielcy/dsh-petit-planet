@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-14T09:30:51.843Z",
+  "generatedAt": "2026-12-15T13:38:09.656Z",
   "note": "钓鱼大师攻略源数据：机制与操作来自 Ask Petit Planet / petitplanetrecipes / 雷電 / GameWith；渔场数字来自 TapTap 玩家对照实验；价格只用 petitplanetrecipes 中文站的基础价口径。",
   "sources": [
     {
@@ -444,7 +444,7 @@
         "region": "全地区"
       },
       {
-        "fish": "黄金突额隆头鱼",
+        "fish": "金黄突额隆头鱼",
         "price": 192,
         "water": "海洋",
         "time": "全天",

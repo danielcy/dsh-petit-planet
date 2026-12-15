@@ -7,6 +7,7 @@ import { CATEGORY_ALIASES, matchCodexProgress } from '../src/shared/codex-match.
 const CATALOG = [
   { id: '家具', name: '家具' },
   { id: '服饰', name: '服饰' },
+  { id: '妆容', name: '妆容' },
   { id: '生物', name: '生物' },
   { id: '植物', name: '植物' },
   { id: '菜肴', name: '菜肴' },
@@ -73,6 +74,7 @@ test('alias table covers the names the archive is known to use', () => {
     植物: ['作物', '花卉', '植物'],
     菜肴: ['菜品', '食谱', '料理', '菜肴'],
     服饰: ['服装', '装扮', '服饰'],
+    妆容: ['妆容'],
     露卡果实: ['果实', '露卡果实'],
     家具: ['家具'],
     发型: ['发型'],

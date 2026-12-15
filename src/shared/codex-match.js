@@ -2,7 +2,7 @@
  * Matching between the archive's 万象收藏 counters and the catalog's categories.
  *
  * The archive only reports per-category counters (`{ name, cur, total }`), while
- * the catalog has its own nine category ids. Names on the two surfaces are close
+ * the catalog has its own ten category ids. Names on the two surfaces are close
  * but not guaranteed to agree, so resolution is deliberately narrow: an exact
  * catalog name first, then an explicit alias. Anything else is reported as
  * unmatched and never invents a counter, because a wrong badge is worse than no
@@ -25,6 +25,7 @@ export const CATEGORY_ALIASES = Object.freeze({
   植物: Object.freeze(['作物', '花卉', '植物']),
   菜肴: Object.freeze(['菜品', '食谱', '料理', '菜肴']),
   服饰: Object.freeze(['服装', '装扮', '服饰']),
+  妆容: Object.freeze(['妆容']),
   露卡果实: Object.freeze(['果实', '露卡果实']),
   家具: Object.freeze(['家具']),
   发型: Object.freeze(['发型']),

@@ -43,6 +43,10 @@ test('neighbors are searchable and resolvable', async () => {
   assert.match(text, /职业|种植家/)
   assert.match(text, /喜欢：/)
   assert.match(text, /生日/)
+
+  const sparse = await tools.planet_codex_entry.execute({ name: '图塔' })
+  assert.match(sparse, /图塔｜友邻/)
+  assert.doesNotMatch(sparse, /礼物指南/)
 })
 
 test('entry returns facts for items', async () => {
@@ -126,13 +130,15 @@ test('ambiguous and missing names stay actionable', async () => {
 test('catalog tool lists every category with counts', async () => {
   const text = await tools.planet_codex_catalog.execute({})
   const summary = categorySummary(catalog)
-  assert.equal(summary.length, 9)
+  assert.equal(summary.length, 10)
   for (const category of summary) assert.match(text, new RegExp(category.name))
   assert.match(text, /社区整理/)
+  assert.match(text, /功能家具/)
+  assert.doesNotMatch(text, /\[object Object\]/)
 })
 
 test('search without arguments points at categories', async () => {
   const text = await tools.planet_codex_search.execute({})
-  assert.match(text, /9 个分类|个分类/)
+  assert.match(text, /10 个分类|个分类/)
   assert.match(text, /关键词或分类/)
 })

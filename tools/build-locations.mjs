@@ -4,7 +4,7 @@
  *
  * Inputs
  *   data/islands.source.json  36 星屿, each with the items that grow on it
- *   data/catalog.json         2186 entries (names + 区域标签 facts)
+ *   data/catalog.json         2382 entries (names + 区域标签 facts)
  *   data/flowers.json         93 花色 with their tiers (base colors are found,
  *                             hybrids are bred)
  *

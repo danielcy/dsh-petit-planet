@@ -1,5 +1,5 @@
 /**
- * Codex browser: nine category cards → subcategory grid → entry detail.
+ * Codex browser: category cards → subcategory grid → entry detail.
  *
  * This view is self-contained on purpose: it owns its cream-paper styling
  * (prefixed `pp-codex-`) and never touches the shared panel theme. It renders
@@ -566,7 +566,7 @@ function Recipe(props: { recipe: CatalogRecipe }): ReactNode {
           )
         })}
       </ul>
-      <p className="pp-codex-recipe-source">配方来自 BWIKI 公测图鉴（社区整理），版本差异以游戏内为准</p>
+      <p className="pp-codex-recipe-source">配方来自 BWIKI / planet_wiki 1.0 公测图鉴（社区整理），版本差异以游戏内为准</p>
     </section>
   )
 }
@@ -633,6 +633,7 @@ function NeighborEntry(props: { neighbor: CatalogNeighbor }): ReactNode {
   const { neighbor } = props
   const gifts = neighbor.giftGuide === undefined ? [] : Object.entries(neighbor.giftGuide)
   const likes = Array.isArray(neighbor.likes) ? neighbor.likes : []
+  const hasIntro = (neighbor.introTitle ?? '') !== '' || (neighbor.introText ?? '') !== ''
 
   return (
     <article className="pp-codex-entry" data-codex-entry={neighbor.id}>
@@ -667,11 +668,15 @@ function NeighborEntry(props: { neighbor: CatalogNeighbor }): ReactNode {
         </div>
       </dl>
 
-      <h3 className="pp-codex-sec">介绍</h3>
-      {neighbor.introTitle === undefined || neighbor.introTitle === '' ? null : (
-        <p className="pp-codex-intro-title">{neighbor.introTitle}</p>
-      )}
-      <p className="pp-codex-desc">{neighbor.introText}</p>
+      {hasIntro ? (
+        <>
+          <h3 className="pp-codex-sec">介绍</h3>
+          {neighbor.introTitle === undefined || neighbor.introTitle === '' ? null : (
+            <p className="pp-codex-intro-title">{neighbor.introTitle}</p>
+          )}
+          <p className="pp-codex-desc">{neighbor.introText}</p>
+        </>
+      ) : null}
 
       <h3 className="pp-codex-sec">喜好礼物</h3>
       {gifts.length === 0 ? null : (

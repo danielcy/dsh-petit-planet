@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Build data/catalog.json from the vendored Planet-Plugin `data-full` snapshot.
+// Build data/catalog.json from the vendored planet_wiki 1.0 snapshot.
 //
 // Usage:
 //   node tools/build-catalog.mjs [--source <dir>]
@@ -16,39 +16,29 @@ import path from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 
-const DEFAULT_SOURCE = '/tmp/pp-ref/planet/resources/data-full'
+const DEFAULT_SOURCE = fileURLToPath(new URL('./sources/planet-1.0', import.meta.url))
 const OUTPUT_REL = 'data/catalog.json'
 
-const EXPECTED_ITEMS = 2186
-const EXPECTED_NEIGHBORS = 12
+const EXPECTED_ITEMS = 2382
+const EXPECTED_NEIGHBORS = 18
 
 // Fixed display order: the test suite pins this, and items follow it too.
-const CATEGORY_ORDER = ['家具', '服饰', '生物', '植物', '菜肴', '发型', '露卡果实', '杂物']
+const CATEGORY_ORDER = ['家具', '服饰', '妆容', '发型', '生物', '植物', '菜肴', '露卡果实', '杂物']
 const NEIGHBOR_CATEGORY = '友邻'
 
 const EXPECTED_COUNTS = new Map([
-  ['家具', 887],
-  ['服饰', 590],
+  ['家具', 972],
+  ['服饰', 628],
+  ['妆容', 33],
   ['生物', 317],
   ['植物', 202],
-  ['菜肴', 121],
-  ['发型', 30],
+  ['菜肴', 160],
+  ['发型', 31],
   ['露卡果实', 23],
   ['杂物', 16],
 ])
 
-// 三测旧名 → 公测名。Planet-Plugin 的 data-full 快照里这 5 道菜用的还是旧
-// 名字；BWIKI 公测图鉴与同源的 recipes 数据在这 5 处完全一致地给出了公测名。
-// 旧名不丢，写进 items[].aliases 供搜索命中。
-const NAME_OVERRIDES = new Map([
-  ['梦幻鲜风龙虾锅', '鲜风龙虾锅'],
-  ['水果烤虾拼盘', '梦幻水果烤虾拼盘'],
-  ['恬恬莓米酿', '恬恬米果酿'],
-  ['甜瓜花茶', '甜瓜珍色花茶'],
-  ['菠香烤鱼串', '菠香煨鱼串'],
-])
-
-// The 12 shipped neighbors get readable, stable slugs. Unknown names fall back
+// The 18 shipped neighbors get readable, stable slugs. Unknown names fall back
 // to a deterministic hash suffix so the rule never depends on a pinyin library.
 const NEIGHBOR_SLUGS = new Map([
   ['云果', 'yunguo'],
@@ -63,6 +53,12 @@ const NEIGHBOR_SLUGS = new Map([
   ['鹤玉', 'heyu'],
   ['幻雪', 'huanxue'],
   ['纳蕾娜', 'naleina'],
+  ['图塔', 'tuta'],
+  ['墨尔斯', 'moersi'],
+  ['格连', 'gelian'],
+  ['艾莎莎尼', 'aishashani'],
+  ['莫白', 'mobai'],
+  ['鹊可', 'queke'],
 ])
 
 const zhCollator = new Intl.Collator('zh-Hans-CN')
@@ -165,7 +161,10 @@ const normalizeItems = (rawItems) => {
       dropped.push({ id, reason: 'missing-name' })
       continue
     }
-    const name = NAME_OVERRIDES.get(rawName) ?? rawName
+    const name = rawName
+    const aliases = Array.isArray(raw.aliases)
+      ? raw.aliases.map((alias) => asString(alias).trim()).filter((alias) => alias !== '' && alias !== name)
+      : []
 
     const category = asString(raw.category).trim()
     if (!category) {
@@ -176,15 +175,29 @@ const normalizeItems = (rawItems) => {
     items.push({
       id,
       name,
-      ...(name === rawName ? {} : { aliases: [rawName] }),
+      ...(aliases.length > 0 ? { aliases } : {}),
       category,
       subcategory: asString(raw.subcategory).trim(),
       quality: asString(raw.quality),
-      qualityLevel: Number.isFinite(raw.quality_level) ? raw.quality_level : 0,
+      qualityLevel: Number.isFinite(raw.qualityLevel)
+        ? raw.qualityLevel
+        : Number.isFinite(raw.quality_level)
+          ? raw.quality_level
+          : 0,
       icon: asString(raw.icon),
       description: asString(raw.description),
-      facts: normalizeFacts(raw?.details?.facts),
+      facts: normalizeFacts(raw.facts ?? raw?.details?.facts),
     })
+  }
+
+  const currentNames = new Set(items.map((item) => item.name))
+  for (const item of items) {
+    if (!Array.isArray(item.aliases)) continue
+    const aliases = [
+      ...new Set(item.aliases.filter((alias) => alias !== '' && !currentNames.has(alias))),
+    ]
+    if (aliases.length === 0) delete item.aliases
+    else item.aliases = aliases
   }
 
   return { items, dropped }
@@ -329,7 +342,6 @@ const validate = ({ rawCatalog, rawNeighbors, items, neighbors }) => {
 
   for (const neighbor of neighbors) {
     if (!neighbor.name) fail('neighbor-missing-name', { id: neighbor.id })
-    if (!neighbor.avatar) fail('neighbor-missing-avatar', { id: neighbor.id })
     if (!Array.isArray(neighbor.likes)) fail('neighbor-invalid-likes', { id: neighbor.id })
   }
 
@@ -421,7 +433,7 @@ const main = async () => {
   const output = {
     version: 1,
     generatedAt: new Date().toISOString(),
-    source: '社区整理（Planet-Plugin data-full 快照）',
+    source: asString(rawCatalog.source) || 'planet_wiki 1.0 公测图鉴（图鉴首页口径）',
     categories,
     items,
     neighbors,

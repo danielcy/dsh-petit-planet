@@ -7,7 +7,7 @@
  *   data/fishing.source.json  start / waters / pond / value / collect, curated
  *                             from Ask Petit Planet, petitplanetrecipes, 雷電 and
  *                             the two TapTap field-test posts
- *   data/catalog.json         2186 entries; fish are the items whose 生物类型
+ *   data/catalog.json         2382 entries; fish are the items whose 生物类型
  *                             fact is 河鱼 or 海鱼 (139 of them)
  *
  * Output

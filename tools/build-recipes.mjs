@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /**
- * Build the 烹饪原料 index (data/recipes.json) from the vendored BWIKI snapshot.
+ * Build the 烹饪原料 index (data/recipes.json) from the vendored recipe snapshot.
  *
  * Inputs
  *   data/recipes.source.json  BWIKI 公测图鉴的料理表（配方、体力、效果、菜谱来源）
- *   data/catalog.json         2186 entries; 菜肴 entries supply the catalog ids
+ *   data/catalog.json         2382 entries; 菜肴 entries supply the catalog ids
  *
  * Output
  *   data/recipes.json         { entries: { [catalogId]: { slots, stamina, effect, recipeSource } } }
@@ -141,7 +141,7 @@ export function buildRecipes({ source, catalog, now = new Date() }) {
   }
 
   if (missing.length > 0) {
-    throw new Error(`有 ${missing.length} 道菜在 BWIKI 快照里找不到：${missing.slice(0, 8).join('、')}`)
+    throw new Error(`有 ${missing.length} 道菜在菜谱快照里找不到：${missing.slice(0, 8).join('、')}`)
   }
 
   return {

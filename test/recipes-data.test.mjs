@@ -46,21 +46,21 @@ test('parseRecipeSlots 不合并同材料重复槽位，并展开 *N 份数', ()
   assert.deepEqual(parseRecipeSlots(undefined), [])
 })
 
-test('快照统计与 121 道图鉴菜全部对齐', () => {
+test('快照统计与 160 道图鉴菜全部对齐', () => {
   assert.deepEqual(recipes.stats, {
-    entries: 121,
-    withRecipe: 113,
-    slots: 299,
-    withStamina: 121,
-    withEffect: 76,
+    entries: 160,
+    withRecipe: 152,
+    slots: 419,
+    withStamina: 160,
+    withEffect: 99,
     withRecipeSource: 15,
   })
-  assert.equal(dishes.length, 121)
+  assert.equal(dishes.length, 160)
   for (const item of dishes) {
     assert.ok(recipes.entries[item.id], `缺少菜肴 entry：${item.name}`)
     assert.ok(Array.isArray(recipes.entries[item.id].slots), `slots 不是数组：${item.name}`)
   }
-  assert.equal(Object.keys(recipes.entries).length, 121)
+  assert.equal(Object.keys(recipes.entries).length, 160)
   assert.match(recipes.source.name, /BWIKI/)
   assert.match(recipes.note, /BWIKI/)
 })
@@ -99,6 +99,22 @@ test('品质词覆盖 紫/金/蓝/绿/红/黄 六色', () => {
     }
   }
   assert.deepEqual([...qualities].sort(), ['绿色', '金色', '蓝色', '红色', '紫色', '黄色'].sort())
+})
+
+test('4 道新春活动菜由 1.0 数据补齐配方', () => {
+  const cases = [
+    ['年有余庆羹', ['鱼', '稻米'], 60],
+    ['新春饺子', ['谷物', '鱼'], 60],
+    ['新春汤圆', ['稻米', '稻米'], 50],
+    ['羊羊得意糕', ['水果', '稻米'], 50],
+  ]
+  for (const [name, texts, stamina] of cases) {
+    const entry = entryOf(name)
+    assert.ok(entry, `缺少菜谱条目：${name}`)
+    assert.deepEqual(entry.slots.map((slot) => slot.text), texts)
+    assert.equal(entry.stamina, stamina)
+    assert.equal(entry.recipeSource, null)
+  }
 })
 
 test('5 道菜改成公测名，旧名保留为 aliases 且不再是独立条目', () => {

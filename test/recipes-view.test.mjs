@@ -110,7 +110,7 @@ test('菜肴详情渲染「烹饪原料」区块：原文胶囊、品质描边�
   assert.ok(markup.includes('data-codex-slot-quality="any"'))
   assert.ok(markup.includes('data-codex-slot-quality="紫"'))
   assert.ok(markup.includes('--pp-slot-color:#9A6FD0'))
-  assert.match(markup, /配方来自 BWIKI 公测图鉴/)
+  assert.match(markup, /配方来自 BWIKI \/ planet_wiki 1\.0 公测图鉴/)
   assert.ok(markup.includes('>体力恢复<'))
 })
 

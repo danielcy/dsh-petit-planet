@@ -23,7 +23,7 @@ test('readRecipes 读取真实索引；缺失或损坏时返回 null', async () 
 
   const loaded = await readRecipes(RECIPE_CANDIDATES)
   assert.ok(loaded)
-  assert.equal(loaded.count, 121)
+  assert.equal(loaded.count, 160)
   assert.ok(loaded.byteLength > 0)
   assert.match(loaded.note ?? '', /BWIKI/)
 

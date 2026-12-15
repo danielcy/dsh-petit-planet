@@ -1,10 +1,10 @@
 {
   "version": 1,
   "fetchedAt": "2026-12-15",
-  "source": "BWIKI「星布谷地」图鉴 / 烹饪",
+  "source": "BWIKI「星布谷地」图鉴 / 烹饪（4 道 1.0 活动菜由 planet_wiki 1.0 补全）",
   "url": "https://wiki.biligame.com/xbgd/%E5%9B%BE%E9%89%B4/%E7%83%B9%E9%A5%AA",
   "api": "https://wiki.biligame.com/xbgd/api.php?action=ask&format=json&query=[[分类:食物]][[类别::菜肴]]|?名称|?食材配方|?厨具|?难度|?菜谱获得途径|?体力恢复|?食用效果|?稀有度|?售价",
-  "note": "星布谷地公测（2026-12）社区整理的 BWIKI 图鉴快照，不是官方实时数据。",
+  "note": "星布谷地公测（2026-12）社区整理的 BWIKI 图鉴快照，不是官方实时数据；4 道 1.0 活动菜的配方取自 planet_wiki 1.0 数据集。",
   "items": [
     {
       "name": "三色果米糕",
@@ -247,20 +247,21 @@
       "recipeSource": null
     },
     {
+      "name": "年有余庆羹",
+      "recipe": "鱼*1、稻米*1",
+      "cooker": "煮锅",
+      "stamina": 60,
+      "effect": null,
+      "recipeSource": null,
+      "source": "planet_wiki 1.0 cooking.json"
+    },
+    {
       "name": "年糕蔬菇面",
       "recipe": "小麦*1、稻米*1、蘑菇*1、蔬菜*1",
       "cooker": "煮锅",
       "stamina": 80,
       "effect": "大力敲伐 一阶",
       "recipeSource": null
-    },
-    {
-      "name": "庆祝时刻蛋糕",
-      "recipe": "水果*1、谷物*1",
-      "cooker": "烤箱",
-      "stamina": 50,
-      "effect": null,
-      "recipeSource": "完成友邻事件"
     },
     {
       "name": "恬恬米果酿",
@@ -301,6 +302,24 @@
       "stamina": 80,
       "effect": "快速翻土 一阶",
       "recipeSource": "友邻特别玩法获得"
+    },
+    {
+      "name": "新春汤圆",
+      "recipe": "稻米*1、稻米*1",
+      "cooker": "煮锅",
+      "stamina": 50,
+      "effect": null,
+      "recipeSource": null,
+      "source": "planet_wiki 1.0 cooking.json"
+    },
+    {
+      "name": "新春饺子",
+      "recipe": "谷物*1、鱼*1",
+      "cooker": "煮锅",
+      "stamina": 60,
+      "effect": null,
+      "recipeSource": null,
+      "source": "planet_wiki 1.0 cooking.json"
     },
     {
       "name": "无限卷心暖汤锅",
@@ -895,30 +914,6 @@
       "recipeSource": "缇卡友邻事件获得"
     },
     {
-      "name": "神秘的果汁",
-      "recipe": null,
-      "cooker": "榨汁机",
-      "stamina": 10,
-      "effect": "神秘的味道",
-      "recipeSource": null
-    },
-    {
-      "name": "神秘的烘焙",
-      "recipe": null,
-      "cooker": "烤箱",
-      "stamina": 10,
-      "effect": "神秘的味道",
-      "recipeSource": null
-    },
-    {
-      "name": "神秘的菜",
-      "recipe": null,
-      "cooker": "煮锅",
-      "stamina": 10,
-      "effect": "神秘的味道",
-      "recipeSource": null
-    },
-    {
       "name": "禾夏果一杯",
       "recipe": "苹果*1、李子*1、甜瓜*1",
       "cooker": "榨汁机",
@@ -973,6 +968,15 @@
       "stamina": 50,
       "effect": "快速翻土 一阶",
       "recipeSource": null
+    },
+    {
+      "name": "羊羊得意糕",
+      "recipe": "水果*1、稻米*1",
+      "cooker": "煮锅",
+      "stamina": 50,
+      "effect": null,
+      "recipeSource": null,
+      "source": "planet_wiki 1.0 cooking.json"
     },
     {
       "name": "美味海风披萨",

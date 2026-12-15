@@ -10,22 +10,23 @@ const catalog = JSON.parse(
 )
 
 const EXPECTED_CATEGORIES = [
-  ['家具', 887],
-  ['服饰', 590],
+  ['家具', 972],
+  ['服饰', 628],
+  ['妆容', 33],
+  ['发型', 31],
   ['生物', 317],
   ['植物', 202],
-  ['菜肴', 121],
-  ['发型', 30],
+  ['菜肴', 160],
   ['露卡果实', 23],
   ['杂物', 16],
-  ['友邻', 12],
+  ['友邻', 18],
 ]
 
 const categoryIds = new Set(EXPECTED_CATEGORIES.map(([id]) => id))
-const itemCategories = new Set(EXPECTED_CATEGORIES.slice(0, 8).map(([id]) => id))
+const itemCategories = new Set(EXPECTED_CATEGORIES.slice(0, 9).map(([id]) => id))
 
-test('九个分类按固定顺序排列，且计数正确', () => {
-  assert.equal(catalog.categories.length, 9)
+test('十个分类按固定顺序排列，且计数正确', () => {
+  assert.equal(catalog.categories.length, 10)
   assert.deepEqual(
     catalog.categories.map((category) => category.id),
     EXPECTED_CATEGORIES.map(([id]) => id),
@@ -42,8 +43,8 @@ test('九个分类按固定顺序排列，且计数正确', () => {
   }
 })
 
-test('items 共 2186 条且 id 全局唯一', () => {
-  assert.equal(catalog.items.length, 2186)
+test('items 共 2382 条且 id 全局唯一', () => {
+  assert.equal(catalog.items.length, 2382)
 
   const seen = new Set()
   for (const item of catalog.items) {
@@ -54,7 +55,7 @@ test('items 共 2186 条且 id 全局唯一', () => {
   }
 })
 
-test('每条 item 都带必需字段，分类在九个分类之内', () => {
+test('每条 item 都带必需字段，分类在十个分类之内', () => {
   for (const item of catalog.items) {
     assert.ok(typeof item.name === 'string' && item.name.trim().length > 0, `缺 name: ${item.id}`)
     assert.ok(typeof item.category === 'string' && item.category.length > 0, `缺 category: ${item.id}`)
@@ -100,8 +101,8 @@ test('子类计数之和等于分类计数，且覆盖 items 的子类', () => {
   }
 })
 
-test('neighbors 共 12 条，id 唯一且必填字段齐全', () => {
-  assert.equal(catalog.neighbors.length, 12)
+test('neighbors 共 18 条，id 唯一且必填字段齐全', () => {
+  assert.equal(catalog.neighbors.length, 18)
 
   const seen = new Set()
   for (const neighbor of catalog.neighbors) {
@@ -114,10 +115,58 @@ test('neighbors 共 12 条，id 唯一且必填字段齐全', () => {
       typeof neighbor.name === 'string' && neighbor.name.trim().length > 0,
       `缺 name: ${neighbor.id}`,
     )
-    assert.ok(
-      typeof neighbor.avatar === 'string' && neighbor.avatar.length > 0,
-      `缺 avatar: ${neighbor.id}`,
-    )
+    assert.equal(typeof neighbor.avatar, 'string', `avatar 类型错误: ${neighbor.id}`)
     assert.ok(Array.isArray(neighbor.likes), `likes 应为数组: ${neighbor.id}`)
   }
+})
+
+test('1.0 升级同时保留旧条目，改名条目旧名可作搜索别名', () => {
+  const byName = new Map(catalog.items.map((item) => [item.name, item]))
+
+  assert.deepEqual(byName.get('金黄突额隆头鱼')?.aliases, ['黄金突额隆头鱼'])
+  assert.equal(byName.has('黄金突额隆头鱼'), false)
+  assert.deepEqual(byName.get('不知寒梅浴桶')?.aliases, ['不知寒梅浴盆'])
+  assert.deepEqual(byName.get('淡粉雏菊')?.aliases, ['香槟雏菊'])
+  assert.deepEqual(byName.get('草野帽子壁灯')?.aliases, ['原始野木壁灯'])
+  assert.match(byName.get('草野帽子壁灯')?.description ?? '', /云霞/)
+
+  // 旧条目与 1.0 首页之外的条目没有丢失。
+  assert.equal(catalog.items.filter((item) => item.category === '露卡果实').length, 23)
+  assert.equal(byName.get('普通短发')?.category, '发型')
+  assert.equal(byName.get('潮间曲留声机')?.category, '家具')
+  assert.equal(byName.get('鲜莓慕雪蛋糕')?.category, '菜肴')
+})
+
+test('别名不会与仍在使用的条目名称重复', () => {
+  const names = new Set(catalog.items.map((item) => item.name))
+  for (const item of catalog.items) {
+    for (const alias of item.aliases ?? []) {
+      assert.equal(names.has(alias), false, `${item.name} 的别名与现名重复：${alias}`)
+    }
+  }
+  const homeStew = catalog.items.find((item) => item.name === '家常什锦砂锅')
+  const rareStew = catalog.items.find((item) => item.name === '珍稀什锦砂锅')
+  assert.ok(homeStew && rareStew)
+  assert.equal(homeStew.aliases, undefined)
+  assert.equal(rareStew.aliases, undefined)
+})
+
+test('新增妆容分类、工具皮肤子类和新友邻', () => {
+  const makeup = catalog.categories.find((category) => category.id === '妆容')
+  assert.equal(makeup?.count, 33)
+  assert.deepEqual(
+    makeup.subcategories.map((sub) => sub.id).sort(),
+    ['眼睛', '眉毛', '面妆'].sort(),
+  )
+  assert.equal(
+    catalog.items.filter((item) => item.category === '服饰' && item.subcategory === '工具皮肤')
+      .length,
+    8,
+  )
+
+  const newNeighbors = ['图塔', '墨尔斯', '格连', '艾莎莎尼', '莫白', '鹊可']
+  for (const name of newNeighbors) {
+    assert.ok(catalog.neighbors.some((neighbor) => neighbor.name === name), `缺少新友邻：${name}`)
+  }
+  assert.equal(catalog.neighbors.find((neighbor) => neighbor.name === '图塔')?.avatar, '')
 })

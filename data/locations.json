@@ -1,6 +1,6 @@
 {
  "version": 1,
- "generatedAt": "2026-12-13T12:59:32.284Z",
+ "generatedAt": "2026-12-15T13:38:09.476Z",
  "sourceNote": "星屿逐岛产出整理自社区攻略站 mumu-petitplanet（2026-12 当前版本），岛屿名称采用现行版本译名；BWIKI 星屿产出页为测试版本记录，仅作交叉校验。",
  "sources": [
   {
@@ -7290,6 +7290,36 @@
     ]
    }
   },
+  "xinggu:41329": {
+   "regions": [
+    "沐雪季"
+   ],
+   "islands": [
+    {
+     "name": "雪涛屿",
+     "zone": "h84",
+     "zoneName": "沐雪季",
+     "code": "H84"
+    },
+    {
+     "name": "路之屿",
+     "zone": "h84",
+     "zoneName": "沐雪季",
+     "code": "H84"
+    }
+   ],
+   "appearance": {
+    "seasons": [
+     "全年"
+    ],
+    "times": [
+     "全天"
+    ],
+    "weathers": [
+     "任意天气"
+    ]
+   }
+  },
   "xinggu:41318": {
    "regions": [
     "沐雪季"
@@ -9926,21 +9956,6 @@
     "seasons": [
      "春季",
      "夏季"
-    ],
-    "times": [
-     "全天"
-    ],
-    "weathers": [
-     "任意天气"
-    ]
-   }
-  },
-  "xinggu:41329": {
-   "regions": [],
-   "islands": [],
-   "appearance": {
-    "seasons": [
-     "全年"
     ],
     "times": [
      "全天"

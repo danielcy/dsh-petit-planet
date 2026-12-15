@@ -11,7 +11,7 @@ import { categorySummary, resolveEntry, searchCatalog } from '../shared/codex-se
 import { log as hostLog } from './log.js'
 
 const SOURCE_NOTE = '数据来自社区整理的星布谷地图鉴快照，不是官方实时数据。'
-const RECIPE_SOURCE_NOTE = 'BWIKI 公测图鉴（社区整理），不是官方实时数据。'
+const RECIPE_SOURCE_NOTE = 'BWIKI / planet_wiki 1.0 公测图鉴（社区整理），不是官方实时数据。'
 
 /** @param {unknown} value */
 function oneLine(value) {
@@ -53,7 +53,11 @@ function renderEntry(entry) {
     const likes = Array.isArray(entry.likes) ? entry.likes.map((like) => like?.name).filter(Boolean) : []
     if (likes.length) lines.push(`喜欢：${likes.join('、')}`)
     if (entry.giftGuide && typeof entry.giftGuide === 'object') {
-      const guide = Object.entries(entry.giftGuide).map(([key, value]) => `${key} ${oneLine(value)}`).join('；')
+      const guide = Object.entries(entry.giftGuide)
+        .map(([key, value]) => [key, oneLine(value)])
+        .filter(([, value]) => value !== '')
+        .map(([key, value]) => `${key} ${value}`)
+        .join('；')
       if (guide) lines.push(`礼物指南：${guide}`)
     }
     lines.push(SOURCE_NOTE)
@@ -131,7 +135,7 @@ export function createCodexTools({ store, log = hostLog }) {
     name: 'planet_codex_search',
     description:
       '查询《星布谷地》游戏百科图鉴，返回匹配条目（名称、分类、品质、简介）。'
-      + '凡是用户问到星布谷地里的动物、植物、菜肴、家具、服饰、发型、露卡果实、杂物或友邻（NPC）时，'
+      + '凡是用户问到星布谷地里的动物、植物、菜肴、家具、服饰、妆容、发型、露卡果实、杂物或友邻（NPC）时，'
       + '都应先用这个工具查证再回答，不要凭印象编造。'
       + '菜肴可按烹饪原料反查（搜「水果」能命中用水果的菜），也能用旧名别名搜到改名后的菜。'
       + '可按关键词、分类或子类过滤；需要某条的完整资料再用 planet_codex_entry。',
@@ -139,7 +143,7 @@ export function createCodexTools({ store, log = hostLog }) {
       type: 'object',
       properties: {
         query: { type: 'string', description: '关键词，如「绵朵莉」「苹果」「水生」；菜肴可搜原料或旧名，如「水果」。可留空只按分类浏览。' },
-        category: { type: 'string', description: '分类名或 id：家具、服饰、生物、植物、菜肴、发型、露卡果实、杂物、友邻。' },
+        category: { type: 'string', description: '分类名或 id：家具、服饰、妆容、发型、生物、植物、菜肴、露卡果实、杂物、友邻。' },
         subcategory: { type: 'string', description: '子类名，如「水生」「功能家具」。' },
         limit: { type: 'integer', description: '返回条数，1-20，默认 6。' },
         offset: { type: 'integer', description: '分页偏移，默认 0。' },
@@ -243,7 +247,12 @@ export function createCodexTools({ store, log = hostLog }) {
       const total = summary.reduce((sum, item) => sum + (Number(item.count) || 0), 0)
       const lines = [
         `星布谷地图鉴：${summary.length} 个分类，约 ${total} 条（快照版本 ${data.version ?? '未知'}${data.generatedAt ? `，生成于 ${data.generatedAt}` : ''}）`,
-        ...summary.map((item) => `- ${item.name}（${item.count}）${item.subcategories.length ? `：${item.subcategories.join('、')}` : ''}`),
+        ...summary.map((item) => {
+          const subcategories = item.subcategories
+            .map((sub) => (typeof sub === 'string' ? sub : sub?.name))
+            .filter(Boolean)
+          return `- ${item.name}（${item.count}）${subcategories.length ? `：${subcategories.join('、')}` : ''}`
+        }),
         '用 planet_codex_search 按关键词或分类查条目。',
         SOURCE_NOTE,
       ]

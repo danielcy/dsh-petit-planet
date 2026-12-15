@@ -5,7 +5,7 @@
  * Inputs
  *   data/growth.source.json  family -> source type / maturity days / stage set
  *   data/flowers.json        93 花色 with tier (base / blue / purple / gold)
- *   data/catalog.json        2186 entries; flower entries are the picked item
+ *   data/catalog.json        2382 entries; flower entries are the picked item
  *
  * Output
  *   data/growth.json         { entries: { [catalogId]: FlowerGrowth } }
