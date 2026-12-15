@@ -21,6 +21,36 @@ export const name = PLUGIN_ID
 export const inject = ['webServer', 'credentials', 'tools']
 
 /**
+ * Schedule the workspace startup preparation without awaiting it.
+ *
+ * The host lifecycle must never see this promise: neither a synchronous throw
+ * nor a rejection may escape `apply`, and a slow `ensure()` may not delay the
+ * remaining registrations. Failures are only logged here and are surfaced to
+ * the user later through `GET /assistant/state`.
+ *
+ * @param {{ ensure: () => unknown } | null | undefined} workspace
+ * @param {{ error: (event: string, fields?: Record<string, unknown>) => void }} [logger]
+ * @returns {boolean} whether `ensure()` was invoked at all
+ */
+export function scheduleAssistantEnsure(workspace, logger = log) {
+  const reportDispatchFailure = (error) => {
+    logger.error('assistant.ensure.dispatch.failed', {
+      message: error instanceof Error ? error.message : String(error),
+    })
+  }
+
+  let ensureScheduled = false
+  try {
+    const pending = workspace.ensure()
+    ensureScheduled = true
+    if (typeof pending?.catch === 'function') void pending.catch(reportDispatchFailure)
+  } catch (error) {
+    reportDispatchFailure(error)
+  }
+  return ensureScheduled
+}
+
+/**
  * @param {import('@deepseek-ai/cordis').Context} ctx
  */
 export function apply(ctx) {
@@ -72,22 +102,9 @@ export function apply(ctx) {
     entries: fishing ? countEntries(fishing) : 0,
   })
 
-  // Startup preparation is intentionally fire-and-forget: it must neither be
-  // awaited by `apply` nor reject into the host lifecycle. A failure is only
-  // logged and surfaced later through `/assistant/state`.
-  const reportDispatchFailure = (error) => {
-    log.error('assistant.ensure.dispatch.failed', {
-      message: error instanceof Error ? error.message : String(error),
-    })
-  }
-  let ensureScheduled = false
-  try {
-    const pending = assistantWorkspace.ensure()
-    ensureScheduled = true
-    if (typeof pending?.catch === 'function') void pending.catch(reportDispatchFailure)
-  } catch (error) {
-    reportDispatchFailure(error)
-  }
+  // Startup preparation is intentionally fire-and-forget; see the helper for
+  // the invariants it protects.
+  const ensureScheduled = scheduleAssistantEnsure(assistantWorkspace, log)
   log.info('assistant.wiring', {
     routes: ASSISTANT_API_ROUTES,
     workspace: Boolean(assistantWorkspace),

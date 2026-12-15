@@ -1,6 +1,6 @@
 # PRD：谷地助理工作区
 
-Status: needs-triage
+Status: implemented
 Feature-Slug: petit-planet-assistant-workspace
 
 ## Problem Statement

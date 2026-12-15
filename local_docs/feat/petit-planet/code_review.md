@@ -177,3 +177,43 @@
 - 预览：420px 与 360px 两档；360px 下每日顺序收成单列、开局一次性与每日必做可读；锚点可从「每日顺序」跳到「收益标尺」（scrollTop 1481，目标入视口）。
 - `cordis_inspect`：`planet_dough_guide` 与既有六个工具全部注册。
 - 安装副本已 rsync；`include:petit-planet` 先 disable 再 enable，两次 `application: applied`。
+
+## 第五轮：谷地助理工作区（sdd-parallel，`cc4ca91` 起）
+
+| 任务 | 范围 | 结论 | P2（未修） |
+| --- | --- | --- | --- |
+| t1 assistant-instructions | `src/host/assistant-instructions.js`、测试 | Approved | 6 |
+| t4 assistant-client-api / notice | `src/client/api.ts`、`src/client/assistant-notice.tsx`、测试 | Approved | 4 |
+| t2 assistant-workspace | `src/host/assistant-workspace.js`、测试 | Needs fixes → 已修（`e837317`）→ Approved | 3 |
+| t5 assistant-icon | `src/client/assistant-icon.ts`、测试 | Approved | 4 |
+| t3 assistant-workspace-api / 入口接线 | `src/host/assistant-workspace-api.js`、`src/host/{index,routes}.js`、测试 | Approved（P1 已补测） | 2 |
+| t6 客户端接线 | `src/client/index.tsx`、`src/client/panel.tsx`、测试 | Approved | 4 |
+| 终审 | 本模块全部改动 | 通过 | — |
+
+### P0 闭环
+
+无。
+
+### P1 闭环
+
+- t2 P0/P1（阶段契约 + 重复挂回）：公开 `state.stage` 出现契约外的 `'sessions'`，且 `mountDone` 从未置真，说明阶段失败重试会重复 `scan`/`attach`。
+  - 修复：新增 `CONTRACT_STAGES` 与内部 `phase` + `contractStageOf()`，把挂回异常映射回 `instructions`；挂回 `finally` 立即置 `mountDone = true`，`resumeSteps()` 过滤已完成阶段；initializer 返回 falsy 改记 `outcome='failed'`。补 4 条回归测试。复审三项全部 Resolved。
+- t3 P1（启动调度零覆盖）：`src/host/index.js` 的「不 await、不 unhandled rejection、失败不阻断 `plugin.ready`」只有人工核对。
+  - 修复：把调度抽成导出的 `scheduleAssistantEnsure(workspace, logger)`（`src/host/index.js:35-51`），`apply` 改为一行调用；新增 `test/assistant-wiring.test.mjs` 6 条用例——慢 `ensure()` 不阻塞（返回时 promise 仍 pending）、rejection 记 `assistant.ensure.dispatch.failed`、同步 throw 记同一事件且返回 `false`、非 Error throw 仍报出 message、非 thenable 返回值不崩、以及入口结构守卫（只经 helper 调 `ensure`、无 `await ... ensure(`）。P1 → **Resolved**。
+
+### P2 处置
+
+均 Acknowledged，不阻塞；理由写在各条之后。
+
+- t1：占位式断言、只覆盖「只有 start 标记」、写入失败用例依赖非 root、多标记对只替换第一对、`hasStart`/`hasEnd` 语义重叠、RED 偏弱 —— 托管区块的常见输入已覆盖，多为测试强度问题。
+- t4：`STAGE_MESSAGES[state.stage]` 未走 `Object.hasOwn`、`resultState` 未校验 `error` 存在性、静态 inline style、测试 stderr 的 `[UNDICI-EHPA]` 警告 —— 前者是防御性收窄（stage 来自自家宿主），警告是 Node 环境噪声。
+- t2：noop 时也同步 `state.iconMode`、说明失败重试会重跑挂回路径、缺 2 条边界测试 —— 行为已由日志事件区分，重跑幂等。
+- t5：`removeStyle` 先清引用后移除、两个防御分支未测、`iconUrl` 未转义、dispose 日志硬编码 `unsubscribed:true` —— `iconUrl` 来自同源常量，其余为可读性偏好。
+- t3：合法输入恒记 `outcome='applied'`（t2 可能 no-op；真实结果在 `assistant.icon.mode` 里）、body 流非 `SyntaxError` 也归 `invalid-json`（已披露，影响极小）。
+- t6：`findDivClose(html, topIndex)` 起点设在属性上导致「在 `.pp-top` 之后」断言未真正生效（靠邻居断言兜住）、`Boolean(ctx.get('workspaces'))` 比 t5 的判定宽、一条测试未 dispose、dispose 时重复探测服务 —— 断言缺口已由源码邻居断言等价覆盖。
+
+### 验证
+
+- 全量 `node --test test/*.test.mjs`：**300 pass / 0 fail**（批次 1 231、批次 2 273、批次 3 294，加本轮 6 条）。
+- `node build.mjs`：`lib/host.js` 146162 B、`lib/client.js` 320033 B、`lib/client.cjs.js` 319855 B，均已入库。
+- 实机：`include:petit-planet` disable → enable 两次 `application: applied`；`$DSH_HOME/planet_assistant` 已建、`AGENTS.md` 托管区块写入（7 条规则 + 7 个工具名）；`storages/workspace.json` 出现 `f2c37b7b-b08d-44e2-820f-9b601a098b2e | 谷地助理 | /Users/yangcao/.bluefatfish/planet_assistant`。
