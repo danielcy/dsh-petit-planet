@@ -8,6 +8,7 @@ import { readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { createAssistantWorkspaceApi } from './assistant-workspace-api.js'
 import { bindWithCookie } from './binding.js'
 import { createCatalogStore } from './catalog.js'
 import { countEntries, createFishingStore } from './fishing-store.js'
@@ -111,11 +112,17 @@ async function readJsonBody(req) {
  *   fishingStore?: ReturnType<typeof createFishingStore>,
  *   moneyFile?: string | URL,
  *   moneyStore?: ReturnType<typeof createMoneyStore>,
+ *   assistantWorkspace?: { getState: () => object, ensure: () => Promise<object>, setIconMode: (mode: 'css' | 'emoji') => Promise<object> },
  *   log?: {info: Function, warn: Function, error: Function},
  * }} runtime
  */
 export function createApiHandler(ctx, runtime) {
   const handlerLog = runtime.log ?? log
+  // Optional: only mounted when the host entry created the state machine, so
+  // every existing caller keeps the exact old routing table.
+  const assistantApi = runtime.assistantWorkspace
+    ? createAssistantWorkspaceApi({ workspace: runtime.assistantWorkspace, log: handlerLog })
+    : null
   const passport = runtime.passport ?? createPassport({ deviceId: runtime.deviceId, log })
   const catalogStore =
     runtime.catalogStore ?? createCatalogStore({ filePath: runtime.catalogFile, log: handlerLog })
@@ -326,6 +333,8 @@ export function createApiHandler(ctx, runtime) {
         sendJson(res, 200, { ok: true, archive })
         return true
       }
+
+      if (assistantApi && await assistantApi(route, req, res)) return true
 
       sendJson(res, 404, { ok: false, error: { kind: 'server', message: `未知接口 ${route}` } })
       return true
