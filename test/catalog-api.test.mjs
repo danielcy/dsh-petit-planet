@@ -17,6 +17,7 @@ const CATALOG_URL = `${ROUTE_PREFIX}/catalog`
 const CATALOG_PATH = new URL('../data/catalog.json', import.meta.url)
 const LOCATIONS_PATH = new URL('../data/locations.json', import.meta.url)
 const GROWTH_PATH = new URL('../data/growth.json', import.meta.url)
+const RECIPES_PATH = new URL('../data/recipes.json', import.meta.url)
 
 function createReq({ method = 'GET', url = CATALOG_URL, headers = {} } = {}) {
   return { method, url, headers }
@@ -76,7 +77,11 @@ test('GET /catalog 返回 200、完整快照与可缓存头', async () => {
   const { size } = await stat(CATALOG_PATH)
   const { size: locationsSize } = await stat(LOCATIONS_PATH)
   const { size: growthSize } = await stat(GROWTH_PATH)
-  assert.equal(res.getHeader('etag'), `"pp-catalog-1-${size}-${locationsSize}-g${growthSize}"`)
+  const { size: recipesSize } = await stat(RECIPES_PATH)
+  assert.equal(
+    res.getHeader('etag'),
+    `"pp-catalog-1-${size}-${locationsSize}-g${growthSize}-r${recipesSize}"`,
+  )
 
   const body = JSON.parse(res.body)
   assert.equal(body.ok, true)
@@ -91,11 +96,12 @@ test('GET /catalog 返回 200、完整快照与可缓存头', async () => {
   assert.equal(done?.fields.bytes, size)
   assert.equal(done?.fields.items, 2186)
   assert.equal(done?.fields.locations, 390)
+  assert.equal(done?.fields.recipes, 121)
   assert.ok(Number.isInteger(done?.fields.ms) && done.fields.ms >= 0)
 
   const served = collector.events.find((event) => event.event === 'catalog.served')
   assert.deepEqual(served?.fields, {
-    etag: `"pp-catalog-1-${size}-${locationsSize}-g${growthSize}"`,
+    etag: `"pp-catalog-1-${size}-${locationsSize}-g${growthSize}-r${recipesSize}"`,
     items: 2186,
   })
 
@@ -109,6 +115,7 @@ test('GET /catalog 返回 200、完整快照与可缓存头', async () => {
   assert.match(gated?.locations?.condition?.badge ?? '', /丰饶之屿/)
   assert.equal(body.catalog.locationsNote.includes('社区整理'), true)
   assert.equal(typeof body.catalog.growthNote, 'string')
+  assert.equal(body.catalog.recipesNote.includes('BWIKI'), true)
   const lily = body.catalog.items.find((item) => item.name === '白百合')
   assert.equal(lily?.growth?.familyName, '百合')
   assert.equal(lily?.growth?.maturityDays, 2)

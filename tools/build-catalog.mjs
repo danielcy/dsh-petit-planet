@@ -37,6 +37,17 @@ const EXPECTED_COUNTS = new Map([
   ['杂物', 16],
 ])
 
+// 三测旧名 → 公测名。Planet-Plugin 的 data-full 快照里这 5 道菜用的还是旧
+// 名字；BWIKI 公测图鉴与同源的 recipes 数据在这 5 处完全一致地给出了公测名。
+// 旧名不丢，写进 items[].aliases 供搜索命中。
+const NAME_OVERRIDES = new Map([
+  ['梦幻鲜风龙虾锅', '鲜风龙虾锅'],
+  ['水果烤虾拼盘', '梦幻水果烤虾拼盘'],
+  ['恬恬莓米酿', '恬恬米果酿'],
+  ['甜瓜花茶', '甜瓜珍色花茶'],
+  ['菠香烤鱼串', '菠香煨鱼串'],
+])
+
 // The 12 shipped neighbors get readable, stable slugs. Unknown names fall back
 // to a deterministic hash suffix so the rule never depends on a pinyin library.
 const NEIGHBOR_SLUGS = new Map([
@@ -149,11 +160,12 @@ const normalizeItems = (rawItems) => {
       continue
     }
 
-    const name = asString(raw.name).trim()
-    if (!name) {
+    const rawName = asString(raw.name).trim()
+    if (!rawName) {
       dropped.push({ id, reason: 'missing-name' })
       continue
     }
+    const name = NAME_OVERRIDES.get(rawName) ?? rawName
 
     const category = asString(raw.category).trim()
     if (!category) {
@@ -164,6 +176,7 @@ const normalizeItems = (rawItems) => {
     items.push({
       id,
       name,
+      ...(name === rawName ? {} : { aliases: [rawName] }),
       category,
       subcategory: asString(raw.subcategory).trim(),
       quality: asString(raw.quality),

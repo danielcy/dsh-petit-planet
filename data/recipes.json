@@ -1,0 +1,2971 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-15T12:35:57.409Z",
+  "note": "星布谷地公测（2026-12）社区整理的 BWIKI 图鉴快照，不是官方实时数据。",
+  "source": {
+    "name": "BWIKI「星布谷地」图鉴 / 烹饪",
+    "url": "https://wiki.biligame.com/xbgd/%E5%9B%BE%E9%89%B4/%E7%83%B9%E9%A5%AA",
+    "fetchedAt": "2026-12-15"
+  },
+  "stats": {
+    "entries": 121,
+    "withRecipe": 113,
+    "slots": 299,
+    "withStamina": 121,
+    "withEffect": 76,
+    "withRecipeSource": 15
+  },
+  "entries": {
+    "xinggu:2010323": {
+      "slots": [
+        {
+          "text": "小麦",
+          "quality": null,
+          "names": [
+            "小麦"
+          ]
+        },
+        {
+          "text": "紫色水果",
+          "quality": "紫色",
+          "names": [
+            "水果"
+          ]
+        }
+      ],
+      "stamina": 80,
+      "effect": "快乐传递 二阶",
+      "recipeSource": "缇卡友邻事件获得"
+    },
+    "xinggu:2010098": {
+      "slots": [
+        {
+          "text": "紫色小麦",
+          "quality": "紫色",
+          "names": [
+            "小麦"
+          ]
+        },
+        {
+          "text": "绿色水果",
+          "quality": "绿色",
+          "names": [
+            "水果"
+          ]
+        }
+      ],
+      "stamina": 80,
+      "effect": "快速翻土 一阶",
+      "recipeSource": "友邻特别玩法获得"
+    },
+    "xinggu:2010302": {
+      "slots": [
+        {
+          "text": "鱼",
+          "quality": null,
+          "names": [
+            "鱼"
+          ]
+        },
+        {
+          "text": "菠萝",
+          "quality": null,
+          "names": [
+            "菠萝"
+          ]
+        }
+      ],
+      "stamina": 45,
+      "effect": null,
+      "recipeSource": null
+    },
+    "xinggu:2010312": {
+      "slots": [
+        {
+          "text": "奶",
+          "quality": null,
+          "names": [
+            "奶"
+          ]
+        },
+        {
+          "text": "小麦",
+          "quality": null,
+          "names": [
+            "小麦"
+          ]
+        },
+        {
+          "text": "草莓",
+          "quality": null,
+          "names": [
+            "草莓"
+          ]
+        }
+      ],
+      "stamina": 50,
+      "effect": "快乐传递 一阶",
+      "recipeSource": null
+    },
+    "xinggu:2010110": {
+      "slots": [
+        {
+          "text": "紫色水果",
+          "quality": "紫色",
+          "names": [
+            "水果"
+          ]
+        },
+        {
+          "text": "贝类",
+          "quality": null,
+          "names": [
+            "贝类"
+          ]
+        }
+      ],
+      "stamina": 90,
+      "effect": "快速翻土 二阶",
+      "recipeSource": "完成友邻事件"
+    },
+    "xinggu:2010029": {
+      "slots": [
+        {
+          "text": "蔬菜",
+          "quality": null,
+          "names": [
+            "蔬菜"
+          ]
+        },
+        {
+          "text": "蔬菜",
+          "quality": null,
+          "names": [
+            "蔬菜"
+          ]
+        }
+      ],
+      "stamina": 40,
+      "effect": "大力播洒 一阶",
+      "recipeSource": null
+    },
+    "xinggu:2010036": {
+      "slots": [
+        {
+          "text": "蟹",
+          "quality": null,
+          "names": [
+            "蟹"
+          ]
+        },
+        {
+          "text": "贝类",
+          "quality": null,
+          "names": [
+            "贝类"
+          ]
+        }
+      ],
+      "stamina": 45,
+      "effect": null,
+      "recipeSource": null
+    },
+    "xinggu:2010097": {
+      "slots": [
+        {
+          "text": "紫色小麦",
+          "quality": "紫色",
+          "names": [
+            "小麦"
+          ]
+        },
+        {
+          "text": "黄色水果",
+          "quality": "黄色",
+          "names": [
+            "水果"
+          ]
+        }
+      ],
+      "stamina": 80,
+      "effect": "大力播洒 一阶",
+      "recipeSource": "友邻特别玩法获得"
+    },
+    "xinggu:2010311": {
+      "slots": [
+        {
+          "text": "水果",
+          "quality": null,
+          "names": [
+            "水果"
+          ]
+        },
+        {
+          "text": "水果",
+          "quality": null,
+          "names": [
+            "水果"
+          ]
+        }
+      ],
+      "stamina": 30,
+      "effect": null,
+      "recipeSource": null
+    },
+    "xinggu:2010040": {
+      "slots": [
+        {
+          "text": "紫色海胆",
+          "quality": "紫色",
+          "names": [
+            "海胆"
+          ]
+        },
+        {
+          "text": "蟹",
+          "quality": null,
+          "names": [
+            "蟹"
+          ]
+        },
+        {
+          "text": "蛋",
+          "quality": null,
+          "names": [
+            "蛋"
+          ]
+        }
+      ],
+      "stamina": 70,
+      "effect": "轻盈潜行 一阶",
+      "recipeSource": null
+    },
+    "xinggu:2010075": {
+      "slots": [
+        {
+          "text": "土豆",
+          "quality": null,
+          "names": [
+            "土豆"
+          ]
+        },
+        {
+          "text": "紫色茄子",
+          "quality": "紫色",
+          "names": [
+            "茄子"
+          ]
+        },
+        {
+          "text": "辣椒",
+          "quality": null,
+          "names": [
+            "辣椒"
+          ]
+        }
+      ],
+      "stamina": 80,
+      "effect": "大力播洒 一阶",
+      "recipeSource": "鹤玉友邻事件获得"
+    },
+    "xinggu:2010059": {
+      "slots": [
+        {
+          "text": "蘑菇",
+          "quality": null,
+          "names": [
+            "蘑菇"
+          ]
+        },
+        {
+          "text": "竹笋",
+          "quality": null,
+          "names": [
+            "竹笋"
+          ]
+        },
+        {
+          "text": "紫色蔬菜",
+          "quality": "紫色",
+          "names": [
+            "蔬菜"
+          ]
+        }
+      ],
+      "stamina": 80,
+      "effect": "大力播洒 一阶",
+      "recipeSource": "多杰朗友邻事件获得"
+    },
+    "xinggu:2010057": {
+      "slots": [
+        {
+          "text": "紫色稻米",
+          "quality": "紫色",
+          "names": [
+            "稻米"
+          ]
+        },
+        {
+          "text": "水果",
+          "quality": null,
+          "names": [
+            "水果"
+          ]
+        }
+      ],
+      "stamina": 80,
+      "effect": "大力敲伐 一阶",
+      "recipeSource": "伊佐奇友邻事件获得"
+    },
+    "xinggu:2010109": {
+      "slots": [
+        {
+          "text": "红色水果",
+          "quality": "红色",
+          "names": [
+            "水果"
+          ]
+        },
+        {
+          "text": "绿色蔬菜",
+          "quality": "绿色",
+          "names": [
+            "蔬菜"
+          ]
+        },
+        {
+          "text": "黄色水果",
+          "quality": "黄色",
+          "names": [
+            "水果"
+          ]
+        }
+      ],
+      "stamina": 50,
+      "effect": null,
+      "recipeSource": null
+    },
+    "xinggu:2010044": {
+      "slots": [
+        {
+          "text": "黄色水果",
+          "quality": "黄色",
+          "names": [
+            "水果"
+          ]
+        },
+        {
+          "text": "绿色水果",
+          "quality": "绿色",
+          "names": [
+            "水果"
+          ]
+        },
+        {
+          "text": "红色水果",
+          "quality": "红色",
+          "names": [
+            "水果"
+          ]
+        },
+        {
+          "text": "紫色谷物",
+          "quality": "紫色",
+          "names": [
+            "谷物"
+          ]
+        }
+      ],
+      "stamina": 110,
+      "effect": "快乐传递 二阶",
+      "recipeSource": null
+    },
+    "xinggu:2010032": {
+      "slots": [
+        {
+          "text": "番茄",
+          "quality": null,
+          "names": [
+            "番茄"
+          ]
+        },
+        {
+          "text": "龙虾",
+          "quality": null,
+          "names": [
+            "龙虾"
+          ]
+        }
+      ],
+      "stamina": 40,
+      "effect": "大力播洒 一阶",
+      "recipeSource": null
+    },
+    "xinggu:2010303": {
+      "slots": [
+        {
+          "text": "番茄",
+          "quality": null,
+          "names": [
+            "番茄"
+          ]
+        },
+        {
+          "text": "鱼",
+          "quality": null,
+          "names": [
+            "鱼"
+          ]
+        },
+        {
+          "text": "小麦",
+          "quality": null,
+          "names": [
+            "小麦"
+          ]
+        }
+      ],
+      "stamina": 60,
+      "effect": "钓鱼之力 一阶",
+      "recipeSource": null
+    },
+    "xinggu:2010061": {
+      "slots": [
+        {
+          "text": "紫色番茄",
+          "quality": "紫色",
+          "names": [
+            "番茄"
+          ]
+        },
+        {
+          "text": "竹笋",
+          "quality": null,
+          "names": [
+            "竹笋"
+          ]
+        },
+        {
+          "text": "土豆",
+          "quality": null,
+          "names": [
+            "土豆"
+          ]
+        }
+      ],
+      "stamina": 70,
+      "effect": "快速翻土 一阶",
+      "recipeSource": null
+    },
+    "xinggu:2010026": {
+      "slots": [
+        {
+          "text": "水果",
+          "quality": null,
+          "names": [
+            "水果"
+          ]
+        },
+        {
+          "text": "水果",
+          "quality": null,
+          "names": [
+            "水果"
+          ]
+        }
+      ],
+      "stamina": 30,
+      "effect": null,
+      "recipeSource": null
+    },
+    "xinggu:2010108": {
+      "slots": [
+        {
+          "text": "稻米",
+          "quality": null,
+          "names": [
+            "稻米"
+          ]
+        },
+        {
+          "text": "蔬菜",
+          "quality": null,
+          "names": [
+            "蔬菜"
+          ]
+        }
+      ],
+      "stamina": 35,
+      "effect": null,
+      "recipeSource": null
+    },
+    "xinggu:2010030": {
+      "slots": [
+        {
+          "text": "谷物",
+          "quality": null,
+          "names": [
+            "谷物"
+          ]
+        },
+        {
+          "text": "谷物",
+          "quality": null,
+          "names": [
+            "谷物"
+          ]
+        }
+      ],
+      "stamina": 40,
+      "effect": "大力敲伐 一阶",
+      "recipeSource": null
+    },
+    "xinggu:2010033": {
+      "slots": [
+        {
+          "text": "水果",
+          "quality": null,
+          "names": [
+            "水果"
+          ]
+        },
+        {
+          "text": "黄瓜",
+          "quality": null,
+          "names": [
+            "黄瓜"
+          ]
+        },
+        {
+          "text": "胡萝卜",
+          "quality": null,
+          "names": [
+            "胡萝卜"
+          ]
+        }
+      ],
+      "stamina": 60,
+      "effect": null,
+      "recipeSource": null
+    },
+    "xinggu:2010300": {
+      "slots": [
+        {
+          "text": "水果",
+          "quality": null,
+          "names": [
+            "水果"
+          ]
+        },
+        {
+          "text": "紫色鱼",
+          "quality": "紫色",
+          "names": [
+            "鱼"
+          ]
+        }
+      ],
+      "stamina": 70,
+      "effect": "钓鱼之力 一阶",
+      "recipeSource": null
+    },
+    "xinggu:2010049": {
+      "slots": [
+        {
+          "text": "水果",
+          "quality": null,
+          "names": [
+            "水果"
+          ]
+        },
+        {
+          "text": "紫色鱼",
+          "quality": "紫色",
+          "names": [
+            "鱼"
+          ]
+        }
+      ],
+      "stamina": 70,
+      "effect": "钓鱼之力 一阶",
+      "recipeSource": null
+    },
+    "xinggu:2010053": {
+      "slots": [
+        {
+          "text": "鱼",
+          "quality": null,
+          "names": [
+            "鱼"
+          ]
+        },
+        {
+          "text": "谷物",
+          "quality": null,
+          "names": [
+            "谷物"
+          ]
+        },
+        {
+          "text": "紫色虾",
+          "quality": "紫色",
+          "names": [
+            "虾"
+          ]
+        }
+      ],
+      "stamina": 80,
+      "effect": "钓鱼之力 一阶",
+      "recipeSource": null
+    },
+    "xinggu:2010307": {
+      "slots": [
+        {
+          "text": "紫色海鲜",
+          "quality": "紫色",
+          "names": [
+            "海鲜"
+          ]
+        },
+        {
+          "text": "水果",
+          "quality": null,
+          "names": [
+            "水果"
+          ]
+        },
+        {
+          "text": "肉",
+          "quality": null,
+          "names": [
+            "肉"
+          ]
+        }
+      ],
+      "stamina": 70,
+      "effect": "轻盈潜行 一阶",
+      "recipeSource": null
+    },
+    "xinggu:2010076": {
+      "slots": [
+        {
+          "text": "海胆",
+          "quality": null,
+          "names": [
+            "海胆"
+          ]
+        },
+        {
+          "text": "龙虾",
+          "quality": null,
+          "names": [
+            "龙虾"
+          ]
+        }
+      ],
+      "stamina": 40,
+      "effect": null,
+      "recipeSource": null
+    },
+    "xinggu:2010309": {
+      "slots": [
+        {
+          "text": "紫色海鲜",
+          "quality": "紫色",
+          "names": [
+            "海鲜"
+          ]
+        },
+        {
+          "text": "谷物",
+          "quality": null,
+          "names": [
+            "谷物"
+          ]
+        }
+      ],
+      "stamina": 70,
+      "effect": "轻盈潜行 一阶",
+      "recipeSource": null
+    },
+    "xinggu:2010501": {
+      "slots": [
+        {
+          "text": "紫色海鲜",
+          "quality": "紫色",
+          "names": [
+            "海鲜"
+          ]
+        },
+        {
+          "text": "小麦",
+          "quality": null,
+          "names": [
+            "小麦"
+          ]
+        }
+      ],
+      "stamina": 70,
+      "effect": "轻盈潜行 一阶",
+      "recipeSource": null
+    },
+    "xinggu:2010042": {
+      "slots": [
+        {
+          "text": "海鲜",
+          "quality": null,
+          "names": [
+            "海鲜"
+          ]
+        },
+        {
+          "text": "谷物",
+          "quality": null,
+          "names": [
+            "谷物"
+          ]
+        }
+      ],
+      "stamina": 45,
+      "effect": null,
+      "recipeSource": null
+    },
+    "xinggu:2010107": {
+      "slots": [
+        {
+          "text": "稻米",
+          "quality": null,
+          "names": [
+            "稻米"
+          ]
+        },
+        {
+          "text": "苹果",
+          "quality": null,
+          "names": [
+            "苹果"
+          ]
+        },
+        {
+          "text": "李子",
+          "quality": null,
+          "names": [
+            "李子"
+          ]
+        }
+      ],
+      "stamina": 50,
+      "effect": null,
+      "recipeSource": null
+    },
+    "xinggu:2010105": {
+      "slots": [
+        {
+          "text": "小麦",
+          "quality": null,
+          "names": [
+            "小麦"
+          ]
+        },
+        {
+          "text": "稻米",
+          "quality": null,
+          "names": [
+            "稻米"
+          ]
+        },
+        {
+          "text": "奶",
+          "quality": null,
+          "names": [
+            "奶"
+          ]
+        }
+      ],
+      "stamina": 45,
+      "effect": null,
+      "recipeSource": null
+    },
+    "xinggu:2010024": {
+      "slots": [
+        {
+          "text": "水果/鲜花",
+          "quality": null,
+          "names": [
+            "水果",
+            "鲜花"
+          ]
+        },
+        {
+          "text": "鲜花",
+          "quality": null,
+          "names": [
+            "鲜花"
+          ]
+        }
+      ],
+      "stamina": 30,
+      "effect": null,
+      "recipeSource": null
+    },
+    "xinggu:2010058": {
+      "slots": [
+        {
+          "text": "蘑菇",
+          "quality": null,
+          "names": [
+            "蘑菇"
+          ]
+        },
+        {
+          "text": "紫色海鲜",
+          "quality": "紫色",
+          "names": [
+            "海鲜"
+          ]
+        }
+      ],
+      "stamina": 90,
+      "effect": "大力敲伐 二阶",
+      "recipeSource": "热贝尔友邻事件获得"
+    },
+    "xinggu:2010326": {
+      "slots": [
+        {
+          "text": "紫色小麦",
+          "quality": "紫色",
+          "names": [
+            "小麦"
+          ]
+        },
+        {
+          "text": "红色水果",
+          "quality": "红色",
+          "names": [
+            "水果"
+          ]
+        }
+      ],
+      "stamina": 80,
+      "effect": "大力播洒 一阶",
+      "recipeSource": "蛮蛮友邻事件获得"
+    },
+    "xinggu:2010077": {
+      "slots": [
+        {
+          "text": "紫色胡萝卜",
+          "quality": "紫色",
+          "names": [
+            "胡萝卜"
+          ]
+        },
+        {
+          "text": "肉",
+          "quality": null,
+          "names": [
+            "肉"
+          ]
+        }
+      ],
+      "stamina": 50,
+      "effect": "大力敲伐 一阶",
+      "recipeSource": null
+    },
+    "xinggu:2010048": {
+      "slots": [
+        {
+          "text": "紫色甜瓜",
+          "quality": "紫色",
+          "names": [
+            "甜瓜"
+          ]
+        },
+        {
+          "text": "小麦",
+          "quality": null,
+          "names": [
+            "小麦"
+          ]
+        },
+        {
+          "text": "鲜花",
+          "quality": null,
+          "names": [
+            "鲜花"
+          ]
+        }
+      ],
+      "stamina": 70,
+      "effect": "大力播洒 一阶",
+      "recipeSource": null
+    },
+    "xinggu:2010078": {
+      "slots": [
+        {
+          "text": "紫色茄子",
+          "quality": "紫色",
+          "names": [
+            "茄子"
+          ]
+        },
+        {
+          "text": "辣椒",
+          "quality": null,
+          "names": [
+            "辣椒"
+          ]
+        },
+        {
+          "text": "稻米",
+          "quality": null,
+          "names": [
+            "稻米"
+          ]
+        }
+      ],
+      "stamina": 70,
+      "effect": "大力播洒 一阶",
+      "recipeSource": null
+    },
+    "xinggu:2010066": {
+      "slots": [
+        {
+          "text": "素菜/荤菜",
+          "quality": null,
+          "names": [
+            "素菜",
+            "荤菜"
+          ]
+        },
+        {
+          "text": "素菜/荤菜",
+          "quality": null,
+          "names": [
+            "素菜",
+            "荤菜"
+          ]
+        }
+      ],
+      "stamina": 30,
+      "effect": null,
+      "recipeSource": null
+    },
+    "xinggu:2040013": {
+      "slots": [
+        {
+          "text": "素菜/荤菜",
+          "quality": null,
+          "names": [
+            "素菜",
+            "荤菜"
+          ]
+        },
+        {
+          "text": "素菜/荤菜",
+          "quality": null,
+          "names": [
+            "素菜",
+            "荤菜"
+          ]
+        }
+      ],
+      "stamina": 30,
+      "effect": null,
+      "recipeSource": null
+    },
+    "xinggu:2040010": {
+      "slots": [
+        {
+          "text": "素菜/荤菜",
+          "quality": null,
+          "names": [
+            "素菜",
+            "荤菜"
+          ]
+        },
+        {
+          "text": "素菜/荤菜",
+          "quality": null,
+          "names": [
+            "素菜",
+            "荤菜"
+          ]
+        }
+      ],
+      "stamina": 30,
+      "effect": null,
+      "recipeSource": null
+    },
+    "xinggu:2010045": {
+      "slots": [
+        {
+          "text": "紫色淡水鱼",
+          "quality": "紫色",
+          "names": [
+            "淡水鱼"
+          ]
+        },
+        {
+          "text": "稻米",
+          "quality": null,
+          "names": [
+            "稻米"
+          ]
+        },
+        {
+          "text": "蔬菜",
+          "quality": null,
+          "names": [
+            "蔬菜"
+          ]
+        }
+      ],
+      "stamina": 90,
+      "effect": "钓鱼之力 二阶",
+      "recipeSource": null
+    },
+    "xinggu:2010037": {
+      "slots": [
+        {
+          "text": "海鱼",
+          "quality": null,
+          "names": [
+            "海鱼"
+          ]
+        },
+        {
+          "text": "虾",
+          "quality": null,
+          "names": [
+            "虾"
+          ]
+        }
+      ],
+      "stamina": 40,
+      "effect": null,
+      "recipeSource": null
+    },
+    "xinggu:2010065": {
+      "slots": [
+        {
+          "text": "蘑菇",
+          "quality": null,
+          "names": [
+            "蘑菇"
+          ]
+        },
+        {
+          "text": "蘑菇",
+          "quality": null,
+          "names": [
+            "蘑菇"
+          ]
+        }
+      ],
+      "stamina": 30,
+      "effect": null,
+      "recipeSource": null
+    },
+    "xinggu:2010041": {
+      "slots": [
+        {
+          "text": "蘑菇",
+          "quality": null,
+          "names": [
+            "蘑菇"
+          ]
+        },
+        {
+          "text": "鱼",
+          "quality": null,
+          "names": [
+            "鱼"
+          ]
+        }
+      ],
+      "stamina": 40,
+      "effect": null,
+      "recipeSource": null
+    },
+    "xinggu:2010068": {
+      "slots": [
+        {
+          "text": "紫色荤菜",
+          "quality": "紫色",
+          "names": [
+            "荤菜"
+          ]
+        },
+        {
+          "text": "谷物",
+          "quality": null,
+          "names": [
+            "谷物"
+          ]
+        }
+      ],
+      "stamina": 90,
+      "effect": "快速翻土 二阶",
+      "recipeSource": "哈佩诺友邻事件获得"
+    },
+    "xinggu:2010318": {
+      "slots": [
+        {
+          "text": "稻米",
+          "quality": null,
+          "names": [
+            "稻米"
+          ]
+        },
+        {
+          "text": "奶",
+          "quality": null,
+          "names": [
+            "奶"
+          ]
+        }
+      ],
+      "stamina": 35,
+      "effect": "大力敲伐 一阶",
+      "recipeSource": null
+    },
+    "xinggu:2010502": {
+      "slots": [
+        {
+          "text": "水果",
+          "quality": null,
+          "names": [
+            "水果"
+          ]
+        },
+        {
+          "text": "辣椒",
+          "quality": null,
+          "names": [
+            "辣椒"
+          ]
+        },
+        {
+          "text": "紫色龙虾",
+          "quality": "紫色",
+          "names": [
+            "龙虾"
+          ]
+        }
+      ],
+      "stamina": 90,
+      "effect": "轻盈潜行 二阶",
+      "recipeSource": null
+    },
+    "xinggu:2010099": {
+      "slots": [
+        {
+          "text": "紫色小麦",
+          "quality": "紫色",
+          "names": [
+            "小麦"
+          ]
+        },
+        {
+          "text": "蓝色水果",
+          "quality": "蓝色",
+          "names": [
+            "水果"
+          ]
+        }
+      ],
+      "stamina": 80,
+      "effect": "大力播洒 一阶",
+      "recipeSource": "友邻特别玩法获得"
+    },
+    "xinggu:2010060": {
+      "slots": [
+        {
+          "text": "小麦",
+          "quality": null,
+          "names": [
+            "小麦"
+          ]
+        },
+        {
+          "text": "紫色水果",
+          "quality": "紫色",
+          "names": [
+            "水果"
+          ]
+        },
+        {
+          "text": "奶",
+          "quality": null,
+          "names": [
+            "奶"
+          ]
+        }
+      ],
+      "stamina": 80,
+      "effect": "大力敲伐 一阶",
+      "recipeSource": "完成友邻事件"
+    },
+    "xinggu:2010321": {
+      "slots": [
+        {
+          "text": "紫色鱼",
+          "quality": "紫色",
+          "names": [
+            "鱼"
+          ]
+        },
+        {
+          "text": "鱼",
+          "quality": null,
+          "names": [
+            "鱼"
+          ]
+        }
+      ],
+      "stamina": 90,
+      "effect": "钓鱼之力 二阶",
+      "recipeSource": "萨飞里友邻事件获得"
+    },
+    "xinggu:2010315": {
+      "slots": [
+        {
+          "text": "谷物",
+          "quality": null,
+          "names": [
+            "谷物"
+          ]
+        },
+        {
+          "text": "蛋",
+          "quality": null,
+          "names": [
+            "蛋"
+          ]
+        }
+      ],
+      "stamina": 35,
+      "effect": null,
+      "recipeSource": null
+    },
+    "xinggu:2010043": {
+      "slots": [
+        {
+          "text": "蘑菇",
+          "quality": null,
+          "names": [
+            "蘑菇"
+          ]
+        },
+        {
+          "text": "紫色玉米",
+          "quality": "紫色",
+          "names": [
+            "玉米"
+          ]
+        },
+        {
+          "text": "蔬菜",
+          "quality": null,
+          "names": [
+            "蔬菜"
+          ]
+        }
+      ],
+      "stamina": 70,
+      "effect": "快速翻土 一阶",
+      "recipeSource": null
+    },
+    "xinggu:2010101": {
+      "slots": [
+        {
+          "text": "紫色水果",
+          "quality": "紫色",
+          "names": [
+            "水果"
+          ]
+        },
+        {
+          "text": "小麦",
+          "quality": null,
+          "names": [
+            "小麦"
+          ]
+        },
+        {
+          "text": "奶",
+          "quality": null,
+          "names": [
+            "奶"
+          ]
+        }
+      ],
+      "stamina": 60,
+      "effect": "快乐传递 一阶",
+      "recipeSource": null
+    },
+    "xinggu:2010308": {
+      "slots": [
+        {
+          "text": "海鲜",
+          "quality": null,
+          "names": [
+            "海鲜"
+          ]
+        },
+        {
+          "text": "蔬菜",
+          "quality": null,
+          "names": [
+            "蔬菜"
+          ]
+        },
+        {
+          "text": "紫色小麦",
+          "quality": "紫色",
+          "names": [
+            "小麦"
+          ]
+        }
+      ],
+      "stamina": 110,
+      "effect": "快速翻土 二阶",
+      "recipeSource": null
+    },
+    "xinggu:2010116": {
+      "slots": [
+        {
+          "text": "蓝莓",
+          "quality": null,
+          "names": [
+            "蓝莓"
+          ]
+        },
+        {
+          "text": "芒果",
+          "quality": null,
+          "names": [
+            "芒果"
+          ]
+        },
+        {
+          "text": "甜瓜",
+          "quality": null,
+          "names": [
+            "甜瓜"
+          ]
+        },
+        {
+          "text": "金色百香果",
+          "quality": "金色",
+          "names": [
+            "百香果"
+          ]
+        }
+      ],
+      "stamina": 170,
+      "effect": "大力播洒 二阶",
+      "recipeSource": null
+    },
+    "xinggu:2010328": {
+      "slots": [
+        {
+          "text": "蛋",
+          "quality": null,
+          "names": [
+            "蛋"
+          ]
+        },
+        {
+          "text": "奶",
+          "quality": null,
+          "names": [
+            "奶"
+          ]
+        },
+        {
+          "text": "小麦",
+          "quality": null,
+          "names": [
+            "小麦"
+          ]
+        },
+        {
+          "text": "金色草莓",
+          "quality": "金色",
+          "names": [
+            "草莓"
+          ]
+        }
+      ],
+      "stamina": 170,
+      "effect": "大力敲伐 三阶",
+      "recipeSource": null
+    },
+    "xinggu:2010508": {
+      "slots": [
+        {
+          "text": "大蒜",
+          "quality": null,
+          "names": [
+            "大蒜"
+          ]
+        },
+        {
+          "text": "小麦",
+          "quality": null,
+          "names": [
+            "小麦"
+          ]
+        },
+        {
+          "text": "奶",
+          "quality": null,
+          "names": [
+            "奶"
+          ]
+        },
+        {
+          "text": "金色番茄",
+          "quality": "金色",
+          "names": [
+            "番茄"
+          ]
+        }
+      ],
+      "stamina": 190,
+      "effect": "快速翻土 三阶",
+      "recipeSource": null
+    },
+    "xinggu:2010038": {
+      "slots": [
+        {
+          "text": "金色虾",
+          "quality": "金色",
+          "names": [
+            "虾"
+          ]
+        },
+        {
+          "text": "鱼",
+          "quality": null,
+          "names": [
+            "鱼"
+          ]
+        },
+        {
+          "text": "蔬菜",
+          "quality": null,
+          "names": [
+            "蔬菜"
+          ]
+        },
+        {
+          "text": "蘑菇",
+          "quality": null,
+          "names": [
+            "蘑菇"
+          ]
+        }
+      ],
+      "stamina": 170,
+      "effect": "轻盈潜行 三阶",
+      "recipeSource": null
+    },
+    "xinggu:2010051": {
+      "slots": [
+        {
+          "text": "龙虾",
+          "quality": null,
+          "names": [
+            "龙虾"
+          ]
+        },
+        {
+          "text": "蘑菇",
+          "quality": null,
+          "names": [
+            "蘑菇"
+          ]
+        },
+        {
+          "text": "蟹",
+          "quality": null,
+          "names": [
+            "蟹"
+          ]
+        },
+        {
+          "text": "金色贝类",
+          "quality": "金色",
+          "names": [
+            "贝类"
+          ]
+        }
+      ],
+      "stamina": 170,
+      "effect": "轻盈潜行 三阶",
+      "recipeSource": null
+    },
+    "xinggu:2010084": {
+      "slots": [
+        {
+          "text": "肉",
+          "quality": null,
+          "names": [
+            "肉"
+          ]
+        },
+        {
+          "text": "蛋",
+          "quality": null,
+          "names": [
+            "蛋"
+          ]
+        },
+        {
+          "text": "蔬菜",
+          "quality": null,
+          "names": [
+            "蔬菜"
+          ]
+        },
+        {
+          "text": "金色稻米",
+          "quality": "金色",
+          "names": [
+            "稻米"
+          ]
+        }
+      ],
+      "stamina": 170,
+      "effect": "快速翻土 三阶",
+      "recipeSource": null
+    },
+    "xinggu:2010047": {
+      "slots": [
+        {
+          "text": "竹笋",
+          "quality": null,
+          "names": [
+            "竹笋"
+          ]
+        },
+        {
+          "text": "金色蔬菜",
+          "quality": "金色",
+          "names": [
+            "蔬菜"
+          ]
+        },
+        {
+          "text": "鲜花",
+          "quality": null,
+          "names": [
+            "鲜花"
+          ]
+        }
+      ],
+      "stamina": 140,
+      "effect": "快速翻土 二阶",
+      "recipeSource": null
+    },
+    "xinggu:2010310": {
+      "slots": [
+        {
+          "text": "金色龙虾",
+          "quality": "金色",
+          "names": [
+            "龙虾"
+          ]
+        },
+        {
+          "text": "蔬菜",
+          "quality": null,
+          "names": [
+            "蔬菜"
+          ]
+        },
+        {
+          "text": "大蒜",
+          "quality": null,
+          "names": [
+            "大蒜"
+          ]
+        }
+      ],
+      "stamina": 140,
+      "effect": "轻盈潜行 三阶",
+      "recipeSource": null
+    },
+    "xinggu:2010055": {
+      "slots": [
+        {
+          "text": "金色海鱼",
+          "quality": "金色",
+          "names": [
+            "海鱼"
+          ]
+        },
+        {
+          "text": "蘑菇",
+          "quality": null,
+          "names": [
+            "蘑菇"
+          ]
+        },
+        {
+          "text": "番茄",
+          "quality": null,
+          "names": [
+            "番茄"
+          ]
+        }
+      ],
+      "stamina": 130,
+      "effect": "钓鱼之力 三阶",
+      "recipeSource": null
+    },
+    "xinggu:2010067": {
+      "slots": [
+        {
+          "text": "金色素菜/金色荤菜",
+          "quality": "金色",
+          "names": [
+            "素菜",
+            "荤菜"
+          ]
+        },
+        {
+          "text": "素菜/荤菜",
+          "quality": null,
+          "names": [
+            "素菜",
+            "荤菜"
+          ]
+        }
+      ],
+      "stamina": 110,
+      "effect": "轻盈潜行 二阶",
+      "recipeSource": null
+    },
+    "xinggu:2040015": {
+      "slots": [
+        {
+          "text": "金色素菜/金色荤菜",
+          "quality": "金色",
+          "names": [
+            "素菜",
+            "荤菜"
+          ]
+        },
+        {
+          "text": "素菜/荤菜",
+          "quality": null,
+          "names": [
+            "素菜",
+            "荤菜"
+          ]
+        }
+      ],
+      "stamina": 110,
+      "effect": "快速翻土 二阶",
+      "recipeSource": null
+    },
+    "xinggu:2040012": {
+      "slots": [
+        {
+          "text": "金色素菜/金色荤菜",
+          "quality": "金色",
+          "names": [
+            "素菜",
+            "荤菜"
+          ]
+        },
+        {
+          "text": "素菜/荤菜",
+          "quality": null,
+          "names": [
+            "素菜",
+            "荤菜"
+          ]
+        }
+      ],
+      "stamina": 110,
+      "effect": "大力播洒 二阶",
+      "recipeSource": null
+    },
+    "xinggu:2010050": {
+      "slots": [
+        {
+          "text": "金色淡水鱼",
+          "quality": "金色",
+          "names": [
+            "淡水鱼"
+          ]
+        },
+        {
+          "text": "绿色蔬菜",
+          "quality": "绿色",
+          "names": [
+            "蔬菜"
+          ]
+        },
+        {
+          "text": "红色蔬菜",
+          "quality": "红色",
+          "names": [
+            "蔬菜"
+          ]
+        }
+      ],
+      "stamina": 140,
+      "effect": "钓鱼之力 三阶",
+      "recipeSource": null
+    },
+    "xinggu:2010306": {
+      "slots": [
+        {
+          "text": "金色水果",
+          "quality": "金色",
+          "names": [
+            "水果"
+          ]
+        },
+        {
+          "text": "虾",
+          "quality": null,
+          "names": [
+            "虾"
+          ]
+        },
+        {
+          "text": "虾",
+          "quality": null,
+          "names": [
+            "虾"
+          ]
+        }
+      ],
+      "stamina": 140,
+      "effect": "轻盈潜行 二阶",
+      "recipeSource": null
+    },
+    "xinggu:2010334": {
+      "slots": [
+        {
+          "text": "鱼",
+          "quality": null,
+          "names": [
+            "鱼"
+          ]
+        },
+        {
+          "text": "小麦",
+          "quality": null,
+          "names": [
+            "小麦"
+          ]
+        },
+        {
+          "text": "贝类",
+          "quality": null,
+          "names": [
+            "贝类"
+          ]
+        },
+        {
+          "text": "金色蓝莓",
+          "quality": "金色",
+          "names": [
+            "蓝莓"
+          ]
+        }
+      ],
+      "stamina": 170,
+      "effect": "大力敲伐 三阶",
+      "recipeSource": null
+    },
+    "xinggu:2010063": {
+      "slots": [
+        {
+          "text": "金色鱼",
+          "quality": "金色",
+          "names": [
+            "鱼"
+          ]
+        },
+        {
+          "text": "稻米",
+          "quality": null,
+          "names": [
+            "稻米"
+          ]
+        },
+        {
+          "text": "稻米",
+          "quality": null,
+          "names": [
+            "稻米"
+          ]
+        },
+        {
+          "text": "蔬菜",
+          "quality": null,
+          "names": [
+            "蔬菜"
+          ]
+        }
+      ],
+      "stamina": 180,
+      "effect": "钓鱼之力 三阶",
+      "recipeSource": null
+    },
+    "xinggu:2010104": {
+      "slots": [
+        {
+          "text": "紫色谷物",
+          "quality": "紫色",
+          "names": [
+            "谷物"
+          ]
+        },
+        {
+          "text": "奶",
+          "quality": null,
+          "names": [
+            "奶"
+          ]
+        }
+      ],
+      "stamina": 50,
+      "effect": "快速翻土 一阶",
+      "recipeSource": null
+    },
+    "xinggu:2010314": {
+      "slots": [
+        {
+          "text": "蘑菇",
+          "quality": null,
+          "names": [
+            "蘑菇"
+          ]
+        },
+        {
+          "text": "蔬菜",
+          "quality": null,
+          "names": [
+            "蔬菜"
+          ]
+        },
+        {
+          "text": "水果",
+          "quality": null,
+          "names": [
+            "水果"
+          ]
+        }
+      ],
+      "stamina": 40,
+      "effect": null,
+      "recipeSource": null
+    },
+    "xinggu:2010506": {
+      "slots": [
+        {
+          "text": "小麦",
+          "quality": null,
+          "names": [
+            "小麦"
+          ]
+        },
+        {
+          "text": "稻米",
+          "quality": null,
+          "names": [
+            "稻米"
+          ]
+        },
+        {
+          "text": "蘑菇",
+          "quality": null,
+          "names": [
+            "蘑菇"
+          ]
+        },
+        {
+          "text": "蔬菜",
+          "quality": null,
+          "names": [
+            "蔬菜"
+          ]
+        }
+      ],
+      "stamina": 80,
+      "effect": "大力敲伐 一阶",
+      "recipeSource": null
+    },
+    "xinggu:2010505": {
+      "slots": [
+        {
+          "text": "小麦",
+          "quality": null,
+          "names": [
+            "小麦"
+          ]
+        },
+        {
+          "text": "小麦",
+          "quality": null,
+          "names": [
+            "小麦"
+          ]
+        }
+      ],
+      "stamina": 40,
+      "effect": null,
+      "recipeSource": null
+    },
+    "xinggu:2040027": {
+      "slots": [],
+      "stamina": 180,
+      "effect": null,
+      "recipeSource": null
+    },
+    "xinggu:2040020": {
+      "slots": [],
+      "stamina": 180,
+      "effect": null,
+      "recipeSource": null
+    },
+    "xinggu:2040021": {
+      "slots": [],
+      "stamina": 180,
+      "effect": null,
+      "recipeSource": null
+    },
+    "xinggu:2040022": {
+      "slots": [],
+      "stamina": 180,
+      "effect": null,
+      "recipeSource": null
+    },
+    "xinggu:2040023": {
+      "slots": [],
+      "stamina": 180,
+      "effect": null,
+      "recipeSource": null
+    },
+    "xinggu:2040024": {
+      "slots": [],
+      "stamina": 180,
+      "effect": null,
+      "recipeSource": null
+    },
+    "xinggu:2040025": {
+      "slots": [],
+      "stamina": 180,
+      "effect": null,
+      "recipeSource": null
+    },
+    "xinggu:2040026": {
+      "slots": [],
+      "stamina": 180,
+      "effect": null,
+      "recipeSource": null
+    },
+    "xinggu:2010503": {
+      "slots": [
+        {
+          "text": "水果",
+          "quality": null,
+          "names": [
+            "水果"
+          ]
+        },
+        {
+          "text": "紫色小麦",
+          "quality": "紫色",
+          "names": [
+            "小麦"
+          ]
+        }
+      ],
+      "stamina": 60,
+      "effect": "大力播洒 一阶",
+      "recipeSource": null
+    },
+    "xinggu:2010103": {
+      "slots": [
+        {
+          "text": "水果",
+          "quality": null,
+          "names": [
+            "水果"
+          ]
+        },
+        {
+          "text": "蔬菜",
+          "quality": null,
+          "names": [
+            "蔬菜"
+          ]
+        }
+      ],
+      "stamina": 35,
+      "effect": null,
+      "recipeSource": null
+    },
+    "xinggu:2010313": {
+      "slots": [
+        {
+          "text": "紫色稻米",
+          "quality": "紫色",
+          "names": [
+            "稻米"
+          ]
+        },
+        {
+          "text": "绿色水果",
+          "quality": "绿色",
+          "names": [
+            "水果"
+          ]
+        },
+        {
+          "text": "红色水果",
+          "quality": "红色",
+          "names": [
+            "水果"
+          ]
+        },
+        {
+          "text": "黄色水果",
+          "quality": "黄色",
+          "names": [
+            "水果"
+          ]
+        }
+      ],
+      "stamina": 100,
+      "effect": "大力播洒 二阶",
+      "recipeSource": null
+    },
+    "xinggu:2010319": {
+      "slots": [
+        {
+          "text": "紫色谷物",
+          "quality": "紫色",
+          "names": [
+            "谷物"
+          ]
+        },
+        {
+          "text": "绿色蔬菜",
+          "quality": "绿色",
+          "names": [
+            "蔬菜"
+          ]
+        },
+        {
+          "text": "红色蔬菜",
+          "quality": "红色",
+          "names": [
+            "蔬菜"
+          ]
+        },
+        {
+          "text": "黄色蔬菜",
+          "quality": "黄色",
+          "names": [
+            "蔬菜"
+          ]
+        }
+      ],
+      "stamina": 110,
+      "effect": "大力播洒 二阶",
+      "recipeSource": null
+    },
+    "xinggu:2010320": {
+      "slots": [
+        {
+          "text": "紫色土豆",
+          "quality": "紫色",
+          "names": [
+            "土豆"
+          ]
+        },
+        {
+          "text": "紫色番茄",
+          "quality": "紫色",
+          "names": [
+            "番茄"
+          ]
+        },
+        {
+          "text": "紫色胡萝卜",
+          "quality": "紫色",
+          "names": [
+            "胡萝卜"
+          ]
+        },
+        {
+          "text": "紫色黄瓜",
+          "quality": "紫色",
+          "names": [
+            "黄瓜"
+          ]
+        }
+      ],
+      "stamina": 100,
+      "effect": "快速翻土 二阶",
+      "recipeSource": null
+    },
+    "xinggu:2010027": {
+      "slots": [
+        {
+          "text": "鱼",
+          "quality": null,
+          "names": [
+            "鱼"
+          ]
+        },
+        {
+          "text": "鱼",
+          "quality": null,
+          "names": [
+            "鱼"
+          ]
+        }
+      ],
+      "stamina": 40,
+      "effect": null,
+      "recipeSource": null
+    },
+    "xinggu:2010039": {
+      "slots": [
+        {
+          "text": "贝类",
+          "quality": null,
+          "names": [
+            "贝类"
+          ]
+        },
+        {
+          "text": "谷物",
+          "quality": null,
+          "names": [
+            "谷物"
+          ]
+        }
+      ],
+      "stamina": 45,
+      "effect": null,
+      "recipeSource": null
+    },
+    "xinggu:2010305": {
+      "slots": [
+        {
+          "text": "淡水鱼",
+          "quality": null,
+          "names": [
+            "淡水鱼"
+          ]
+        },
+        {
+          "text": "蔬菜",
+          "quality": null,
+          "names": [
+            "蔬菜"
+          ]
+        }
+      ],
+      "stamina": 45,
+      "effect": null,
+      "recipeSource": null
+    },
+    "xinggu:2010504": {
+      "slots": [
+        {
+          "text": "紫色水果",
+          "quality": "紫色",
+          "names": [
+            "水果"
+          ]
+        },
+        {
+          "text": "蔬菜",
+          "quality": null,
+          "names": [
+            "蔬菜"
+          ]
+        }
+      ],
+      "stamina": 50,
+      "effect": "快速翻土 一阶",
+      "recipeSource": null
+    },
+    "xinggu:2010336": {
+      "slots": [
+        {
+          "text": "紫色大蒜",
+          "quality": "紫色",
+          "names": [
+            "大蒜"
+          ]
+        },
+        {
+          "text": "谷物",
+          "quality": null,
+          "names": [
+            "谷物"
+          ]
+        },
+        {
+          "text": "奶",
+          "quality": null,
+          "names": [
+            "奶"
+          ]
+        }
+      ],
+      "stamina": 50,
+      "effect": "快速翻土 一阶",
+      "recipeSource": null
+    },
+    "xinggu:2010119": {
+      "slots": [
+        {
+          "text": "仙人掌果",
+          "quality": null,
+          "names": [
+            "仙人掌果"
+          ]
+        },
+        {
+          "text": "牛油果",
+          "quality": null,
+          "names": [
+            "牛油果"
+          ]
+        },
+        {
+          "text": "芒果",
+          "quality": null,
+          "names": [
+            "芒果"
+          ]
+        }
+      ],
+      "stamina": 40,
+      "effect": null,
+      "recipeSource": null
+    },
+    "xinggu:2010046": {
+      "slots": [
+        {
+          "text": "番茄",
+          "quality": null,
+          "names": [
+            "番茄"
+          ]
+        },
+        {
+          "text": "淡水鱼",
+          "quality": null,
+          "names": [
+            "淡水鱼"
+          ]
+        }
+      ],
+      "stamina": 45,
+      "effect": null,
+      "recipeSource": null
+    },
+    "xinggu:2010317": {
+      "slots": [
+        {
+          "text": "蘑菇",
+          "quality": null,
+          "names": [
+            "蘑菇"
+          ]
+        },
+        {
+          "text": "小麦",
+          "quality": null,
+          "names": [
+            "小麦"
+          ]
+        },
+        {
+          "text": "黄瓜",
+          "quality": null,
+          "names": [
+            "黄瓜"
+          ]
+        }
+      ],
+      "stamina": 60,
+      "effect": "快速翻土 一阶",
+      "recipeSource": null
+    },
+    "xinggu:2010102": {
+      "slots": [
+        {
+          "text": "水果",
+          "quality": null,
+          "names": [
+            "水果"
+          ]
+        },
+        {
+          "text": "谷物",
+          "quality": null,
+          "names": [
+            "谷物"
+          ]
+        }
+      ],
+      "stamina": 35,
+      "effect": null,
+      "recipeSource": null
+    },
+    "xinggu:2010069": {
+      "slots": [
+        {
+          "text": "小麦",
+          "quality": null,
+          "names": [
+            "小麦"
+          ]
+        },
+        {
+          "text": "水果",
+          "quality": null,
+          "names": [
+            "水果"
+          ]
+        }
+      ],
+      "stamina": 35,
+      "effect": null,
+      "recipeSource": null
+    },
+    "xinggu:2010025": {
+      "slots": [
+        {
+          "text": "甜瓜",
+          "quality": null,
+          "names": [
+            "甜瓜"
+          ]
+        },
+        {
+          "text": "紫色鲜花",
+          "quality": "紫色",
+          "names": [
+            "鲜花"
+          ]
+        },
+        {
+          "text": "甜瓜",
+          "quality": null,
+          "names": [
+            "甜瓜"
+          ]
+        }
+      ],
+      "stamina": 70,
+      "effect": "大力播洒 一阶",
+      "recipeSource": null
+    },
+    "xinggu:2010062": {
+      "slots": [
+        {
+          "text": "胡萝卜",
+          "quality": null,
+          "names": [
+            "胡萝卜"
+          ]
+        },
+        {
+          "text": "番茄",
+          "quality": null,
+          "names": [
+            "番茄"
+          ]
+        },
+        {
+          "text": "卷心菜",
+          "quality": null,
+          "names": [
+            "卷心菜"
+          ]
+        },
+        {
+          "text": "紫色谷物",
+          "quality": "紫色",
+          "names": [
+            "谷物"
+          ]
+        }
+      ],
+      "stamina": 110,
+      "effect": "快速翻土 二阶",
+      "recipeSource": null
+    },
+    "xinggu:2010035": {
+      "slots": [
+        {
+          "text": "海鱼",
+          "quality": null,
+          "names": [
+            "海鱼"
+          ]
+        },
+        {
+          "text": "蔬菜",
+          "quality": null,
+          "names": [
+            "蔬菜"
+          ]
+        },
+        {
+          "text": "紫色稻米",
+          "quality": "紫色",
+          "names": [
+            "稻米"
+          ]
+        }
+      ],
+      "stamina": 90,
+      "effect": "快速翻土 二阶",
+      "recipeSource": null
+    },
+    "xinggu:2010052": {
+      "slots": [
+        {
+          "text": "竹笋",
+          "quality": null,
+          "names": [
+            "竹笋"
+          ]
+        },
+        {
+          "text": "蔬菜",
+          "quality": null,
+          "names": [
+            "蔬菜"
+          ]
+        },
+        {
+          "text": "紫色鱼",
+          "quality": "紫色",
+          "names": [
+            "鱼"
+          ]
+        }
+      ],
+      "stamina": 80,
+      "effect": "钓鱼之力 一阶",
+      "recipeSource": null
+    },
+    "xinggu:2010031": {
+      "slots": [
+        {
+          "text": "紫色龙虾",
+          "quality": "紫色",
+          "names": [
+            "龙虾"
+          ]
+        },
+        {
+          "text": "淡水鱼",
+          "quality": null,
+          "names": [
+            "淡水鱼"
+          ]
+        },
+        {
+          "text": "贝类",
+          "quality": null,
+          "names": [
+            "贝类"
+          ]
+        },
+        {
+          "text": "蘑菇",
+          "quality": null,
+          "names": [
+            "蘑菇"
+          ]
+        }
+      ],
+      "stamina": 120,
+      "effect": "钓鱼之力 二阶",
+      "recipeSource": null
+    },
+    "xinggu:2010337": {
+      "slots": [
+        {
+          "text": "草莓",
+          "quality": null,
+          "names": [
+            "草莓"
+          ]
+        },
+        {
+          "text": "紫色小麦",
+          "quality": "紫色",
+          "names": [
+            "小麦"
+          ]
+        },
+        {
+          "text": "奶",
+          "quality": null,
+          "names": [
+            "奶"
+          ]
+        },
+        {
+          "text": "水果",
+          "quality": null,
+          "names": [
+            "水果"
+          ]
+        }
+      ],
+      "stamina": 90,
+      "effect": null,
+      "recipeSource": null
+    },
+    "xinggu:2010507": {
+      "slots": [
+        {
+          "text": "小麦",
+          "quality": null,
+          "names": [
+            "小麦"
+          ]
+        },
+        {
+          "text": "蔬菜",
+          "quality": null,
+          "names": [
+            "蔬菜"
+          ]
+        }
+      ],
+      "stamina": 40,
+      "effect": null,
+      "recipeSource": null
+    },
+    "xinggu:2010034": {
+      "slots": [
+        {
+          "text": "蔬菜",
+          "quality": null,
+          "names": [
+            "蔬菜"
+          ]
+        },
+        {
+          "text": "谷物",
+          "quality": null,
+          "names": [
+            "谷物"
+          ]
+        }
+      ],
+      "stamina": 40,
+      "effect": null,
+      "recipeSource": null
+    },
+    "xinggu:2010316": {
+      "slots": [
+        {
+          "text": "谷物",
+          "quality": null,
+          "names": [
+            "谷物"
+          ]
+        },
+        {
+          "text": "稻米",
+          "quality": null,
+          "names": [
+            "稻米"
+          ]
+        },
+        {
+          "text": "奶",
+          "quality": null,
+          "names": [
+            "奶"
+          ]
+        }
+      ],
+      "stamina": 50,
+      "effect": "快乐传递 一阶",
+      "recipeSource": null
+    },
+    "xinggu:2010100": {
+      "slots": [
+        {
+          "text": "水果",
+          "quality": null,
+          "names": [
+            "水果"
+          ]
+        },
+        {
+          "text": "水果",
+          "quality": null,
+          "names": [
+            "水果"
+          ]
+        }
+      ],
+      "stamina": 30,
+      "effect": null,
+      "recipeSource": null
+    },
+    "xinggu:2010338": {
+      "slots": [
+        {
+          "text": "菠萝",
+          "quality": null,
+          "names": [
+            "菠萝"
+          ]
+        },
+        {
+          "text": "紫色小麦",
+          "quality": "紫色",
+          "names": [
+            "小麦"
+          ]
+        },
+        {
+          "text": "奶",
+          "quality": null,
+          "names": [
+            "奶"
+          ]
+        },
+        {
+          "text": "水果",
+          "quality": null,
+          "names": [
+            "水果"
+          ]
+        }
+      ],
+      "stamina": 90,
+      "effect": null,
+      "recipeSource": null
+    },
+    "xinggu:2010500": {
+      "slots": [
+        {
+          "text": "鱼",
+          "quality": null,
+          "names": [
+            "鱼"
+          ]
+        },
+        {
+          "text": "蔬菜",
+          "quality": null,
+          "names": [
+            "蔬菜"
+          ]
+        },
+        {
+          "text": "紫色小麦",
+          "quality": "紫色",
+          "names": [
+            "小麦"
+          ]
+        }
+      ],
+      "stamina": 90,
+      "effect": "快速翻土 二阶",
+      "recipeSource": null
+    },
+    "xinggu:2010304": {
+      "slots": [
+        {
+          "text": "鱼",
+          "quality": null,
+          "names": [
+            "鱼"
+          ]
+        },
+        {
+          "text": "谷物",
+          "quality": null,
+          "names": [
+            "谷物"
+          ]
+        }
+      ],
+      "stamina": 45,
+      "effect": null,
+      "recipeSource": null
+    },
+    "xinggu:2010339": {
+      "slots": [
+        {
+          "text": "小麦",
+          "quality": null,
+          "names": [
+            "小麦"
+          ]
+        },
+        {
+          "text": "紫色小麦",
+          "quality": "紫色",
+          "names": [
+            "小麦"
+          ]
+        },
+        {
+          "text": "奶",
+          "quality": null,
+          "names": [
+            "奶"
+          ]
+        },
+        {
+          "text": "水果",
+          "quality": null,
+          "names": [
+            "水果"
+          ]
+        }
+      ],
+      "stamina": 90,
+      "effect": null,
+      "recipeSource": null
+    },
+    "xinggu:2010322": {
+      "slots": [
+        {
+          "text": "紫色小麦",
+          "quality": "紫色",
+          "names": [
+            "小麦"
+          ]
+        },
+        {
+          "text": "奶",
+          "quality": null,
+          "names": [
+            "奶"
+          ]
+        }
+      ],
+      "stamina": 70,
+      "effect": "快乐传递 二阶",
+      "recipeSource": "绵朵莉友邻事件获得"
+    },
+    "xinggu:2010106": {
+      "slots": [
+        {
+          "text": "小麦",
+          "quality": null,
+          "names": [
+            "小麦"
+          ]
+        },
+        {
+          "text": "紫色蔬菜",
+          "quality": "紫色",
+          "names": [
+            "蔬菜"
+          ]
+        },
+        {
+          "text": "小麦",
+          "quality": null,
+          "names": [
+            "小麦"
+          ]
+        }
+      ],
+      "stamina": 70,
+      "effect": "大力播洒 一阶",
+      "recipeSource": null
+    },
+    "xinggu:2010064": {
+      "slots": [
+        {
+          "text": "紫色素菜/紫色荤菜",
+          "quality": "紫色",
+          "names": [
+            "素菜",
+            "荤菜"
+          ]
+        },
+        {
+          "text": "素菜/荤菜",
+          "quality": null,
+          "names": [
+            "素菜",
+            "荤菜"
+          ]
+        }
+      ],
+      "stamina": 50,
+      "effect": "钓鱼之力 一阶",
+      "recipeSource": null
+    },
+    "xinggu:2040014": {
+      "slots": [
+        {
+          "text": "紫色素菜/紫色荤菜",
+          "quality": "紫色",
+          "names": [
+            "素菜",
+            "荤菜"
+          ]
+        },
+        {
+          "text": "素菜/荤菜",
+          "quality": null,
+          "names": [
+            "素菜",
+            "荤菜"
+          ]
+        }
+      ],
+      "stamina": 50,
+      "effect": "钓鱼之力 一阶",
+      "recipeSource": null
+    },
+    "xinggu:2040011": {
+      "slots": [
+        {
+          "text": "紫色素菜/紫色荤菜",
+          "quality": "紫色",
+          "names": [
+            "素菜",
+            "荤菜"
+          ]
+        },
+        {
+          "text": "素菜/荤菜",
+          "quality": null,
+          "names": [
+            "素菜",
+            "荤菜"
+          ]
+        }
+      ],
+      "stamina": 50,
+      "effect": "大力敲伐 一阶",
+      "recipeSource": null
+    },
+    "xinggu:2010054": {
+      "slots": [
+        {
+          "text": "紫色蟹",
+          "quality": "紫色",
+          "names": [
+            "蟹"
+          ]
+        },
+        {
+          "text": "竹笋",
+          "quality": null,
+          "names": [
+            "竹笋"
+          ]
+        },
+        {
+          "text": "竹笋",
+          "quality": null,
+          "names": [
+            "竹笋"
+          ]
+        }
+      ],
+      "stamina": 80,
+      "effect": "大力敲伐 一阶",
+      "recipeSource": null
+    },
+    "xinggu:2010028": {
+      "slots": [
+        {
+          "text": "海鲜",
+          "quality": null,
+          "names": [
+            "海鲜"
+          ]
+        },
+        {
+          "text": "海鲜",
+          "quality": null,
+          "names": [
+            "海鲜"
+          ]
+        }
+      ],
+      "stamina": 45,
+      "effect": null,
+      "recipeSource": null
+    },
+    "xinggu:2010301": {
+      "slots": [
+        {
+          "text": "紫色海鱼",
+          "quality": "紫色",
+          "names": [
+            "海鱼"
+          ]
+        },
+        {
+          "text": "虾",
+          "quality": null,
+          "names": [
+            "虾"
+          ]
+        },
+        {
+          "text": "贝类",
+          "quality": null,
+          "names": [
+            "贝类"
+          ]
+        }
+      ],
+      "stamina": 80,
+      "effect": "钓鱼之力 一阶",
+      "recipeSource": null
+    },
+    "xinggu:2010056": {
+      "slots": [
+        {
+          "text": "竹笋",
+          "quality": null,
+          "names": [
+            "竹笋"
+          ]
+        },
+        {
+          "text": "紫色水果",
+          "quality": "紫色",
+          "names": [
+            "水果"
+          ]
+        }
+      ],
+      "stamina": 60,
+      "effect": "大力敲伐 一阶",
+      "recipeSource": "云果友邻事件获得"
+    }
+  }
+}

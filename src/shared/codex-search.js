@@ -8,10 +8,12 @@
 /** Fields that can match a query, with the weight each hit contributes. */
 const FIELDS = [
   ['name', 60],
+  ['aliases', 45],
   ['subcategory', 30],
   ['category', 24],
   ['description', 18],
   ['facts', 14],
+  ['recipe', 14],
 ]
 
 /** @param {unknown} value */
@@ -135,7 +137,7 @@ export function searchCatalog(catalog, { query = '', category = '', subcategory 
 }
 
 /**
- * Resolve one entry by exact name/id first, then by unique substring.
+ * Resolve one entry by exact name/id/旧名别名 first, then by unique substring.
  * @param {any} catalog
  * @param {string} name
  * @returns {{entry: any | null, ambiguous: any[]}}
@@ -144,10 +146,18 @@ export function resolveEntry(catalog, name) {
   const needle = normalize(String(name ?? ''))
   if (!needle) return { entry: null, ambiguous: [] }
   const entries = allEntries(catalog)
-  const exact = entries.filter((entry) => normalize(textOf(entry.name)) === needle || normalize(textOf(entry.id)) === needle)
+  const aliasesOf = (entry) => (Array.isArray(entry.aliases) ? entry.aliases.map((alias) => normalize(textOf(alias))) : [])
+  const exact = entries.filter((entry) =>
+    normalize(textOf(entry.name)) === needle
+    || normalize(textOf(entry.id)) === needle
+    || aliasesOf(entry).includes(needle),
+  )
   if (exact.length === 1) return { entry: exact[0], ambiguous: [] }
   if (exact.length > 1) return { entry: null, ambiguous: exact }
-  const partial = entries.filter((entry) => normalize(textOf(entry.name)).includes(needle))
+  const partial = entries.filter((entry) =>
+    normalize(textOf(entry.name)).includes(needle)
+    || aliasesOf(entry).some((alias) => alias.includes(needle)),
+  )
   if (partial.length === 1) return { entry: partial[0], ambiguous: [] }
   return { entry: null, ambiguous: partial.slice(0, 10) }
 }

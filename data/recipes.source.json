@@ -1,0 +1,1290 @@
+{
+  "version": 1,
+  "fetchedAt": "2026-12-15",
+  "source": "BWIKI「星布谷地」图鉴 / 烹饪",
+  "url": "https://wiki.biligame.com/xbgd/%E5%9B%BE%E9%89%B4/%E7%83%B9%E9%A5%AA",
+  "api": "https://wiki.biligame.com/xbgd/api.php?action=ask&format=json&query=[[分类:食物]][[类别::菜肴]]|?名称|?食材配方|?厨具|?难度|?菜谱获得途径|?体力恢复|?食用效果|?稀有度|?售价",
+  "note": "星布谷地公测（2026-12）社区整理的 BWIKI 图鉴快照，不是官方实时数据。",
+  "items": [
+    {
+      "name": "三色果米糕",
+      "recipe": "紫色稻米*1、绿色水果*1、红色水果*1、黄色水果*1",
+      "cooker": "烤箱",
+      "stamina": 100,
+      "effect": "大力播洒 二阶",
+      "recipeSource": null
+    },
+    {
+      "name": "三色蔬焗饭",
+      "recipe": "紫色谷物*1、绿色蔬菜*1、红色蔬菜*1、黄色蔬菜*1",
+      "cooker": "烤箱",
+      "stamina": 110,
+      "effect": "大力播洒 二阶",
+      "recipeSource": null
+    },
+    {
+      "name": "乡蔬小麦面",
+      "recipe": "小麦*1、蔬菜*1",
+      "cooker": "煮锅",
+      "stamina": 40,
+      "effect": null,
+      "recipeSource": null
+    },
+    {
+      "name": "乡野粥",
+      "recipe": "蔬菜*1、谷物*1",
+      "cooker": "煮锅",
+      "stamina": 40,
+      "effect": null,
+      "recipeSource": null
+    },
+    {
+      "name": "云朵小饼干",
+      "recipe": "紫色小麦*1、奶*1",
+      "cooker": "烤箱",
+      "stamina": 70,
+      "effect": "快乐传递 二阶",
+      "recipeSource": "绵朵莉友邻事件获得"
+    },
+    {
+      "name": "健康金玉沙拉",
+      "recipe": "番茄*1、紫色黄瓜*1、卷心菜*1",
+      "cooker": "煮锅",
+      "stamina": 80,
+      "effect": "大力播洒 一阶",
+      "recipeSource": null
+    },
+    {
+      "name": "冬虫夏草煲",
+      "recipe": "蘑菇*1、竹笋*1、紫色蔬菜*1",
+      "cooker": "煮锅",
+      "stamina": 80,
+      "effect": "大力播洒 一阶",
+      "recipeSource": "多杰朗友邻事件获得"
+    },
+    {
+      "name": "刺锅海胆蒸蛋",
+      "recipe": "紫色海胆*1、蟹*1、蛋*1",
+      "cooker": "煮锅",
+      "stamina": 70,
+      "effect": "轻盈潜行 一阶",
+      "recipeSource": null
+    },
+    {
+      "name": "卡拉红汁炖肉",
+      "recipe": "紫色荤菜*1、谷物*1",
+      "cooker": "煮锅",
+      "stamina": 90,
+      "effect": "快速翻土 二阶",
+      "recipeSource": "哈佩诺友邻事件获得"
+    },
+    {
+      "name": "原香醇麦蛋糕",
+      "recipe": "小麦*1、紫色小麦*1、奶*1、水果*1",
+      "cooker": "烤箱",
+      "stamina": 90,
+      "effect": null,
+      "recipeSource": null
+    },
+    {
+      "name": "和煦花果茶",
+      "recipe": "水果/鲜花*1、鲜花*1",
+      "cooker": "煮锅",
+      "stamina": 30,
+      "effect": null,
+      "recipeSource": null
+    },
+    {
+      "name": "四时蔬果汤",
+      "recipe": "紫色水果*1、蔬菜*1",
+      "cooker": "煮锅",
+      "stamina": 50,
+      "effect": "快速翻土 一阶",
+      "recipeSource": null
+    },
+    {
+      "name": "地三鲜",
+      "recipe": "土豆*1、紫色茄子*1、辣椒*1",
+      "cooker": "煮锅",
+      "stamina": 80,
+      "effect": "大力播洒 一阶",
+      "recipeSource": "鹤玉友邻事件获得"
+    },
+    {
+      "name": "塔法果一杯",
+      "recipe": "仙人掌果*1、牛油果*1、芒果*1",
+      "cooker": "榨汁机",
+      "stamina": 40,
+      "effect": null,
+      "recipeSource": null
+    },
+    {
+      "name": "外婆菜饭",
+      "recipe": "胡萝卜*1、番茄*1、卷心菜*1、紫色谷物*1",
+      "cooker": "煮锅",
+      "stamina": 110,
+      "effect": "快速翻土 二阶",
+      "recipeSource": null
+    },
+    {
+      "name": "多彩萃蔬汁",
+      "recipe": "红色水果*1、绿色蔬菜*1、黄色水果*1",
+      "cooker": "榨汁机",
+      "stamina": 50,
+      "effect": null,
+      "recipeSource": null
+    },
+    {
+      "name": "多果流彩捞饭",
+      "recipe": "黄色水果*1、绿色水果*1、红色水果*1、紫色谷物*1",
+      "cooker": "煮锅",
+      "stamina": 110,
+      "effect": "快乐传递 二阶",
+      "recipeSource": null
+    },
+    {
+      "name": "天然沙拉",
+      "recipe": "水果/鲜花*1、蘑菇*1",
+      "cooker": "煮锅",
+      "stamina": 35,
+      "effect": null,
+      "recipeSource": null
+    },
+    {
+      "name": "奇迹盛宴丰年饭",
+      "recipe": null,
+      "cooker": null,
+      "stamina": 180,
+      "effect": null,
+      "recipeSource": null
+    },
+    {
+      "name": "奇迹盛宴大烤串",
+      "recipe": null,
+      "cooker": null,
+      "stamina": 180,
+      "effect": null,
+      "recipeSource": null
+    },
+    {
+      "name": "奇迹盛宴大锅炖",
+      "recipe": null,
+      "cooker": null,
+      "stamina": 180,
+      "effect": null,
+      "recipeSource": null
+    },
+    {
+      "name": "奇迹盛宴极火炒",
+      "recipe": null,
+      "cooker": null,
+      "stamina": 180,
+      "effect": null,
+      "recipeSource": null
+    },
+    {
+      "name": "奇迹盛宴炸串碗",
+      "recipe": null,
+      "cooker": null,
+      "stamina": 180,
+      "effect": null,
+      "recipeSource": null
+    },
+    {
+      "name": "奇迹盛宴瓦罐汤",
+      "recipe": null,
+      "cooker": null,
+      "stamina": 180,
+      "effect": null,
+      "recipeSource": null
+    },
+    {
+      "name": "奇迹盛宴甜点塔",
+      "recipe": null,
+      "cooker": null,
+      "stamina": 180,
+      "effect": null,
+      "recipeSource": null
+    },
+    {
+      "name": "奇迹盛宴畅饮桶",
+      "recipe": null,
+      "cooker": null,
+      "stamina": 180,
+      "effect": null,
+      "recipeSource": null
+    },
+    {
+      "name": "姜饼曲奇",
+      "recipe": "蛋*1、奶*1、小麦*1",
+      "cooker": "烤箱",
+      "stamina": 50,
+      "effect": null,
+      "recipeSource": null
+    },
+    {
+      "name": "家常什锦烧烤",
+      "recipe": "素菜/荤菜*1、素菜/荤菜*1",
+      "cooker": "烤箱",
+      "stamina": 30,
+      "effect": null,
+      "recipeSource": null
+    },
+    {
+      "name": "家常什锦砂锅",
+      "recipe": "素菜/荤菜*1、素菜/荤菜*1",
+      "cooker": "煮锅",
+      "stamina": 30,
+      "effect": null,
+      "recipeSource": null
+    },
+    {
+      "name": "家常什锦饮",
+      "recipe": "素菜/荤菜*1、素菜/荤菜*1",
+      "cooker": "榨汁机",
+      "stamina": 30,
+      "effect": null,
+      "recipeSource": null
+    },
+    {
+      "name": "年糕蔬菇面",
+      "recipe": "小麦*1、稻米*1、蘑菇*1、蔬菜*1",
+      "cooker": "煮锅",
+      "stamina": 80,
+      "effect": "大力敲伐 一阶",
+      "recipeSource": null
+    },
+    {
+      "name": "庆祝时刻蛋糕",
+      "recipe": "水果*1、谷物*1",
+      "cooker": "烤箱",
+      "stamina": 50,
+      "effect": null,
+      "recipeSource": "完成友邻事件"
+    },
+    {
+      "name": "恬恬米果酿",
+      "recipe": "水果*1、谷物*1",
+      "cooker": "榨汁机",
+      "stamina": 35,
+      "effect": null,
+      "recipeSource": null
+    },
+    {
+      "name": "恰卡贝羹",
+      "recipe": "辣椒*1、蔬菜*1、紫色贝类*1",
+      "cooker": "煮锅",
+      "stamina": 80,
+      "effect": "快速翻土 一阶",
+      "recipeSource": null
+    },
+    {
+      "name": "拾贝粥",
+      "recipe": "贝类*1、谷物*1",
+      "cooker": "煮锅",
+      "stamina": 45,
+      "effect": null,
+      "recipeSource": null
+    },
+    {
+      "name": "握鱼大手卷",
+      "recipe": "海鱼*1、蔬菜*1、紫色稻米*1",
+      "cooker": "煮锅",
+      "stamina": 90,
+      "effect": "快速翻土 二阶",
+      "recipeSource": null
+    },
+    {
+      "name": "斑斓桃包",
+      "recipe": "紫色小麦*1、绿色水果*1",
+      "cooker": "煮锅",
+      "stamina": 80,
+      "effect": "快速翻土 一阶",
+      "recipeSource": "友邻特别玩法获得"
+    },
+    {
+      "name": "无限卷心暖汤锅",
+      "recipe": "紫色卷心菜*1、肉*1、大蒜*1",
+      "cooker": "煮锅",
+      "stamina": 60,
+      "effect": "快速翻土 一阶",
+      "recipeSource": null
+    },
+    {
+      "name": "时蔬烧烤派对",
+      "recipe": "紫色土豆*1、紫色番茄*1、紫色胡萝卜*1、紫色黄瓜*1",
+      "cooker": "烤箱",
+      "stamina": 100,
+      "effect": "快速翻土 二阶",
+      "recipeSource": null
+    },
+    {
+      "name": "时鱼汤",
+      "recipe": "鱼*1、鱼*1",
+      "cooker": "煮锅",
+      "stamina": 40,
+      "effect": null,
+      "recipeSource": null
+    },
+    {
+      "name": "晶彩蒸鱼饭",
+      "recipe": "紫色淡水鱼*1、稻米*1、蔬菜*1",
+      "cooker": "煮锅",
+      "stamina": 90,
+      "effect": "钓鱼之力 二阶",
+      "recipeSource": null
+    },
+    {
+      "name": "暖暖阳汤面",
+      "recipe": "小麦*1、小麦*1",
+      "cooker": "煮锅",
+      "stamina": 40,
+      "effect": null,
+      "recipeSource": null
+    },
+    {
+      "name": "果味爆米花",
+      "recipe": "玉米*1、红色水果*1、黄色水果*1",
+      "cooker": "烤箱",
+      "stamina": 50,
+      "effect": null,
+      "recipeSource": null
+    },
+    {
+      "name": "果蔬沙拉",
+      "recipe": "水果*1、黄瓜*1、胡萝卜*1",
+      "cooker": "煮锅",
+      "stamina": 60,
+      "effect": null,
+      "recipeSource": null
+    },
+    {
+      "name": "果酥烤鱼",
+      "recipe": "水果*1、紫色鱼*1",
+      "cooker": "烤箱",
+      "stamina": 70,
+      "effect": "钓鱼之力 一阶",
+      "recipeSource": null
+    },
+    {
+      "name": "果香鱼壶",
+      "recipe": "水果*1、紫色鱼*1",
+      "cooker": "煮锅",
+      "stamina": 70,
+      "effect": "钓鱼之力 一阶",
+      "recipeSource": null
+    },
+    {
+      "name": "树果一号派对",
+      "recipe": "芒果*1、李子*1、牛油果*1、苹果*1",
+      "cooker": "榨汁机",
+      "stamina": 60,
+      "effect": null,
+      "recipeSource": null
+    },
+    {
+      "name": "梦幻三仙过海鱼",
+      "recipe": "金色海鱼*1、蘑菇*1、番茄*1",
+      "cooker": "煮锅",
+      "stamina": 130,
+      "effect": "钓鱼之力 三阶",
+      "recipeSource": null
+    },
+    {
+      "name": "梦幻什锦烧烤",
+      "recipe": "金色素菜/金色荤菜*1、素菜/荤菜*1",
+      "cooker": "烤箱",
+      "stamina": 110,
+      "effect": "快速翻土 二阶",
+      "recipeSource": null
+    },
+    {
+      "name": "梦幻什锦砂锅",
+      "recipe": "金色素菜/金色荤菜*1、素菜/荤菜*1",
+      "cooker": "煮锅",
+      "stamina": 110,
+      "effect": "轻盈潜行 二阶",
+      "recipeSource": null
+    },
+    {
+      "name": "梦幻什锦饮",
+      "recipe": "金色素菜/金色荤菜*1、素菜/荤菜*1",
+      "cooker": "榨汁机",
+      "stamina": 110,
+      "effect": "大力播洒 二阶",
+      "recipeSource": null
+    },
+    {
+      "name": "梦幻全家福塔可",
+      "recipe": "虾*1、肉*1、蔬菜*1、金色玉米*1",
+      "cooker": "煮锅",
+      "stamina": 180,
+      "effect": "轻盈潜行 三阶",
+      "recipeSource": null
+    },
+    {
+      "name": "梦幻冲击土豆派",
+      "recipe": "奶*1、谷物*1、肉*1、金色土豆*1",
+      "cooker": "烤箱",
+      "stamina": 180,
+      "effect": "大力播洒 三阶",
+      "recipeSource": null
+    },
+    {
+      "name": "梦幻卷心仙春卷",
+      "recipe": "肉*1、肉*1、蔬菜*1、金色卷心菜*1",
+      "cooker": "煮锅",
+      "stamina": 160,
+      "effect": "钓鱼之力 三阶",
+      "recipeSource": null
+    },
+    {
+      "name": "梦幻双色升鱼筵",
+      "recipe": "金色淡水鱼*1、绿色蔬菜*1、红色蔬菜*1",
+      "cooker": "煮锅",
+      "stamina": 140,
+      "effect": "钓鱼之力 三阶",
+      "recipeSource": null
+    },
+    {
+      "name": "梦幻奇迹蒜龙虾",
+      "recipe": "金色龙虾*1、蔬菜*1、大蒜*1",
+      "cooker": "烤箱",
+      "stamina": 140,
+      "effect": "轻盈潜行 三阶",
+      "recipeSource": null
+    },
+    {
+      "name": "梦幻星莓漫游派",
+      "recipe": "鱼*1、小麦*1、贝类*1、金色蓝莓*1",
+      "cooker": "烤箱",
+      "stamina": 170,
+      "effect": "大力敲伐 三阶",
+      "recipeSource": null
+    },
+    {
+      "name": "梦幻水果烤虾拼盘",
+      "recipe": "金色水果*1、虾*1、虾*1",
+      "cooker": "烤箱",
+      "stamina": 140,
+      "effect": "轻盈潜行 二阶",
+      "recipeSource": null
+    },
+    {
+      "name": "梦幻流心火蛋糕",
+      "recipe": "小麦*1、奶*1、蛋*1、金色火龙果*1",
+      "cooker": "烤箱",
+      "stamina": 180,
+      "effect": "大力播洒 三阶",
+      "recipeSource": null
+    },
+    {
+      "name": "梦幻流心菠萝挞",
+      "recipe": "蛋*1、小麦*1、奶*1、金色菠萝*1",
+      "cooker": "烤箱",
+      "stamina": 180,
+      "effect": "大力播洒 三阶",
+      "recipeSource": null
+    },
+    {
+      "name": "梦幻海岸虾鱼筵",
+      "recipe": "金色虾*1、鱼*1、蔬菜*1、蘑菇*1",
+      "cooker": "煮锅",
+      "stamina": 170,
+      "effect": "轻盈潜行 三阶",
+      "recipeSource": null
+    },
+    {
+      "name": "梦幻海胆丛林筵",
+      "recipe": "蔬菜*1、水果*1、土豆*1、金色海胆*1",
+      "cooker": "煮锅",
+      "stamina": 150,
+      "effect": "轻盈潜行 二阶",
+      "recipeSource": null
+    },
+    {
+      "name": "梦幻海贝海鲜烩",
+      "recipe": "龙虾*1、蘑菇*1、蟹*1、金色贝类*1",
+      "cooker": "烤箱",
+      "stamina": 170,
+      "effect": "轻盈潜行 三阶",
+      "recipeSource": null
+    },
+    {
+      "name": "梦幻炝爆辣鲜饭",
+      "recipe": "海鲜*1、蔬菜*1、稻米*1、金色辣椒*1",
+      "cooker": "煮锅",
+      "stamina": 190,
+      "effect": "大力播洒 三阶",
+      "recipeSource": null
+    },
+    {
+      "name": "梦幻甜瓜莓梦汁",
+      "recipe": "草莓*1、蓝莓*1、苹果*1、金色甜瓜*1",
+      "cooker": "榨汁机",
+      "stamina": 170,
+      "effect": "快速翻土 二阶",
+      "recipeSource": null
+    },
+    {
+      "name": "梦幻番茄汤汁面",
+      "recipe": "大蒜*1、小麦*1、奶*1、金色番茄*1",
+      "cooker": "煮锅",
+      "stamina": 190,
+      "effect": "快速翻土 三阶",
+      "recipeSource": null
+    },
+    {
+      "name": "梦幻百香溢满杯",
+      "recipe": "蓝莓*1、芒果*1、甜瓜*1、金色百香果*1",
+      "cooker": "榨汁机",
+      "stamina": 170,
+      "effect": "大力播洒 二阶",
+      "recipeSource": null
+    },
+    {
+      "name": "梦幻胡萝卜浓汤",
+      "recipe": "土豆*1、番茄*1、肉*1、金色胡萝卜*1",
+      "cooker": "煮锅",
+      "stamina": 170,
+      "effect": "快速翻土 三阶",
+      "recipeSource": null
+    },
+    {
+      "name": "梦幻舒身沙拉",
+      "recipe": "辣椒*1、虾*1、蛋*1、金色黄瓜*1",
+      "cooker": "煮锅",
+      "stamina": 180,
+      "effect": "大力播洒 三阶",
+      "recipeSource": null
+    },
+    {
+      "name": "梦幻茄鲞丸子宴",
+      "recipe": "肉*1、蘑菇*1、竹笋*1、金色茄子*1",
+      "cooker": "煮锅",
+      "stamina": 170,
+      "effect": "大力敲伐 三阶",
+      "recipeSource": null
+    },
+    {
+      "name": "梦幻草莓奶蛋糕",
+      "recipe": "蛋*1、奶*1、小麦*1、金色草莓*1",
+      "cooker": "烤箱",
+      "stamina": 170,
+      "effect": "大力敲伐 三阶",
+      "recipeSource": null
+    },
+    {
+      "name": "梦幻蒜蓉海鲜咖",
+      "recipe": "龙虾*1、海鲜*1、蟹*1、金色大蒜*1",
+      "cooker": "烤箱",
+      "stamina": 170,
+      "effect": "轻盈潜行 三阶",
+      "recipeSource": null
+    },
+    {
+      "name": "梦幻蒜辣蟹肉煲",
+      "recipe": "大蒜*1、辣椒*1、肉*1、金色蟹*1",
+      "cooker": "煮锅",
+      "stamina": 190,
+      "effect": "轻盈潜行 三阶",
+      "recipeSource": null
+    },
+    {
+      "name": "梦幻金玉满堂饭",
+      "recipe": "肉*1、蛋*1、蔬菜*1、金色稻米*1",
+      "cooker": "煮锅",
+      "stamina": 170,
+      "effect": "快速翻土 三阶",
+      "recipeSource": null
+    },
+    {
+      "name": "梦幻锦绣香蔬宴",
+      "recipe": "竹笋*1、金色蔬菜*1、鲜花*1",
+      "cooker": "煮锅",
+      "stamina": 140,
+      "effect": "快速翻土 二阶",
+      "recipeSource": null
+    },
+    {
+      "name": "梦幻鱼鲜寿司",
+      "recipe": "金色鱼*1、稻米*1、稻米*1、蔬菜*1",
+      "cooker": "煮锅",
+      "stamina": 180,
+      "effect": "钓鱼之力 三阶",
+      "recipeSource": null
+    },
+    {
+      "name": "梦幻麦千层汉堡",
+      "recipe": "卷心菜*1、蛋*1、肉*1、金色小麦*1",
+      "cooker": "烤箱",
+      "stamina": 170,
+      "effect": "大力播洒 三阶",
+      "recipeSource": null
+    },
+    {
+      "name": "橙香桃包",
+      "recipe": "紫色小麦*1、黄色水果*1",
+      "cooker": "煮锅",
+      "stamina": 80,
+      "effect": "大力播洒 一阶",
+      "recipeSource": "友邻特别玩法获得"
+    },
+    {
+      "name": "汤汁番茄鱼",
+      "recipe": "番茄*1、淡水鱼*1",
+      "cooker": "煮锅",
+      "stamina": 45,
+      "effect": null,
+      "recipeSource": null
+    },
+    {
+      "name": "沁凉水果面",
+      "recipe": "水果*1、紫色小麦*1",
+      "cooker": "煮锅",
+      "stamina": 60,
+      "effect": "大力播洒 一阶",
+      "recipeSource": null
+    },
+    {
+      "name": "海岸风情烤串",
+      "recipe": "紫色海鲜*1、水果*1、肉*1",
+      "cooker": "烤箱",
+      "stamina": 70,
+      "effect": "轻盈潜行 一阶",
+      "recipeSource": null
+    },
+    {
+      "name": "海烩焗饭",
+      "recipe": "紫色海鲜*1、谷物*1",
+      "cooker": "烤箱",
+      "stamina": 70,
+      "effect": "轻盈潜行 一阶",
+      "recipeSource": null
+    },
+    {
+      "name": "海胆龙虾汤",
+      "recipe": "海胆*1、龙虾*1",
+      "cooker": "煮锅",
+      "stamina": 40,
+      "effect": null,
+      "recipeSource": null
+    },
+    {
+      "name": "海鲜大铺面",
+      "recipe": "紫色海鲜*1、小麦*1",
+      "cooker": "煮锅",
+      "stamina": 70,
+      "effect": "轻盈潜行 一阶",
+      "recipeSource": null
+    },
+    {
+      "name": "海鲜粥",
+      "recipe": "海鲜*1、谷物*1",
+      "cooker": "煮锅",
+      "stamina": 45,
+      "effect": null,
+      "recipeSource": null
+    },
+    {
+      "name": "满满大烩菜",
+      "recipe": "蘑菇*1、紫色玉米*1、蔬菜*1",
+      "cooker": "煮锅",
+      "stamina": 70,
+      "effect": "快速翻土 一阶",
+      "recipeSource": null
+    },
+    {
+      "name": "漫香果麦奶",
+      "recipe": "紫色水果*1、小麦*1、奶*1",
+      "cooker": "榨汁机",
+      "stamina": 60,
+      "effect": "快乐传递 一阶",
+      "recipeSource": null
+    },
+    {
+      "name": "潮汐优格",
+      "recipe": "紫色水果*1、贝类*1",
+      "cooker": "榨汁机",
+      "stamina": 90,
+      "effect": "快速翻土 二阶",
+      "recipeSource": "完成友邻事件"
+    },
+    {
+      "name": "火龙果芒酪酪",
+      "recipe": "紫色火龙果*1、芒果*1、奶*1",
+      "cooker": "榨汁机",
+      "stamina": 60,
+      "effect": "大力播洒 一阶",
+      "recipeSource": null
+    },
+    {
+      "name": "炒蟹贝",
+      "recipe": "蟹*1、贝类*1",
+      "cooker": "煮锅",
+      "stamina": 45,
+      "effect": null,
+      "recipeSource": null
+    },
+    {
+      "name": "炒鲜蔬",
+      "recipe": "蔬菜*1、蔬菜*1",
+      "cooker": "煮锅",
+      "stamina": 40,
+      "effect": "大力播洒 一阶",
+      "recipeSource": null
+    },
+    {
+      "name": "炙鱼烤虾贝",
+      "recipe": "紫色海鱼*1、虾*1、贝类*1",
+      "cooker": "烤箱",
+      "stamina": 80,
+      "effect": "钓鱼之力 一阶",
+      "recipeSource": null
+    },
+    {
+      "name": "炽汁多果烤串",
+      "recipe": "水果*1、水果*1",
+      "cooker": "烤箱",
+      "stamina": 30,
+      "effect": null,
+      "recipeSource": null
+    },
+    {
+      "name": "烈火萝萝",
+      "recipe": "菠萝*1、胡萝卜*1",
+      "cooker": "榨汁机",
+      "stamina": 35,
+      "effect": null,
+      "recipeSource": null
+    },
+    {
+      "name": "烤米布丁",
+      "recipe": "稻米*1、奶*1",
+      "cooker": "烤箱",
+      "stamina": 35,
+      "effect": "大力敲伐 一阶",
+      "recipeSource": null
+    },
+    {
+      "name": "独角仙米面包",
+      "recipe": "紫色稻米*1、水果*1",
+      "cooker": "煮锅",
+      "stamina": 80,
+      "effect": "大力敲伐 一阶",
+      "recipeSource": "伊佐奇友邻事件获得"
+    },
+    {
+      "name": "珍稀什锦烧烤",
+      "recipe": "紫色素菜/紫色荤菜*1、素菜/荤菜*1",
+      "cooker": "烤箱",
+      "stamina": 50,
+      "effect": "钓鱼之力 一阶",
+      "recipeSource": null
+    },
+    {
+      "name": "珍稀什锦砂锅",
+      "recipe": "紫色素菜/紫色荤菜*1、素菜/荤菜*1",
+      "cooker": "煮锅",
+      "stamina": 50,
+      "effect": "钓鱼之力 一阶",
+      "recipeSource": null
+    },
+    {
+      "name": "珍稀什锦饮",
+      "recipe": "紫色素菜/紫色荤菜*1、素菜/荤菜*1",
+      "cooker": "榨汁机",
+      "stamina": 50,
+      "effect": "大力敲伐 一阶",
+      "recipeSource": null
+    },
+    {
+      "name": "珍蔬麦饮",
+      "recipe": "小麦*1、紫色蔬菜*1、小麦*1",
+      "cooker": "榨汁机",
+      "stamina": 70,
+      "effect": "大力播洒 一阶",
+      "recipeSource": null
+    },
+    {
+      "name": "珍蟹腌笃鲜",
+      "recipe": "紫色蟹*1、竹笋*1、竹笋*1",
+      "cooker": "煮锅",
+      "stamina": 80,
+      "effect": "大力敲伐 一阶",
+      "recipeSource": null
+    },
+    {
+      "name": "琉璃水果派",
+      "recipe": "小麦*1、紫色水果*1、奶*1",
+      "cooker": "烤箱",
+      "stamina": 80,
+      "effect": "大力敲伐 一阶",
+      "recipeSource": "完成友邻事件"
+    },
+    {
+      "name": "甘蔬米酪",
+      "recipe": "稻米*1、蔬菜*1",
+      "cooker": "榨汁机",
+      "stamina": 35,
+      "effect": null,
+      "recipeSource": null
+    },
+    {
+      "name": "甜瓜珍色花茶",
+      "recipe": "甜瓜*1、紫色鲜花*1、甜瓜*1",
+      "cooker": "煮锅",
+      "stamina": 70,
+      "effect": "大力播洒 一阶",
+      "recipeSource": null
+    },
+    {
+      "name": "甜饼果茶",
+      "recipe": "小麦*1、水果*1",
+      "cooker": "煮锅",
+      "stamina": 35,
+      "effect": null,
+      "recipeSource": null
+    },
+    {
+      "name": "田园蔬荟披萨",
+      "recipe": "蘑菇*1、小麦*1、黄瓜*1",
+      "cooker": "烤箱",
+      "stamina": 60,
+      "effect": "快速翻土 一阶",
+      "recipeSource": null
+    },
+    {
+      "name": "番笋红宋汤",
+      "recipe": "紫色番茄*1、竹笋*1、土豆*1",
+      "cooker": "煮锅",
+      "stamina": 70,
+      "effect": "快速翻土 一阶",
+      "recipeSource": null
+    },
+    {
+      "name": "番茄炸鱼披萨",
+      "recipe": "番茄*1、鱼*1、小麦*1",
+      "cooker": "烤箱",
+      "stamina": 60,
+      "effect": "钓鱼之力 一阶",
+      "recipeSource": null
+    },
+    {
+      "name": "番茄烤薯饼",
+      "recipe": "土豆*1、番茄*1",
+      "cooker": "烤箱",
+      "stamina": 35,
+      "effect": null,
+      "recipeSource": null
+    },
+    {
+      "name": "番茄龙虾汤",
+      "recipe": "番茄*1、龙虾*1",
+      "cooker": "煮锅",
+      "stamina": 40,
+      "effect": "大力播洒 一阶",
+      "recipeSource": null
+    },
+    {
+      "name": "百果甜甜圈",
+      "recipe": "小麦*1、紫色水果*1",
+      "cooker": "烤箱",
+      "stamina": 80,
+      "effect": "快乐传递 二阶",
+      "recipeSource": "缇卡友邻事件获得"
+    },
+    {
+      "name": "神秘的果汁",
+      "recipe": null,
+      "cooker": "榨汁机",
+      "stamina": 10,
+      "effect": "神秘的味道",
+      "recipeSource": null
+    },
+    {
+      "name": "神秘的烘焙",
+      "recipe": null,
+      "cooker": "烤箱",
+      "stamina": 10,
+      "effect": "神秘的味道",
+      "recipeSource": null
+    },
+    {
+      "name": "神秘的菜",
+      "recipe": null,
+      "cooker": "煮锅",
+      "stamina": 10,
+      "effect": "神秘的味道",
+      "recipeSource": null
+    },
+    {
+      "name": "禾夏果一杯",
+      "recipe": "苹果*1、李子*1、甜瓜*1",
+      "cooker": "榨汁机",
+      "stamina": 40,
+      "effect": null,
+      "recipeSource": null
+    },
+    {
+      "name": "禾夏果米酿",
+      "recipe": "稻米*1、苹果*1、李子*1",
+      "cooker": "榨汁机",
+      "stamina": 50,
+      "effect": null,
+      "recipeSource": null
+    },
+    {
+      "name": "禾夏米麦奶",
+      "recipe": "小麦*1、稻米*1、奶*1",
+      "cooker": "榨汁机",
+      "stamina": 45,
+      "effect": null,
+      "recipeSource": null
+    },
+    {
+      "name": "竹香苹果冰",
+      "recipe": "竹笋*1、紫色水果*1",
+      "cooker": "煮锅",
+      "stamina": 60,
+      "effect": "大力敲伐 一阶",
+      "recipeSource": "云果友邻事件获得"
+    },
+    {
+      "name": "红穗绛桃包",
+      "recipe": "紫色小麦*1、红色水果*1",
+      "cooker": "烤箱",
+      "stamina": 80,
+      "effect": "大力播洒 一阶",
+      "recipeSource": "蛮蛮友邻事件获得"
+    },
+    {
+      "name": "绚烂果汁",
+      "recipe": "水果*1、水果*1",
+      "cooker": "榨汁机",
+      "stamina": 30,
+      "effect": null,
+      "recipeSource": null
+    },
+    {
+      "name": "绵绵麦奶",
+      "recipe": "紫色谷物*1、奶*1",
+      "cooker": "榨汁机",
+      "stamina": 50,
+      "effect": "快速翻土 一阶",
+      "recipeSource": null
+    },
+    {
+      "name": "美味海风披萨",
+      "recipe": "海鲜*1、蔬菜*1、紫色小麦*1",
+      "cooker": "烤箱",
+      "stamina": 110,
+      "effect": "快速翻土 二阶",
+      "recipeSource": null
+    },
+    {
+      "name": "肉饼蒸蛋",
+      "recipe": "肉*1、蛋*1",
+      "cooker": "煮锅",
+      "stamina": 35,
+      "effect": null,
+      "recipeSource": null
+    },
+    {
+      "name": "胡萝卜炖肉",
+      "recipe": "紫色胡萝卜*1、肉*1",
+      "cooker": "煮锅",
+      "stamina": 50,
+      "effect": "大力敲伐 一阶",
+      "recipeSource": null
+    },
+    {
+      "name": "花果罐罐奶",
+      "recipe": "奶*1、水果/鲜花*1",
+      "cooker": "榨汁机",
+      "stamina": 35,
+      "effect": null,
+      "recipeSource": null
+    },
+    {
+      "name": "花香蜜瓜派",
+      "recipe": "紫色甜瓜*1、小麦*1、鲜花*1",
+      "cooker": "烤箱",
+      "stamina": 70,
+      "effect": "大力播洒 一阶",
+      "recipeSource": null
+    },
+    {
+      "name": "茄茄擂辣饭",
+      "recipe": "紫色茄子*1、辣椒*1、稻米*1",
+      "cooker": "煮锅",
+      "stamina": 70,
+      "effect": "大力播洒 一阶",
+      "recipeSource": null
+    },
+    {
+      "name": "草莓奶蛋糕",
+      "recipe": "奶*1、小麦*1、草莓*1",
+      "cooker": "烤箱",
+      "stamina": 50,
+      "effect": "快乐传递 一阶",
+      "recipeSource": null
+    },
+    {
+      "name": "莎莎酱辣卷饼",
+      "recipe": "紫色辣椒*1、肉*1、谷物*1",
+      "cooker": "煮锅",
+      "stamina": 70,
+      "effect": "大力播洒 一阶",
+      "recipeSource": null
+    },
+    {
+      "name": "莓果拌拌碗",
+      "recipe": "火龙果*1、蓝莓*1、奶*1",
+      "cooker": "煮锅",
+      "stamina": 50,
+      "effect": "快乐传递 一阶",
+      "recipeSource": null
+    },
+    {
+      "name": "莓莓花乳",
+      "recipe": "紫色草莓*1、鲜花*1、奶*1",
+      "cooker": "榨汁机",
+      "stamina": 60,
+      "effect": "快乐传递 一阶",
+      "recipeSource": null
+    },
+    {
+      "name": "菌菇汤",
+      "recipe": "蘑菇*1、蘑菇*1",
+      "cooker": "煮锅",
+      "stamina": 30,
+      "effect": null,
+      "recipeSource": null
+    },
+    {
+      "name": "菌菇鲜鱼羹",
+      "recipe": "蘑菇*1、鱼*1",
+      "cooker": "煮锅",
+      "stamina": 40,
+      "effect": null,
+      "recipeSource": null
+    },
+    {
+      "name": "菠萝烩饭",
+      "recipe": "紫色菠萝*1、谷物*1",
+      "cooker": "煮锅",
+      "stamina": 60,
+      "effect": "快速翻土 一阶",
+      "recipeSource": null
+    },
+    {
+      "name": "菠香煨鱼串",
+      "recipe": "鱼*1、菠萝*1",
+      "cooker": "烤箱",
+      "stamina": 45,
+      "effect": null,
+      "recipeSource": null
+    },
+    {
+      "name": "蒜香流心奶面包",
+      "recipe": "紫色大蒜*1、谷物*1、奶*1",
+      "cooker": "烤箱",
+      "stamina": 50,
+      "effect": "快速翻土 一阶",
+      "recipeSource": null
+    },
+    {
+      "name": "蒸海鲜",
+      "recipe": "海鲜*1、海鲜*1",
+      "cooker": "煮锅",
+      "stamina": 45,
+      "effect": null,
+      "recipeSource": null
+    },
+    {
+      "name": "蓝莓厚乳松饼",
+      "recipe": "紫色蓝莓*1、小麦*1、奶*1",
+      "cooker": "烤箱",
+      "stamina": 70,
+      "effect": "快速翻土 一阶",
+      "recipeSource": null
+    },
+    {
+      "name": "蓝莓桃包",
+      "recipe": "紫色小麦*1、蓝色水果*1",
+      "cooker": "煮锅",
+      "stamina": 80,
+      "effect": "大力播洒 一阶",
+      "recipeSource": "友邻特别玩法获得"
+    },
+    {
+      "name": "蔬山土豆泥",
+      "recipe": "紫色土豆*1、蔬菜*1",
+      "cooker": "煮锅",
+      "stamina": 60,
+      "effect": null,
+      "recipeSource": null
+    },
+    {
+      "name": "蔬风烤鱼",
+      "recipe": "淡水鱼*1、蔬菜*1",
+      "cooker": "烤箱",
+      "stamina": 45,
+      "effect": null,
+      "recipeSource": null
+    },
+    {
+      "name": "蘑菇果蔬烤串",
+      "recipe": "蘑菇*1、蔬菜*1、水果*1",
+      "cooker": "烤箱",
+      "stamina": 40,
+      "effect": null,
+      "recipeSource": null
+    },
+    {
+      "name": "裹裹虾炸鱼",
+      "recipe": "鱼*1、谷物*1、紫色虾*1",
+      "cooker": "煮锅",
+      "stamina": 80,
+      "effect": "钓鱼之力 一阶",
+      "recipeSource": null
+    },
+    {
+      "name": "谷物粥",
+      "recipe": "谷物*1、谷物*1",
+      "cooker": "煮锅",
+      "stamina": 40,
+      "effect": "大力敲伐 一阶",
+      "recipeSource": null
+    },
+    {
+      "name": "轰炸大菇肉",
+      "recipe": "蘑菇*1、紫色海鲜*1",
+      "cooker": "煮锅",
+      "stamina": 90,
+      "effect": "大力敲伐 二阶",
+      "recipeSource": "热贝尔友邻事件获得"
+    },
+    {
+      "name": "辣龙虾过海",
+      "recipe": "水果*1、辣椒*1、紫色龙虾*1",
+      "cooker": "煮锅",
+      "stamina": 90,
+      "effect": "轻盈潜行 二阶",
+      "recipeSource": null
+    },
+    {
+      "name": "酥脆茄盒",
+      "recipe": "茄子*1、肉*1、谷物*1",
+      "cooker": "烤箱",
+      "stamina": 45,
+      "effect": null,
+      "recipeSource": null
+    },
+    {
+      "name": "阳光菠菠蛋糕",
+      "recipe": "菠萝*1、紫色小麦*1、奶*1、水果*1",
+      "cooker": "烤箱",
+      "stamina": 90,
+      "effect": null,
+      "recipeSource": null
+    },
+    {
+      "name": "露营方便烤鱼",
+      "recipe": "紫色鱼*1、鱼*1",
+      "cooker": "烤箱",
+      "stamina": 90,
+      "effect": "钓鱼之力 二阶",
+      "recipeSource": "萨飞里友邻事件获得"
+    },
+    {
+      "name": "青蔬果汁",
+      "recipe": "水果*1、蔬菜*1",
+      "cooker": "榨汁机",
+      "stamina": 35,
+      "effect": null,
+      "recipeSource": null
+    },
+    {
+      "name": "靓仔鱼虾汤",
+      "recipe": "海鱼*1、虾*1",
+      "cooker": "煮锅",
+      "stamina": 40,
+      "effect": null,
+      "recipeSource": null
+    },
+    {
+      "name": "香米糕",
+      "recipe": "谷物*1、稻米*1、奶*1",
+      "cooker": "烤箱",
+      "stamina": 50,
+      "effect": "快乐传递 一阶",
+      "recipeSource": null
+    },
+    {
+      "name": "馥郁瓜果茶",
+      "recipe": "水果*1、水果*1",
+      "cooker": "煮锅",
+      "stamina": 30,
+      "effect": null,
+      "recipeSource": null
+    },
+    {
+      "name": "鱼蔬大拉面",
+      "recipe": "鱼*1、蔬菜*1、紫色小麦*1",
+      "cooker": "煮锅",
+      "stamina": 90,
+      "effect": "快速翻土 二阶",
+      "recipeSource": null
+    },
+    {
+      "name": "鱼香焗饭",
+      "recipe": "鱼*1、谷物*1",
+      "cooker": "烤箱",
+      "stamina": 45,
+      "effect": null,
+      "recipeSource": null
+    },
+    {
+      "name": "鲜果叻沙海鲜",
+      "recipe": "水果*1、海鲜*1",
+      "cooker": "煮锅",
+      "stamina": 45,
+      "effect": null,
+      "recipeSource": null
+    },
+    {
+      "name": "鲜笃鱼汤",
+      "recipe": "竹笋*1、蔬菜*1、紫色鱼*1",
+      "cooker": "煮锅",
+      "stamina": 80,
+      "effect": "钓鱼之力 一阶",
+      "recipeSource": null
+    },
+    {
+      "name": "鲜莓慕雪蛋糕",
+      "recipe": "草莓*1、紫色小麦*1、奶*1、水果*1",
+      "cooker": "烤箱",
+      "stamina": 90,
+      "effect": null,
+      "recipeSource": null
+    },
+    {
+      "name": "鲜风龙虾锅",
+      "recipe": "紫色龙虾*1、淡水鱼*1、贝类*1、蘑菇*1",
+      "cooker": "煮锅",
+      "stamina": 120,
+      "effect": "钓鱼之力 二阶",
+      "recipeSource": null
+    },
+    {
+      "name": "麦烘蛋糕",
+      "recipe": "谷物*1、蛋*1",
+      "cooker": "烤箱",
+      "stamina": 35,
+      "effect": null,
+      "recipeSource": null
+    }
+  ]
+}

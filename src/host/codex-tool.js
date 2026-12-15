@@ -11,6 +11,7 @@ import { categorySummary, resolveEntry, searchCatalog } from '../shared/codex-se
 import { log as hostLog } from './log.js'
 
 const SOURCE_NOTE = '数据来自社区整理的星布谷地图鉴快照，不是官方实时数据。'
+const RECIPE_SOURCE_NOTE = 'BWIKI 公测图鉴（社区整理），不是官方实时数据。'
 
 /** @param {unknown} value */
 function oneLine(value) {
@@ -69,6 +70,13 @@ function renderEntry(entry) {
       if (fact?.label) lines.push(`${fact.label}：${oneLine(fact.value)}`)
     }
   }
+  if (Array.isArray(entry.recipe?.slots) && entry.recipe.slots.length > 0) {
+    const slots = entry.recipe.slots.map((slot) => oneLine(slot?.text)).filter(Boolean)
+    if (slots.length > 0) {
+      lines.push(`烹饪原料：${slots.join('、')}`)
+      lines.push(`烹饪原料来源：${RECIPE_SOURCE_NOTE}`)
+    }
+  }
   if (entry.growth) {
     const growth = entry.growth
     const sourceLabel = { seed: '星球花种子', islet: '星海花种子', hybrid: '杂交' }[growth.source] ?? '花卉'
@@ -125,11 +133,12 @@ export function createCodexTools({ store, log = hostLog }) {
       '查询《星布谷地》游戏百科图鉴，返回匹配条目（名称、分类、品质、简介）。'
       + '凡是用户问到星布谷地里的动物、植物、菜肴、家具、服饰、发型、露卡果实、杂物或友邻（NPC）时，'
       + '都应先用这个工具查证再回答，不要凭印象编造。'
+      + '菜肴可按烹饪原料反查（搜「水果」能命中用水果的菜），也能用旧名别名搜到改名后的菜。'
       + '可按关键词、分类或子类过滤；需要某条的完整资料再用 planet_codex_entry。',
     parameters: {
       type: 'object',
       properties: {
-        query: { type: 'string', description: '关键词，如「绵朵莉」「苹果」「水生」。可留空只按分类浏览。' },
+        query: { type: 'string', description: '关键词，如「绵朵莉」「苹果」「水生」；菜肴可搜原料或旧名，如「水果」。可留空只按分类浏览。' },
         category: { type: 'string', description: '分类名或 id：家具、服饰、生物、植物、菜肴、发型、露卡果实、杂物、友邻。' },
         subcategory: { type: 'string', description: '子类名，如「水生」「功能家具」。' },
         limit: { type: 'integer', description: '返回条数，1-20，默认 6。' },
@@ -187,6 +196,7 @@ export function createCodexTools({ store, log = hostLog }) {
     name: 'planet_codex_entry',
     description:
       '读取《星布谷地》图鉴里单个条目的完整资料：物品的分类、品质、描述、颜色材质、获取方式等 facts，'
+      + '菜肴还会给出烹饪原料（配方槽位，可能带品质要求或几选一）以及体力恢复、食用效果、菜谱获得途径；'
       + '可采集条目的「分布」（所在区域与星屿），或友邻的职业、生日、来历、介绍、喜好与礼物指南。'
       + '名称可以是全名、简称或拼音 id。'
       + '同名歧义时会返回候选列表。',

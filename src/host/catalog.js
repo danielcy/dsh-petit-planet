@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url'
 
 import { MiyousheError } from './errors.js'
 import { LOCATION_CANDIDATES, attachLocations, readLocations } from './locations.js'
+import { RECIPE_CANDIDATES, attachRecipes, readRecipes } from './recipes.js'
 import { log as hostLog } from './log.js'
 
 /**
@@ -81,6 +82,11 @@ export function createCatalogStore({ filePath, log = hostLog } = {}) {
       ? [ownPath.replace(/catalog\.json$/, 'growth.json')]
       : []
     : GROWTH_CANDIDATES
+  const recipePaths = filePath
+    ? ownPath.endsWith('catalog.json')
+      ? [ownPath.replace(/catalog\.json$/, 'recipes.json')]
+      : []
+    : RECIPE_CANDIDATES
 
   /** @type {{key: string, path: string, catalog: any, etag: string} | null} */
   let cached = null
@@ -96,24 +102,28 @@ export function createCatalogStore({ filePath, log = hostLog } = {}) {
       try {
         const [buffer, info] = await Promise.all([readFile(path), stat(path)])
         const catalog = JSON.parse(buffer.toString('utf8'))
-        const [locations, growth] = await Promise.all([
+        const [locations, growth, recipes] = await Promise.all([
           readLocations(locationPaths),
           readGrowth(growthPaths),
+          readRecipes(recipePaths),
         ])
         const merged = attachLocations(catalog.items, locations)
         const grown = attachGrowth(catalog.items, growth)
+        const cooked = attachRecipes(catalog.items, recipes)
         if (merged > 0 && locations?.note) catalog.locationsNote = locations.note
         if (grown > 0 && growth?.note) catalog.growthNote = growth.note
+        if (cooked > 0 && recipes?.note) catalog.recipesNote = recipes.note
         // Byte length of what was actually read, so the etag follows the file.
         const bytes = buffer.byteLength
         const suffix = `${locations?.byteLength ? `-${locations.byteLength}` : ''}${
           growth?.byteLength ? `-g${growth.byteLength}` : ''
-        }`
+        }${recipes?.byteLength ? `-r${recipes.byteLength}` : ''}`
         const etag = `"pp-catalog-${catalog.version}-${bytes}${suffix}"`
         log.info('catalog.load.done', {
           bytes,
           locations: locations?.count ?? 0,
           growth: grown,
+          recipes: cooked,
           items: Array.isArray(catalog.items) ? catalog.items.length : 0,
           ms: Date.now() - startedAt,
         })

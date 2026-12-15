@@ -65,9 +65,25 @@ export interface FlowerGrowth {
   note: string | null
 }
 
+export interface CatalogRecipeSlot {
+  /** BWIKI 原文，如「紫色水果」「水果/鲜花」。 */
+  text: string
+  /** 槽位要求的品质（如「紫色」），或 null 表示不限。 */
+  quality: string | null
+  /** 去掉品质前缀、按 / 拆开的材料名；可用来按原料反查。 */
+  names: string[]
+}
+
+export interface CatalogRecipe {
+  /** 同一材料需要两份时会出现两个相同槽位，不要合并。 */
+  slots: CatalogRecipeSlot[]
+}
+
 export interface CatalogItem {
   id: string
   name: string
+  /** 公测改名前的旧名，仅用于搜索。 */
+  aliases?: string[]
   category: string
   subcategory: string
   quality: string
@@ -77,6 +93,7 @@ export interface CatalogItem {
   facts: CatalogFact[]
   locations?: CatalogLocations
   growth?: FlowerGrowth
+  recipe?: CatalogRecipe
 }
 
 export interface CatalogSubcategory {
@@ -278,14 +295,25 @@ export interface CodexSearchHit {
   quality: string | undefined
 }
 
-/** Case-insensitive substring match over item and neighbor names. */
+function itemMatches(item: CatalogItem, needle: string): boolean {
+  if (item.name.toLowerCase().includes(needle)) return true
+  if (Array.isArray(item.aliases) && item.aliases.some(alias => alias.toLowerCase().includes(needle))) return true
+  if (item.recipe === undefined) return false
+  const slots = Array.isArray(item.recipe.slots) ? item.recipe.slots : []
+  return slots.some(slot =>
+    slot.text.toLowerCase().includes(needle)
+    || (Array.isArray(slot.names) && slot.names.some(name => name.toLowerCase().includes(needle))),
+  )
+}
+
+/** Case-insensitive substring match over item/neighbor names, 旧名别名 and 烹饪原料. */
 export function searchCatalog(catalog: Catalog, term: string): CodexSearchHit[] {
   const needle = term.trim().toLowerCase()
   if (needle === '') return []
 
   const hits: CodexSearchHit[] = []
   for (const item of catalog.items) {
-    if (item.name.toLowerCase().includes(needle)) {
+    if (itemMatches(item, needle)) {
       hits.push({
         kind: 'item',
         id: item.id,
@@ -512,6 +540,37 @@ function Growth(props: { growth: FlowerGrowth; name: string }): ReactNode {
 
 const APPEARANCE_FACT_LABELS = new Set(['活跃季节', '出没时间', '活跃天气'])
 
+function Recipe(props: { recipe: CatalogRecipe }): ReactNode {
+  const slots = Array.isArray(props.recipe.slots) ? props.recipe.slots : []
+  if (slots.length === 0) return null
+
+  return (
+    <section className="pp-codex-recipe" data-codex-recipe="true">
+      <div className="pp-codex-recipe-head">
+        <h3 className="pp-codex-sec">烹饪原料</h3>
+        <span className="pp-codex-recipe-count">{slots.length} 个槽位</span>
+      </div>
+      <ul className="pp-codex-recipe-slots">
+        {slots.map((slot, index) => {
+          const quality = formatQuality(slot.quality)
+          const key = quality.key
+          return (
+            <li
+              className="pp-codex-recipe-slot"
+              key={`${slot.text}-${index}`}
+              data-codex-slot-quality={key ?? 'any'}
+              style={key === null ? undefined : ({ '--pp-slot-color': quality.color } as CSSProperties)}
+            >
+              {slot.text}
+            </li>
+          )
+        })}
+      </ul>
+      <p className="pp-codex-recipe-source">配方来自 BWIKI 公测图鉴（社区整理），版本差异以游戏内为准</p>
+    </section>
+  )
+}
+
 function ItemEntry(props: { item: CatalogItem }): ReactNode {
   const { item } = props
   const quality = formatQuality(item.quality)
@@ -560,6 +619,8 @@ function ItemEntry(props: { item: CatalogItem }): ReactNode {
           </dl>
         </>
       )}
+
+      {item.recipe === undefined ? null : <Recipe recipe={item.recipe} />}
 
       {item.growth === undefined ? null : <Growth growth={item.growth} name={item.name} />}
 
@@ -1220,6 +1281,17 @@ const CODEX_CSS = `
   box-shadow:0 0 0 2px rgba(211,188,142,.2);}
 .pp-codex-dist-note{margin:0;font-size:10px;line-height:1.55;color:#7A6550;}
 .pp-codex-dist-source{margin:0;font-size:9px;letter-spacing:.02em;color:#A9947C;}
+.pp-codex-recipe{display:flex;flex-direction:column;gap:8px;padding:10px 13px 11px;border-radius:16px;
+  background:linear-gradient(160deg,rgba(245,200,75,.14),rgba(255,253,246,.82) 60%);
+  border:1px solid rgba(211,188,142,.72);}
+.pp-codex-recipe-head{display:flex;align-items:center;justify-content:space-between;gap:10px;}
+.pp-codex-recipe-head .pp-codex-sec{margin:0;}
+.pp-codex-recipe .pp-codex-sec::after{display:none;}
+.pp-codex-recipe-count{font-size:9.5px;font-weight:700;color:#7A6550;white-space:nowrap;}
+.pp-codex-recipe-slots{display:flex;flex-wrap:wrap;gap:5px;margin:0;padding:0;list-style:none;}
+.pp-codex-recipe-slot{padding:3px 9px;border-radius:9px;font-size:10.5px;font-weight:700;color:#3A2E22;
+  background:rgba(255,253,246,.94);border:1.5px solid var(--pp-slot-color,rgba(211,188,142,.85));white-space:nowrap;}
+.pp-codex-recipe-source{margin:0;font-size:9px;letter-spacing:.02em;color:#A9947C;}
 .pp-codex-growth{display:flex;flex-direction:column;gap:8px;padding:10px 13px 11px;border-radius:16px;
   background:linear-gradient(160deg,rgba(245,200,75,.16),rgba(255,253,246,.82) 60%);
   border:1px solid rgba(211,188,142,.72);}

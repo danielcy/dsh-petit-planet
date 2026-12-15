@@ -27,12 +27,13 @@
     "build": "node build.mjs",
     "test": "node --test test/*.test.mjs",
     "catalog": "node tools/build-catalog.mjs",
+    "build:recipes": "node tools/build-recipes.mjs",
     "build:flowers": "node tools/build-flowers.mjs",
     "build:locations": "node tools/build-locations.mjs",
     "build:growth": "node tools/build-growth.mjs",
     "build:fishing": "node tools/build-fishing.mjs",
     "build:money": "node tools/build-money.mjs",
-    "build:data": "node tools/build-catalog.mjs && node tools/build-flowers.mjs && node tools/build-locations.mjs && node tools/build-growth.mjs && node tools/build-fishing.mjs && npm run build:money"
+    "build:data": "node tools/build-catalog.mjs && node tools/build-recipes.mjs && node tools/build-flowers.mjs && node tools/build-locations.mjs && node tools/build-growth.mjs && node tools/build-fishing.mjs && npm run build:money"
   },
   "dsh": {
     "bundle": {
