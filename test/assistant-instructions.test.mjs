@@ -19,6 +19,7 @@ const TOOL_NAMES = [
   'planet_flower_guide',
   'planet_flower_rules',
   'planet_dough_guide',
+  'planet_online_codes',
 ]
 
 function blockOf(content) {
@@ -37,13 +38,13 @@ test('文件不存在时创建完整托管区块', () => {
   assert.equal(blockOf(result.content), blockOf(mergeAssistantInstructions(null).content))
 })
 
-test('托管区块覆盖 7 条规则并逐一列出 7 个工具名', () => {
+test('托管区块覆盖 8 条规则（保留原 7 条）并逐一列出 8 个工具名（含联机工具）', () => {
   const { content } = mergeAssistantInstructions(null)
   const block = blockOf(content)
   for (const name of TOOL_NAMES) {
     assert.ok(block.includes(name), `托管区块应包含工具名 ${name}`)
   }
-  assert.equal(block.match(/^\d+\. /gm)?.length, 7)
+  assert.equal(block.match(/^\d+\. /gm)?.length, 8)
   assert.match(block, /通用 agent/)
   assert.match(block, /图鉴/)
   assert.match(block, /个人档案/)
@@ -53,6 +54,12 @@ test('托管区块覆盖 7 条规则并逐一列出 7 个工具名', () => {
   assert.match(block, /中文回答/)
   assert.match(block, /先给结论/)
   assert.match(block, /非游戏问题/)
+  assert.match(block, /只读/)
+  assert.match(block, /星海联机/)
+  assert.match(block, /星布终端/)
+  assert.match(block, /非官方/)
+  assert.match(block, /星空码可能已被关闭/)
+  assert.match(block, /无需绑定/)
 })
 
 test('完整标记对只替换托管内容并逐字节保留外部中文文本', () => {
