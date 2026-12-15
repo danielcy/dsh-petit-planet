@@ -195,9 +195,9 @@ function blueprintIdOf(raw, fallbackId) {
 function normalizeBlueprintItem(raw, fallbackId, apiBase) {
   if (!isPlainObject(raw)) bad()
   const id = blueprintIdOf(raw, fallbackId)
-  if (raw.title != null && typeof raw.title !== 'string') bad()
-  if (raw.author != null && typeof raw.author !== 'string') bad()
-  if (raw.desc != null && typeof raw.desc !== 'string') bad()
+  if (raw.title !== undefined && raw.title !== null && typeof raw.title !== 'string') bad()
+  if (raw.author !== undefined && raw.author !== null && typeof raw.author !== 'string') bad()
+  if (raw.desc !== undefined && raw.desc !== null && typeof raw.desc !== 'string') bad()
   let tags = []
   if (raw.tags !== undefined && raw.tags !== null) {
     if (!Array.isArray(raw.tags)) bad()
@@ -420,13 +420,17 @@ export function createOnlineSource({
     })
   }
 
-  function fail(op, kind, status, started) {
+  function logFailure(op, kind, status, started) {
     log?.warn?.('online.source.error', {
       op,
       kind,
       status: status ?? null,
       ms: elapsedMs(started),
     })
+  }
+
+  function fail(op, kind, status, started) {
+    logFailure(op, kind, status, started)
     return new OnlineSourceError(ERROR_MESSAGES[kind](status), {
       kind,
       op,
@@ -435,13 +439,12 @@ export function createOnlineSource({
   }
 
   async function readText(response) {
-    try {
-      if (response && typeof response.text === 'function') return await response.text()
-      if (response && typeof response.json === 'function') return JSON.stringify(await response.json())
-      return null
-    } catch {
-      return null
+    if (response && typeof response.text === 'function') return await response.text()
+    if (response && typeof response.json === 'function') {
+      const data = await response.json()
+      return data === undefined ? null : JSON.stringify(data)
     }
+    return null
   }
 
   async function perform(op, path, { missing, allowEmpty = false } = {}) {
@@ -492,11 +495,12 @@ export function createOnlineSource({
       if (timedOut) throw fail(op, 'timeout', null, started)
       if (!ok) {
         if (typeof missing === 'function' && status !== null && missing(status, text ?? '')) {
+          logFailure(op, 'upstream', status, started)
           return { outcome: 'missing', status, started }
         }
         throw fail(op, 'upstream', status, started)
       }
-      if (text === null) throw fail(op, 'malformed', status, started)
+      if (typeof text !== 'string') throw fail(op, 'malformed', status, started)
       if (text.trim() === '') {
         if (allowEmpty) return { outcome: 'empty', status, started }
         throw fail(op, 'malformed', status, started)
@@ -587,12 +591,11 @@ export function createOnlineSource({
     const options = { missing: isBlueprintMissing, allowEmpty: true }
 
     const pbp = await perform(op, buildPath(PATHS.pbp, { id: blueprintId }), options)
-    if (pbp.outcome === 'missing') {
-      logSuccess(op, pbp.status, pbp.started)
-    } else if (pbp.outcome === 'empty') {
+    if (pbp.outcome === 'empty') {
       logSuccess(op, pbp.status, pbp.started)
       return null
-    } else {
+    }
+    if (pbp.outcome !== 'missing') {
       return finish(op, pbp.status, pbp.started, () =>
         normalizeBlueprintDetail(pbp.data, blueprintId, apiBase),
       )
@@ -603,7 +606,8 @@ export function createOnlineSource({
       buildPath(PATHS.blueprint, { id: blueprintId }),
       options,
     )
-    if (fallback.outcome === 'missing' || fallback.outcome === 'empty') {
+    if (fallback.outcome === 'missing') return null
+    if (fallback.outcome === 'empty') {
       logSuccess(op, fallback.status, fallback.started)
       return null
     }
@@ -621,7 +625,6 @@ export function createOnlineSource({
       missing: (status) => status === 404,
     })
     if (res.outcome === 'missing') {
-      logSuccess(op, res.status, res.started)
       return { code, found: false }
     }
     return finish(op, res.status, res.started, () => normalizePlanet(res.data, code))

@@ -466,9 +466,9 @@ test('fetchBlueprint 在 /v1/pbp 返回 404 时回退到 /v1/blueprint', async (
   assert.equal(fetchImpl.calls[1].url, apiUrl('/v1/blueprint', { id: 'bp-1002' }))
   assert.deepEqual(log.entries, [
     {
-      level: 'info',
-      event: 'online.source.request',
-      fields: { op: 'blueprint', status: 404, ms: 5 },
+      level: 'warn',
+      event: 'online.source.error',
+      fields: { op: 'blueprint', kind: 'upstream', status: 404, ms: 5 },
     },
     {
       level: 'info',
@@ -492,14 +492,14 @@ test('fetchBlueprint 在 400 含「蓝图编号不对」时回退，两者都不
   assert.equal(fetchImpl.calls[1].url, apiUrl('/v1/blueprint', { id: 'missing' }))
   assert.deepEqual(log.entries, [
     {
-      level: 'info',
-      event: 'online.source.request',
-      fields: { op: 'blueprint', status: 400, ms: 5 },
+      level: 'warn',
+      event: 'online.source.error',
+      fields: { op: 'blueprint', kind: 'upstream', status: 400, ms: 5 },
     },
     {
-      level: 'info',
-      event: 'online.source.request',
-      fields: { op: 'blueprint', status: 404, ms: 5 },
+      level: 'warn',
+      event: 'online.source.error',
+      fields: { op: 'blueprint', kind: 'upstream', status: 404, ms: 5 },
     },
   ])
 })
@@ -571,7 +571,7 @@ test('fetchPlanet 对上游 found:false 返回正常未找到结果而不抛错'
   ])
 })
 
-test('fetchPlanet 对上游 404 转换为 found:false 且不记错误', async () => {
+test('fetchPlanet 对上游 404 转换为 found:false 并记录 upstream 警告', async () => {
   const { source, fetchImpl, log } = createSource({
     [apiKey('/v1/planet', { code: 'NOPE0000' })]: textResponse(404, '<html>no such planet</html>'),
   })
@@ -582,9 +582,9 @@ test('fetchPlanet 对上游 404 转换为 found:false 且不记错误', async ()
   assert.equal(fetchImpl.calls.length, 1)
   assert.deepEqual(log.entries, [
     {
-      level: 'info',
-      event: 'online.source.request',
-      fields: { op: 'planet', status: 404, ms: 5 },
+      level: 'warn',
+      event: 'online.source.error',
+      fields: { op: 'planet', kind: 'upstream', status: 404, ms: 5 },
     },
   ])
 })
@@ -748,6 +748,37 @@ test('响应体读取阶段超时同样归类为 timeout 并中止请求', async
       level: 'warn',
       event: 'online.source.error',
       fields: { op: 'boot', kind: 'timeout', status: null, ms: 5 },
+    },
+  ])
+})
+
+test('响应体读取抛错归类为 network 而不是 malformed，且不泄露底层错误', async () => {
+  const log = createLog()
+  const source = createOnlineSource({
+    fetchImpl: async () => ({
+      status: 200,
+      ok: true,
+      text: async () => {
+        throw new TypeError('body stream failed cookie=secret')
+      },
+    }),
+    now: createClock(),
+    log,
+  })
+
+  await assert.rejects(source.fetchBoot(), (error) => {
+    assert.ok(error instanceof OnlineSourceError)
+    assert.equal(error.kind, 'network')
+    assert.equal(error.op, 'boot')
+    assert.equal(error.status, 200)
+    assert.equal(/body stream|cookie|secret/i.test(error.message), false)
+    return true
+  })
+  assert.deepEqual(log.entries, [
+    {
+      level: 'warn',
+      event: 'online.source.error',
+      fields: { op: 'boot', kind: 'network', status: 200, ms: 5 },
     },
   ])
 })
