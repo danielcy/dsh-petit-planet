@@ -1,0 +1,16 @@
+{
+  "snapshotAt": "2026-12-15T00:00:00.000Z",
+  "source": "fixture://xbgdtool/online-items",
+  "items": [
+    { "id": 4564, "title": "板栗木陶瓷马桶" },
+    { "id": 3776, "title": "印花小圆凳" },
+    { "id": 5882, "title": "粉月季" },
+    { "id": 900, "title": "同名多条目" },
+    { "id": 900, "title": "同名多条目" },
+    { "id": 901, "title": "歧义物品" },
+    { "id": 902, "title": "歧义物品" },
+    { "id": 100, "title": "nfkc item" },
+    { "id": 950, "title": "重复代表" },
+    { "id": 200, "title": "无关物品" }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "items": [
+    { "id": "xinggu:1166", "name": "板栗木陶瓷马桶" },
+    { "id": "xinggu:1520", "name": "印花小圆凳" },
+    { "id": "xinggu:50201", "name": "粉月季" },
+    { "id": "xinggu:101", "name": "同名多条目" },
+    { "id": "xinggu:102", "name": "同名多条目" },
+    { "id": "xinggu:103", "name": "歧义物品" },
+    { "id": "xinggu:104", "name": "歧义物品" },
+    { "id": "xinggu:105", "name": "ＮＦＫＣ　Item" },
+    { "id": "xinggu:99", "name": "重复代表" },
+    { "id": "xinggu:100", "name": "重复代表" },
+    { "id": "xinggu:106", "name": "未匹配物品" },
+    { "id": "xinggu:107", "name": "板栗木陶瓷马桶盖" }
+  ]
+}

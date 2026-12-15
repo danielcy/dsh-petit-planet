@@ -1,0 +1,149 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-15T14:50:49.687Z",
+  "snapshotAt": "2026-12-15T12:59:46.289Z",
+  "source": "https://xbgdtool.com/data/snapshot.b862c37539bd.json",
+  "counts": {
+    "matched": 2354,
+    "unmatched": 28,
+    "ambiguous": 0
+  },
+  "samples": [
+    {
+      "title": "板栗木陶瓷马桶",
+      "catalogId": "xinggu:1166",
+      "numericId": 1166,
+      "onlineItemId": 4564,
+      "ok": true
+    },
+    {
+      "title": "印花小圆凳",
+      "catalogId": "xinggu:1520",
+      "numericId": 1520,
+      "onlineItemId": 3776,
+      "ok": true
+    },
+    {
+      "title": "粉月季",
+      "catalogId": "xinggu:50201",
+      "numericId": 50201,
+      "onlineItemId": 5882,
+      "ok": true
+    }
+  ],
+  "unmatched": [
+    {
+      "title": "潮间曲留声机",
+      "catalogId": "xinggu:2110"
+    },
+    {
+      "title": "潮间曲落地灯",
+      "catalogId": "xinggu:2108"
+    },
+    {
+      "title": "潮间曲浴缸",
+      "catalogId": "xinggu:2107"
+    },
+    {
+      "title": "清爽花洒",
+      "catalogId": "xinggu:2111"
+    },
+    {
+      "title": "矮牵牛盆栽",
+      "catalogId": "xinggu:2585"
+    },
+    {
+      "title": "缤纷矮牵牛箱",
+      "catalogId": "xinggu:2587"
+    },
+    {
+      "title": "双色矮牵牛盆栽",
+      "catalogId": "xinggu:2586"
+    },
+    {
+      "title": "潮间曲珍珠箱",
+      "catalogId": "xinggu:2109"
+    },
+    {
+      "title": "初夏香氛圆椅",
+      "catalogId": "xinggu:1580"
+    },
+    {
+      "title": "藤编圆桌",
+      "catalogId": "xinggu:1131"
+    },
+    {
+      "title": "潮间曲地板",
+      "catalogId": "xinggu:2106"
+    },
+    {
+      "title": "潮间曲墙板",
+      "catalogId": "xinggu:2105"
+    },
+    {
+      "title": "潮间曲地毯",
+      "catalogId": "xinggu:2112"
+    },
+    {
+      "title": "潮间曲乐谱架",
+      "catalogId": "xinggu:2114"
+    },
+    {
+      "title": "干巴巴旋律相片",
+      "catalogId": "xinggu:2156"
+    },
+    {
+      "title": "记忆漩涡相片",
+      "catalogId": "xinggu:2157"
+    },
+    {
+      "title": "清楚落地镜",
+      "catalogId": "xinggu:2113"
+    },
+    {
+      "title": "热乎乎旋律相片",
+      "catalogId": "xinggu:2155"
+    },
+    {
+      "title": "白矮牵牛",
+      "catalogId": "xinggu:52073"
+    },
+    {
+      "title": "朝颜矮牵牛",
+      "catalogId": "xinggu:56249"
+    },
+    {
+      "title": "红矮牵牛",
+      "catalogId": "xinggu:52076"
+    },
+    {
+      "title": "浅蓝矮牵牛",
+      "catalogId": "xinggu:56250"
+    },
+    {
+      "title": "浅紫矮牵牛",
+      "catalogId": "xinggu:56248"
+    },
+    {
+      "title": "紫矮牵牛",
+      "catalogId": "xinggu:52079"
+    },
+    {
+      "title": "年有余庆羹",
+      "catalogId": "xinggu:2010073"
+    },
+    {
+      "title": "新春饺子",
+      "catalogId": "xinggu:2010070"
+    },
+    {
+      "title": "新春汤圆",
+      "catalogId": "xinggu:2010071"
+    },
+    {
+      "title": "羊羊得意糕",
+      "catalogId": "xinggu:2010072"
+    }
+  ],
+  "ambiguous": []
+}
