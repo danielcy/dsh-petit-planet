@@ -20,6 +20,7 @@ import type { ReactNode } from 'react'
 import { api } from './api.js'
 import type { AccountView, ArchiveView, Catalog, Flowers } from './api.js'
 import { Archive } from './archive-view.js'
+import { AssistantNotice } from './assistant-notice.js'
 import { BindView } from './bind-view.js'
 import { LOGO_DATA_URL } from './assets.js'
 import { CodexView } from './codex/CodexView.js'
@@ -287,6 +288,10 @@ export function Panel({}: PanelProps): ReactNode {
         </div>
       </div>
 
+      {/* Notices belong to the whole panel: outside the tab switcher and every
+          pane, so archive/codex/guide and any binding state show them alike. */}
+      <AssistantNotice />
+
       <div className="pp-panes">
         <div className="pp-pane" hidden={tab !== 'archive'}>
           <div className={status === 'unbound' ? 'pp-scroll pp-scroll-center' : 'pp-scroll'}>
@@ -390,6 +395,8 @@ const PANEL_TAB_STYLES = `
 .pp-tab:hover{color:#FBF3E2;}
 .pp-tab[data-active="true"]{background:rgba(245,200,75,.14);color:#FBF3E2;font-weight:700;
   box-shadow:inset 0 0 0 1.5px #F5C84B;}
+[data-petit-planet-assistant-notice]{flex:0 0 auto;margin:0 12px;}
+[data-petit-planet-assistant-notice]:empty{display:none;}
 .pp-panes{display:flex;flex:1;min-height:0;flex-direction:column;}
 .pp-pane{display:flex;flex:1;min-height:0;flex-direction:column;}
 .pp-pane[hidden]{display:none;}
