@@ -2,6 +2,7 @@
 
 import { randomUUID } from 'node:crypto'
 
+import { createAssistantWorkspace } from './assistant-workspace.js'
 import { ASSET_PREFIX, PLUGIN_ID, ROUTE_PREFIX } from './constants.js'
 import { createCatalogStore } from './catalog.js'
 import { registerCodexTools } from './codex-tool.js'
@@ -13,6 +14,8 @@ import { log } from './log.js'
 import { createMoneyStore } from './money-store.js'
 import { registerMoneyTools } from './money-tool.js'
 import { createApiHandler, createAssetHandler } from './routes.js'
+
+const ASSISTANT_API_ROUTES = ['assistant/state', 'assistant/retry', 'assistant/icon-mode']
 
 export const name = PLUGIN_ID
 export const inject = ['webServer', 'credentials', 'tools']
@@ -26,7 +29,15 @@ export function apply(ctx) {
   const flowerStore = createFlowerStore({ log })
   const fishingStore = createFishingStore({ log })
   const moneyStore = createMoneyStore({ log })
-  const api = createApiHandler(ctx, { deviceId, catalogStore, flowerStore, fishingStore, moneyStore })
+  const assistantWorkspace = createAssistantWorkspace({ ctx, log })
+  const api = createApiHandler(ctx, {
+    deviceId,
+    catalogStore,
+    flowerStore,
+    fishingStore,
+    moneyStore,
+    assistantWorkspace,
+  })
   const assets = createAssetHandler(ctx)
 
   ctx.effect(
@@ -59,6 +70,28 @@ export function apply(ctx) {
   log.info('fishing.ready', {
     loaded: Boolean(fishing),
     entries: fishing ? countEntries(fishing) : 0,
+  })
+
+  // Startup preparation is intentionally fire-and-forget: it must neither be
+  // awaited by `apply` nor reject into the host lifecycle. A failure is only
+  // logged and surfaced later through `/assistant/state`.
+  const reportDispatchFailure = (error) => {
+    log.error('assistant.ensure.dispatch.failed', {
+      message: error instanceof Error ? error.message : String(error),
+    })
+  }
+  let ensureScheduled = false
+  try {
+    const pending = assistantWorkspace.ensure()
+    ensureScheduled = true
+    if (typeof pending?.catch === 'function') void pending.catch(reportDispatchFailure)
+  } catch (error) {
+    reportDispatchFailure(error)
+  }
+  log.info('assistant.wiring', {
+    routes: ASSISTANT_API_ROUTES,
+    workspace: Boolean(assistantWorkspace),
+    ensureScheduled,
   })
   log.info('plugin.ready', { route: ROUTE_PREFIX, assets: ASSET_PREFIX })
 }
