@@ -1,0 +1,162 @@
+{
+  "boot": {
+    "config": {
+      "day": 123,
+      "market": {
+        "crops": ["小麦", "番茄", "胡萝卜"],
+        "note": "今日收购以小麦为主"
+      }
+    },
+    "summary": {
+      "day": 123,
+      "n": 1182,
+      "m": { "a": 1 },
+      "s": [1, 2],
+      "e": [3],
+      "c": [4],
+      "f": [5]
+    }
+  },
+  "market": {
+    "crop": "小麦",
+    "l": [
+      ["ABCD1234", 120, 1700000000, "玩家甲", 99],
+      ["EFGH5678", null, null, null],
+      ["IJKL9012", 95.5, 1700003600, "玩家乙"]
+    ]
+  },
+  "marketTops": {
+    "p": 1,
+    "priceFrom": "x",
+    "codes": {
+      "小麦": ["ABCD1234", "EFGH5678"],
+      "番茄": []
+    }
+  },
+  "shops": {
+    "l": [
+      ["SHOP0001", [4564, 3776, "bad", null, 5882], [3776, 5882], 1700007200, 0, 1, "玩家丙"],
+      ["SHOP0002", [], [], 1700000000, 0, "玩家丁"],
+      ["SHOP0003", [100], null, 1700000000, 0, "玩家戊"]
+    ]
+  },
+  "consign": {
+    "l": [
+      ["CS000001", [[4564, 150, 1, "新"], [3776, 200, 0, "旧"]], 1700001000, "玩家甲", 1],
+      ["CS000002", [[3776, 180, 0, "x"]], 1700003000, "玩家乙"],
+      ["CS000003", [[4564, null, 0]], 1700002000, "玩家丙"],
+      ["CS000004", [[4564, 99, 0, 1, "note", "tag"]], null, null, 1],
+      ["CS000005", [[4564, 88]], 1700002000, "玩家己"]
+    ]
+  },
+  "blueprints": {
+    "l": [
+      {
+        "id": "bp-1001",
+        "title": "小镇广场",
+        "desc": "带喷泉的广场蓝图",
+        "tags": ["广场", "喷泉"],
+        "cat": "建筑",
+        "author": "作者甲",
+        "img": "/v1/img/full-1001.png",
+        "thumb": "/v1/img/thumb-1001.png",
+        "copies": 12,
+        "views": 345,
+        "likes": 67,
+        "created": 1700000000,
+        "code": "ABCD1234",
+        "pm": "pm-9",
+        "src": "玩家甲",
+        "my": 1,
+        "rank": 3,
+        "votes": [1, 2]
+      },
+      {
+        "id": "bp-1002",
+        "title": "木屋",
+        "desc": "小木屋",
+        "tags": [],
+        "cat": "建筑",
+        "author": "作者乙",
+        "img": "https://cdn.example/1002.png",
+        "thumb": "",
+        "copies": null,
+        "views": null,
+        "likes": null,
+        "created": null,
+        "code": null,
+        "src": "玩家乙",
+        "my": 0
+      }
+    ],
+    "total": 2,
+    "page": 1,
+    "pages": 1
+  },
+  "blueprintPlain": {
+    "id": "bp-1002",
+    "title": "木屋",
+    "desc": "小木屋简介",
+    "description": "完整说明：先铺地板再搭墙。",
+    "tags": ["木屋"],
+    "cat": "建筑",
+    "author": "作者乙",
+    "img": "/v1/img/1002.png",
+    "thumb": "/v1/img/thumb-1002.png",
+    "copies": 5,
+    "views": 50,
+    "likes": 8,
+    "created": 1700003600,
+    "code": "EFGH5678",
+    "codes": ["EFGH5678", "IJKL9012"],
+    "my": 1,
+    "voted": true
+  },
+  "blueprintPbp": {
+    "id": "bp-1001",
+    "title": "小镇广场",
+    "desc": "带喷泉的广场蓝图",
+    "description": "PetitMaker 完整说明",
+    "tags": ["广场", "喷泉"],
+    "cat": "建筑",
+    "author": "作者甲",
+    "img": "/v1/img/full-1001.png",
+    "thumb": "/v1/img/thumb-1001.png",
+    "copies": 12,
+    "views": 345,
+    "likes": 67,
+    "created": 1700000000,
+    "code": "ABCD1234",
+    "codes": ["ABCD1234"],
+    "pm": "pm-9",
+    "my": 0
+  },
+  "planet": {
+    "found": true,
+    "code": "ABCD1234",
+    "galaxy": "G-77",
+    "spec": "温带",
+    "pub": true,
+    "updated": 1700010000,
+    "prices": {
+      "小麦": 120,
+      "番茄": null
+    },
+    "shop": [
+      [4564, 1, 2],
+      { "onlineItemId": 3776 }
+    ],
+    "seeds": [1001, { "id": 1002 }],
+    "consign": [
+      [4564, 90, 0, "好价"],
+      { "onlineItemId": 5882, "price": null, "flags": ["急出"] }
+    ],
+    "consignAt": 1700010200,
+    "sources": ["玩家甲", "玩家乙"],
+    "src": "玩家甲"
+  },
+  "planetNotFound": {
+    "found": false,
+    "code": "ZZZZ9999"
+  }
+}
