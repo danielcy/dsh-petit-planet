@@ -72,6 +72,20 @@ export interface QrPoll {
   account?: AccountView
 }
 
+export type AssistantWorkspaceStatus = 'pending' | 'ready' | 'failed'
+
+export type AssistantIconMode = 'css' | 'emoji'
+
+export interface AssistantWorkspaceState {
+  status: AssistantWorkspaceStatus
+  workspaceId: string | null
+  path: string
+  title: string
+  stage: string | null
+  message: string | null
+  iconMode?: AssistantIconMode | null
+}
+
 const BASE = '/petit-planet/api'
 
 /**
@@ -229,4 +243,12 @@ export const api = {
   flowers: (force = false) => fetchFlowers(force),
   fishing: (force = false) => fetchFishing(force),
   money: (force = false) => fetchMoney(force),
+  assistantState: () => call<{ state: AssistantWorkspaceState }>('assistant/state'),
+  assistantRetry: () =>
+    call<{ state: AssistantWorkspaceState }>('assistant/retry', { method: 'POST', body: JSON.stringify({}) }),
+  assistantSetIconMode: (mode: AssistantIconMode) =>
+    call<{ state: AssistantWorkspaceState }>('assistant/icon-mode', {
+      method: 'POST',
+      body: JSON.stringify({ mode }),
+    }),
 }
