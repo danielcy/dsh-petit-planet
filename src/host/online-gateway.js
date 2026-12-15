@@ -336,7 +336,7 @@ export function createOnlineGateway({
     const catalogId = typeof raw === 'string' && raw !== '' ? raw : null
     if (catalogId === null) return { catalogId: null, title: null, category: null }
     const entry = findEntry(catalog, catalogId)
-    if (!entry) return { catalogId, title: null, category: null }
+    if (!entry) return { catalogId: null, title: null, category: null }
     return {
       catalogId: entry.id,
       title: typeof entry.name === 'string' ? entry.name : null,

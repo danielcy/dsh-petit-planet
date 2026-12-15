@@ -659,7 +659,7 @@ test('shops 发送对应数字 id 并反查货架物品名称，保留未映射�
       code: 'S2CODE02',
       updatedAt: null,
       source: null,
-      shelves: [{ onlineItemId: 9999, catalogId: 'xinggu:missing', title: null, category: null }],
+      shelves: [{ onlineItemId: 9999, catalogId: null, title: null, category: null }],
     },
   ])
   assert.deepEqual(log.events('online.gateway.fetch.ok')[0].fields, {
@@ -730,6 +730,52 @@ test('shops/consign 参数校验与未知/未映射错误', async () => {
   assert.equal(source.count('fetchShops'), 0)
   assert.equal(source.count('fetchConsign'), 0)
   assert.equal(catalogStore.loads > 0, true)
+})
+
+test('反向映射命中图鉴中不存在的条目时 catalogId 归空而不是悬空引用', async () => {
+  const handlers = {
+    fetchShops: async () => [{ code: 'S1CODE01', updatedAt: null, source: null, shelves: [[9999]] }],
+    fetchConsign: async () => [
+      {
+        code: 'C1CODE01',
+        updatedAt: null,
+        source: null,
+        price: 5,
+        entries: [{ onlineItemId: 9999, price: 5, flags: [] }],
+      },
+    ],
+    fetchPlanet: async (code) => ({
+      code,
+      found: true,
+      public: true,
+      spec: 'SPEC',
+      updatedAt: null,
+      galaxyId: null,
+      prices: [],
+      shelves: [{ onlineItemId: 9999 }],
+      seeds: [],
+      consign: [{ onlineItemId: 9999, price: 5, flags: [] }],
+      consignAt: null,
+      sources: [],
+      source: null,
+    }),
+  }
+  const { gateway } = setup({ handlers })
+  const shops = await gateway.shops('xinggu:1')
+  assert.deepEqual(shops.data.stores[0].shelves, [
+    { onlineItemId: 9999, catalogId: null, title: null, category: null },
+  ])
+  const consign = await gateway.consign('xinggu:1')
+  assert.deepEqual(consign.data.listings[0].entries, [
+    { onlineItemId: 9999, catalogId: null, title: null, price: 5, flags: [] },
+  ])
+  const planet = await gateway.planet('ABCD1234')
+  assert.deepEqual(planet.data.planet.shelves, [
+    { onlineItemId: 9999, catalogId: null, title: null, category: null },
+  ])
+  assert.deepEqual(planet.data.planet.consign, [
+    { onlineItemId: 9999, price: 5, flags: [], catalogId: null, title: null, category: null },
+  ])
 })
 
 test('consign 发送对应数字 id 并反查同店寄售条目标题', async () => {
@@ -871,6 +917,35 @@ test('blueprint 上游返回 null 时抛 not-found 且不写缓存', async () =>
   assert.equal(source.count('fetchBlueprint'), 2)
 })
 
+test('blueprint 已有缓存时刷新返回 null 抛 not-found、不回退旧缓存也不覆盖缓存', async () => {
+  let current = { id: 'BP123', title: '旧蓝图' }
+  const { gateway, clock, log, source } = setup({ handlers: { fetchBlueprint: async () => current } })
+  const first = await gateway.blueprint('BP123')
+  assert.equal(first.data.blueprint.title, '旧蓝图')
+  current = null
+  await assert.rejects(
+    () => gateway.blueprint('BP123', { refresh: true }),
+    (error) => error instanceof OnlineError && error.kind === 'not-found',
+  )
+  const fail = log.events('online.gateway.fetch.fail').at(-1)
+  assert.equal(fail.level, 'warn')
+  assert.deepEqual(fail.fields, {
+    resource: 'blueprint',
+    param: 'BP123',
+    kind: 'not-found',
+    staleFallback: false,
+  })
+  assert.equal(log.events('online.gateway.stale').length, 0)
+
+  clock.advance(1000)
+  const cached = await gateway.blueprint('BP123')
+  assert.equal(cached.meta.stale, false)
+  assert.equal(cached.data.blueprint.title, '旧蓝图')
+  assert.equal(source.count('fetchBlueprint'), 2)
+  const hit = log.events('online.gateway.cache.hit').at(-1)
+  assert.deepEqual(hit.fields, { resource: 'blueprint', param: 'BP123', ageMs: 1000 })
+})
+
 test('blueprint 编号为空或类型非法时报 invalid 且不访问上游', async () => {
   const { gateway, source } = setup()
   for (const id of ['', '   ', null, undefined, {}, NaN]) {
@@ -915,7 +990,7 @@ test('planet 归一化星空码、反查货架/种子/寄售条目名称', async
         title: '板栗木陶瓷马桶',
         category: '家具',
       },
-      { onlineItemId: 9999, price: null, flags: [], catalogId: 'xinggu:missing', title: null, category: null },
+      { onlineItemId: 9999, price: null, flags: [], catalogId: null, title: null, category: null },
     ],
     consignAt: '2026-12-15T03:00:00.000Z',
     sources: ['来源'],

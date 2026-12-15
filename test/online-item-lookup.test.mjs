@@ -195,6 +195,37 @@ test('search 记录 online.lookup.search 日志且不包含查询原文', async 
   assert.deepEqual(second.fields, { hasQuery: false, category: null, total: 7, available: 5 })
 })
 
+test('search 日志 available 统计全部匹配而非当前页', async () => {
+  const { lookup, log } = setup()
+  const limited = await lookup.search('', undefined, 2)
+  assert.equal(limited.total, 7)
+  assert.equal(limited.items.length, 2)
+  const returnedAvailable = limited.items.filter((item) => item.available).length
+  const entry = log.events('online.lookup.search')[0]
+  assert.deepEqual(entry.fields, { hasQuery: false, category: null, total: 7, available: 5 })
+  assert.equal(entry.fields.available > returnedAvailable, true)
+
+  const items = ['测试椅一', '测试椅二', '测试椅三'].map((name, index) => ({
+    id: `chair:${index}`,
+    name,
+    category: '家具',
+    subcategory: '装饰物',
+  }))
+  const itemMap = {
+    toOnlineId: (catalogId) => (catalogId === 'chair:0' ? 700 : catalogId === 'chair:2' ? 702 : null),
+    toCatalogItem: () => null,
+  }
+  const custom = setup({
+    catalogStore: createCatalogStore({ items, neighbors: [] }),
+    itemMap,
+  })
+  const paged = await custom.lookup.search('测试椅', '家具', 1)
+  assert.equal(paged.total, 3)
+  assert.equal(paged.items.length, 1)
+  const pagedEntry = custom.log.events('online.lookup.search')[0]
+  assert.deepEqual(pagedEntry.fields, { hasQuery: true, category: '家具', total: 3, available: 2 })
+})
+
 test('resolve 唯一命中返回 unique，支持 trim、别名与部分匹配', async () => {
   const { lookup } = setup()
   assert.deepEqual(await lookup.resolve(' 板栗木陶瓷马桶 '), {
@@ -321,6 +352,28 @@ test('resolve 歧义候选最多返回 10 个', async () => {
   const result = await lookup.resolve('同名测试物')
   assert.equal(result.status, 'ambiguous')
   assert.equal(result.candidates.length, 10)
+})
+
+test('resolve 指定 category 时先收窄再解析，不会被部分匹配的 10 条上限截断', async () => {
+  const others = Array.from({ length: 11 }, (_, index) => ({
+    id: `other:${index}`,
+    name: `测试花${index}`,
+    category: '家具',
+    subcategory: '装饰物',
+  }))
+  const target = { id: 'xinggu:3', name: '测试花目标', category: '植物', subcategory: '作物' }
+  const { lookup } = setup({
+    catalogStore: createCatalogStore({ items: [...others, target], neighbors: [] }),
+  })
+  const unscoped = await lookup.resolve('测试花')
+  assert.equal(unscoped.status, 'ambiguous')
+  assert.equal(unscoped.candidates.length, 10)
+  assert.equal(unscoped.candidates.some((candidate) => candidate.catalogId === 'xinggu:3'), false)
+
+  const scoped = await lookup.resolve('测试花', '植物')
+  assert.equal(scoped.status, 'unique')
+  assert.equal(scoped.item.catalogId, 'xinggu:3')
+  assert.equal(scoped.item.isCrop, true)
 })
 
 test('resolve 记录 online.lookup.resolve 日志且不包含用户输入', async () => {

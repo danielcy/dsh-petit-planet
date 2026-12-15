@@ -7,7 +7,7 @@
  */
 
 import * as defaultItemMap from './online-item-map.js'
-import { resolveEntry, searchCatalog } from '../shared/codex-search.js'
+import { allEntries, resolveEntry, searchCatalog } from '../shared/codex-search.js'
 import { log as hostLog } from './log.js'
 
 const DEFAULT_LIMIT = 20
@@ -78,6 +78,33 @@ function catalogForCategory(catalog, category) {
 }
 
 /**
+ * Count how many entries in the full matched set are mapped to an online id,
+ * regardless of the requested page limit. `result` is the first search page.
+ */
+function countAvailableMatches(scoped, trimmedQuery, result, itemMap) {
+  if (result.items.length >= result.total) {
+    return result.items.filter((entry) => onlineItemIdOf(entry, itemMap) !== null).length
+  }
+  if (trimmedQuery === '') {
+    return allEntries(scoped).filter((entry) => onlineItemIdOf(entry, itemMap) !== null).length
+  }
+  let available = 0
+  for (const entry of result.items) {
+    if (onlineItemIdOf(entry, itemMap) !== null) available += 1
+  }
+  let offset = result.items.length
+  while (offset < result.total) {
+    const page = searchCatalog(scoped, { query: trimmedQuery, limit: MAX_LIMIT, offset })
+    if (page.items.length === 0) break
+    for (const entry of page.items) {
+      if (onlineItemIdOf(entry, itemMap) !== null) available += 1
+    }
+    offset += page.items.length
+  }
+  return available
+}
+
+/**
  * @param {object} [options]
  * @param {{ load: () => Promise<{catalog: any, etag: string}> }} options.catalogStore
  * @param {{ toOnlineId: Function, toCatalogItem: Function, mappingMeta?: Function }} [options.itemMap]
@@ -102,11 +129,12 @@ export function createOnlineItemLookup({
     const scoped = catalogForCategory(catalog, categoryName)
     const result = searchCatalog(scoped, { query: trimmedQuery, limit: safeLimit })
     const items = result.items.map((entry) => toItem(entry, itemMap))
+    const available = countAvailableMatches(scoped, trimmedQuery, result, itemMap)
     log?.info?.('online.lookup.search', {
       hasQuery,
       category: categoryName,
       total: result.total,
-      available: items.filter((item) => item.available).length,
+      available,
     })
     return { total: result.total, items }
   }
@@ -114,10 +142,11 @@ export function createOnlineItemLookup({
   async function resolve(name, category) {
     const categoryName = normalizeCategory(category)
     const catalog = await loadCatalog()
+    const scoped = categoryName === null ? catalog : catalogForCategory(catalog, categoryName)
     const trimmed = typeof name === 'string' ? name.trim() : ''
     let outcome = { status: 'not-found' }
     if (trimmed !== '') {
-      const found = resolveEntry(catalog, trimmed)
+      const found = resolveEntry(scoped, trimmed)
       let candidates = found.entry ? [found.entry] : Array.isArray(found.ambiguous) ? found.ambiguous : []
       if (categoryName !== null) {
         candidates = candidates.filter((entry) => entry.category === categoryName)
