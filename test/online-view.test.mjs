@@ -1028,6 +1028,7 @@ test('SSR 菜市：作物切换、报价行保留空值、前几个热门码与�
   assert.ok(firstRow.includes('128'))
   assert.ok(firstRow.includes('2026-12-15 22:30'))
   assert.ok(firstRow.includes('星布终端'))
+  assert.match(firstRow, /data-online-quote-code="ABCD1234"[^>]*title="点击复制星空码"/)
 
   // 缺失价格不显示 0，时间/来源为空时显示占位符。
   const secondRow = sliceBetween(market, 'data-online-quote="EFGH5678"', 'data-online-tops')
@@ -1038,6 +1039,7 @@ test('SSR 菜市：作物切换、报价行保留空值、前几个热门码与�
   const tops = market.slice(market.indexOf('data-online-tops'))
   assert.ok(tops.includes('data-online-top="ABCD1234"'))
   assert.ok(tops.includes('data-online-top="IJKL9012"'))
+  assert.match(tops, /data-online-top="ABCD1234"[^>]*title="点击复制星空码"/)
 
   const empty = initialOnlineState({
     section: 'market',
@@ -1140,12 +1142,26 @@ test('SSR 格连商店：物品搜索、货架名称与数字编号回退、空/
   const panel = sliceBetween(markup, 'data-online-panel="shops"', '</section>')
   assert.ok(panel.includes('板栗木陶瓷马桶'))
   assert.ok(panel.includes('SHOP1111'))
+  assert.match(panel, /data-online-store-code="SHOP1111"[^>]*title="点击复制星空码"/)
   assert.ok(panel.includes('2026-12-15 21:00'))
   assert.ok(panel.includes('格连商店'))
   // 货架名称：映射到名称显示名称，映射不到显示数字编号。
   assert.equal(countMatches(panel, /class="pp-online-shelf"/g), 2)
-  assert.match(panel, /class="pp-online-shelf">板栗木陶瓷马桶</)
-  assert.match(panel, /class="pp-online-shelf">3776</)
+  assert.match(
+    panel,
+    /class="pp-online-shelf"><span class="pp-online-icon pp-online-icon-lg pp-online-icon-fallback" aria-hidden="true">板<\/span><span class="pp-online-shelf-name">板栗木陶瓷马桶<\/span><\/li>/,
+  )
+  assert.match(
+    panel,
+    /class="pp-online-shelf"><span class="pp-online-icon pp-online-icon-lg pp-online-icon-fallback" aria-hidden="true">3<\/span><span class="pp-online-shelf-name">3776<\/span><\/li>/,
+  )
+  // 货架采用「大图在上、名称在下」的卡片：商店内用 grid 排列，图标放大到 56px。
+  const styledMarkup = render({ active: true, initialState: state })
+  assert.match(styledMarkup, /\.pp-online-store \.pp-online-shelves\{display:grid;/)
+  assert.match(
+    styledMarkup,
+    /\.pp-online-store \.pp-online-shelf \.pp-online-icon[^{]*\{[^}]*width:56px;height:56px/,
+  )
 
   const empty = initialOnlineState({
     section: 'shops',
@@ -1184,6 +1200,7 @@ test('SSR 寄售：最新码/目标价/更新时间/来源/同店其它寄售名
   const markup = markupOnly(render({ active: true, initialState: state }))
   const panel = sliceBetween(markup, 'data-online-panel="consign"', '</section>')
   assert.ok(panel.includes('CONS2222'))
+  assert.match(panel, /data-online-consign-code="CONS2222"[^>]*title="点击复制星空码"/)
   assert.ok(panel.includes('388'))
   assert.ok(panel.includes('2026-12-15 20:00'))
   assert.ok(panel.includes('寄售'))
@@ -1393,6 +1410,7 @@ test('SSR 蓝图详情：完整说明、作者、关联星空码入口与未公�
   assert.ok(detail.includes('小星'))
   assert.ok(detail.includes('data-online-blueprint-code="ABCD1234"'))
   assert.ok(detail.includes('data-online-blueprint-code="EFGH5678"'))
+  assert.match(detail, /data-online-blueprint-code="ABCD1234"[^>]*title="点击复制星空码"/)
   assert.ok(detail.includes('data-online-blueprint-close="true"'))
 
   const noCode = initialOnlineState({
@@ -1945,6 +1963,32 @@ test('复制反馈在打开其它星球或切换板块时清除', () => {
   assert.equal(state.copyFeedback, null)
 })
 
+test('SSR 复制反馈：常规板块显示全局浮条，星球详情只在详情内显示', () => {
+  const marketState = initialOnlineState({
+    section: 'market',
+    marketCrop: '粉月季',
+    overview: load(overviewData),
+    market: { 粉月季: load(marketData) },
+    copyFeedback: { ok: true, message: '已复制星空码' },
+  })
+  const marketMarkup = markupOnly(render({ active: true, initialState: marketState }))
+  assert.ok(marketMarkup.includes('pp-online-copy-toast'))
+  assert.equal(countMatches(marketMarkup, /data-online-copy-feedback="ok"/g), 1)
+  assert.ok(marketMarkup.includes('已复制星空码'))
+
+  const planetMarkup = markupOnly(
+    render({
+      active: true,
+      initialState: initialOnlineState({
+        planet: { open: true, code: 'ABCD1234', load: load(planetFound) },
+        copyFeedback: { ok: true, message: '已复制星空码' },
+      }),
+    }),
+  )
+  assert.equal(countMatches(planetMarkup, /data-online-copy-feedback="ok"/g), 1)
+  assert.equal(planetMarkup.includes('pp-online-copy-toast'), false)
+})
+
 test('SSR 菜市初始态：加载中不误报暂无报价，概况失败显示错误重试，概况成功无作物才显示暂无报价', () => {
   const initial = markupOnly(render({ active: true, initialState: initialOnlineState({ section: 'market' }) }))
   const initialMarket = sliceBetween(initial, 'data-online-panel="market"', '</section>')
@@ -2037,10 +2081,12 @@ test('SSR 心愿详情：逐项展示星空码、寄售价格、更新时间与�
   )
   const firstWish = sliceBetween(panel, 'data-online-wishlist-item="xinggu:1166"', 'data-online-wishlist-item="xinggu:1520"')
   assert.ok(firstWish.includes('data-online-wish-shop="SHOP1111"'))
+  assert.match(firstWish, /data-online-wish-shop="SHOP1111"[\s\S]*?title="点击复制星空码"[\s\S]*?>SHOP1111<\/button>/)
   assert.ok(firstWish.includes('SHOP1111'))
   assert.ok(firstWish.includes('2026-12-15 21:00'))
   assert.ok(firstWish.includes('格连商店'))
   assert.ok(firstWish.includes('data-online-wish-consign="CONS2222"'))
+  assert.match(firstWish, /data-online-wish-consign="CONS2222"[\s\S]*?title="点击复制星空码"[\s\S]*?>CONS2222<\/button>/)
   assert.ok(firstWish.includes('data-online-wish-price="388"'))
   assert.ok(firstWish.includes('388'))
   assert.ok(firstWish.includes('2026-12-15 20:00'))

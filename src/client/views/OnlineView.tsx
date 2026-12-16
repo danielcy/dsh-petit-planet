@@ -391,6 +391,10 @@ function OnlineStyles(): ReactNode {
 .pp-online-copy-feedback{font-size:11.5px;font-weight:700;margin-bottom:8px;}
 .pp-online-copy-feedback[data-online-copy-feedback="ok"]{color:#3E7A46;}
 .pp-online-copy-feedback[data-online-copy-feedback="fail"]{color:#9C3524;}
+.pp-online-copy-toast{position:sticky;top:6px;z-index:6;align-self:center;margin:0;padding:6px 14px;border-radius:999px;
+  background:rgba(255,253,246,.96);border:1px solid rgba(181,119,49,.28);box-shadow:0 4px 14px rgba(60,40,15,.18);
+  backdrop-filter:blur(4px);}
+.pp-online-copy-feedback.pp-online-copy-toast{margin-bottom:0;}
 .pp-online-tabs-note{font-size:11px;color:${C.inkSoft};}
 
 /* 星布联动市场：夜空金边概况、奶油纸色卡片、圆润图标与公告板式信息层级 */
@@ -482,8 +486,7 @@ div.pp-online-search .pp-online-input:focus{background:rgba(255,253,246,.16);
 .pp-online-icon-sm{width:22px;height:22px;font-size:10px;}
 .pp-online-icon-md{width:34px;height:34px;font-size:15px;}
 .pp-online-icon-lg{width:58px;height:58px;font-size:25px;}
-.pp-online-shelf .pp-online-icon,.pp-online-seed .pp-online-icon,.pp-online-hot-item .pp-online-icon{width:18px;height:18px;
-  font-size:9px;box-shadow:none;border-width:1px;}
+.pp-online-hot-item .pp-online-icon{width:18px;height:18px;font-size:9px;box-shadow:none;border-width:1px;}
 .pp-online-quotes{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;}
 .pp-online-quote{display:flex;flex-direction:column;gap:6px;padding:11px 12px;border-radius:16px;
   background:linear-gradient(160deg,#FFFEFB,#FBF2DE);border:1px solid rgba(181,119,49,.18);
@@ -504,14 +507,22 @@ div.pp-online-search .pp-online-input:focus{background:rgba(255,253,246,.16);
 .pp-online-store-head,.pp-online-listing-head{gap:5px 10px;margin-bottom:6px;}
 .pp-online-pill{display:inline-flex;align-items:center;padding:3px 9px;border-radius:99px;
   background:rgba(143,211,232,.22);border:1px solid rgba(85,106,208,.22);font-size:10.5px;font-weight:800;color:#2C5C74;}
-.pp-online-store-block{display:flex;align-items:flex-start;gap:8px;margin-top:6px;}
-.pp-online-store-label{flex:none;font-size:10.5px;font-weight:800;color:${C.inkSoft};padding-top:2px;letter-spacing:.05em;}
+.pp-online-store-block{display:flex;flex-direction:column;align-items:stretch;gap:4px;margin-top:6px;}
+.pp-online-store-label{display:block;font-size:10.5px;font-weight:800;color:${C.inkSoft};padding-top:0;letter-spacing:.05em;}
 .pp-online-shelves,.pp-online-others{gap:6px;margin:0;}
 .pp-online-shelf,.pp-online-other,.pp-online-seed{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;
   border-radius:99px;background:linear-gradient(180deg,rgba(255,247,221,.95),rgba(245,224,177,.85));
   border:1px solid rgba(181,119,49,.25);font-size:11px;font-weight:700;color:${C.ink};line-height:1.5;}
 .pp-online-seed{background:linear-gradient(180deg,rgba(224,246,231,.95),rgba(188,226,194,.85));
   border-color:rgba(87,145,97,.25);}
+.pp-online-store .pp-online-shelves{display:grid;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:8px;
+  margin:0;padding:0;list-style:none;}
+.pp-online-store .pp-online-shelf,.pp-online-store .pp-online-seed{display:flex;flex-direction:column;align-items:center;
+  justify-content:flex-start;gap:6px;min-width:0;padding:9px 5px 8px;border-radius:14px;text-align:center;
+  font-size:10.5px;font-weight:800;line-height:1.3;white-space:normal;word-break:break-word;}
+.pp-online-store .pp-online-shelf .pp-online-icon,.pp-online-store .pp-online-seed .pp-online-icon{width:56px;height:56px;
+  font-size:22px;border-radius:16px;box-shadow:0 3px 8px rgba(80,50,20,.12);}
+.pp-online-shelf-name{display:block;width:100%;min-height:2.6em;overflow-wrap:anywhere;color:inherit;}
 .pp-online-directory-summary{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:2px 0 10px;
   padding:9px 12px;border-radius:14px;
   background:linear-gradient(90deg,rgba(143,211,232,.18),rgba(245,200,75,.14));font-size:11.5px;color:${C.ink};}
@@ -1215,13 +1226,6 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
     })
   }
 
-  const handleOpenPlanet = (rawCode: string): void => {
-    const code = rawCode.trim().toUpperCase()
-    if (code === '') return
-    dispatch({ type: 'planet/open', code })
-    void loadPlanet(code, false)
-  }
-
   const handleClosePlanet = (): void => {
     dispatch({ type: 'planet/close' })
   }
@@ -1275,6 +1279,17 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
       if (clipboard !== undefined && typeof clipboard.writeText === 'function') {
         await clipboard.writeText(code)
         ok = true
+      } else if (typeof document !== 'undefined') {
+        // 非安全上下文没有 navigator.clipboard，退回 execCommand 以尽量完成复制。
+        const input = document.createElement('textarea')
+        input.value = code
+        input.setAttribute('readonly', '')
+        input.style.position = 'fixed'
+        input.style.opacity = '0'
+        document.body.appendChild(input)
+        input.select()
+        ok = document.execCommand('copy')
+        document.body.removeChild(input)
       }
     } catch {
       ok = false
@@ -1475,7 +1490,8 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
                             type="button"
                             className="pp-online-code"
                             data-online-quote-code={quote.code}
-                            onClick={() => handleOpenPlanet(quote.code)}
+                            title="点击复制星空码"
+                            onClick={() => void handleCopyCode(quote.code)}
                           >
                             {quote.code}
                           </button>
@@ -1503,7 +1519,8 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
                         className="pp-online-chip"
                         key={code}
                         data-online-top={code}
-                        onClick={() => handleOpenPlanet(code)}
+                        title="点击复制星空码"
+                        onClick={() => void handleCopyCode(code)}
                       >
                         {code}
                       </button>
@@ -1541,7 +1558,8 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
                   type="button"
                   className="pp-online-code"
                   data-online-store-code={store.code}
-                  onClick={() => handleOpenPlanet(store.code)}
+                  title="点击复制星空码"
+                  onClick={() => void handleCopyCode(store.code)}
                 >
                   {store.code}
                 </button>
@@ -1555,12 +1573,15 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
                 <div className="pp-online-store-block">
                   <span className="pp-online-store-label">货架</span>
                   <ul className="pp-online-shelves">
-                    {shelves.map((shelf, shelfIndex) => (
-                      <li className="pp-online-shelf" key={shelfIndex}>
-                        {shelf.icon ? renderIcon(storeRefLabel(shelf), shelf.icon, 'sm') : null}
-                        {storeRefLabel(shelf)}
-                      </li>
-                    ))}
+                    {shelves.map((shelf, shelfIndex) => {
+                      const label = storeRefLabel(shelf)
+                      return (
+                        <li className="pp-online-shelf" key={shelfIndex}>
+                          {renderIcon(label, shelf.icon, 'lg')}
+                          <span className="pp-online-shelf-name">{label}</span>
+                        </li>
+                      )
+                    })}
                   </ul>
                 </div>
               ) : null}
@@ -1568,12 +1589,15 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
                 <div className="pp-online-store-block">
                   <span className="pp-online-store-label">种子</span>
                   <ul className="pp-online-shelves">
-                    {seeds.map((seed, seedIndex) => (
-                      <li className="pp-online-seed" key={seedIndex}>
-                        {seed.icon ? renderIcon(storeRefLabel(seed), seed.icon, 'sm') : null}
-                        {storeRefLabel(seed)}
-                      </li>
-                    ))}
+                    {seeds.map((seed, seedIndex) => {
+                      const label = storeRefLabel(seed)
+                      return (
+                        <li className="pp-online-seed" key={seedIndex}>
+                          {renderIcon(label, seed.icon, 'lg')}
+                          <span className="pp-online-shelf-name">{label}</span>
+                        </li>
+                      )
+                    })}
                   </ul>
                 </div>
               ) : null}
@@ -1984,7 +2008,8 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
                             type="button"
                             className="pp-online-code"
                             data-online-consign-code={listing.code}
-                            onClick={() => handleOpenPlanet(listing.code)}
+                            title="点击复制星空码"
+                            onClick={() => void handleCopyCode(listing.code)}
                           >
                             {listing.code}
                           </button>
@@ -2256,7 +2281,8 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
                       className="pp-online-chip"
                       key={code}
                       data-online-blueprint-code={code}
-                      onClick={() => handleOpenPlanet(code)}
+                      title="点击复制星空码"
+                      onClick={() => void handleCopyCode(code)}
                     >
                       {code}
                     </button>
@@ -2297,9 +2323,15 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
           >
             返回
           </button>
-          <span className="pp-online-code" data-online-planet-code="true">
+          <button
+            type="button"
+            className="pp-online-code"
+            data-online-planet-code="true"
+            title="点击复制星空码"
+            onClick={() => void handleCopyCode(code)}
+          >
             {code}
-          </span>
+          </button>
           {found ? (
             <button
               type="button"
@@ -2329,7 +2361,17 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
         {notFound ? (
           <div className="pp-online-empty" data-online-planet-notfound="true">
             <div>未找到星球</div>
-            <div className="pp-online-muted">星空码：{code}</div>
+            <div className="pp-online-muted">
+              星空码：
+              <button
+                type="button"
+                className="pp-online-code"
+                title="点击复制星空码"
+                onClick={() => void handleCopyCode(code)}
+              >
+                {code}
+              </button>
+            </div>
             <button
               type="button"
               className="pp-online-btn small"
@@ -2478,7 +2520,15 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
                 data-online-wish-shop={shop.code}
                 style={{ marginRight: 8 }}
               >
-                {shop.code}（{formatOnlineTime(shop.updatedAt) || '—'} · {shop.source ?? '—'}）
+                <button
+                  type="button"
+                  className="pp-online-code"
+                  title="点击复制星空码"
+                  onClick={() => void handleCopyCode(shop.code)}
+                >
+                  {shop.code}
+                </button>
+                （{formatOnlineTime(shop.updatedAt) || '—'} · {shop.source ?? '—'}）
               </span>
             ))}
           </div>
@@ -2497,7 +2547,14 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
                 }
                 style={{ marginRight: 8 }}
               >
-                {listing.code}
+                <button
+                  type="button"
+                  className="pp-online-code"
+                  title="点击复制星空码"
+                  onClick={() => void handleCopyCode(listing.code)}
+                >
+                  {listing.code}
+                </button>
                 {listing.price === null || listing.price === undefined
                   ? ''
                   : ` · ${listing.price}`}
@@ -2658,6 +2715,17 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
         <span>{SOURCE_DISCLAIMER}</span>
         <span>{CODE_DISCLAIMER}</span>
       </div>
+
+      {!state.planet.open && state.copyFeedback !== null ? (
+        <div
+          className="pp-online-copy-feedback pp-online-copy-toast"
+          data-online-copy-feedback={state.copyFeedback.ok ? 'ok' : 'fail'}
+          role="status"
+          aria-live="polite"
+        >
+          {state.copyFeedback.message}
+        </div>
+      ) : null}
 
       <div className="pp-online-content" data-online-content="true">
         {state.planet.open ? (
