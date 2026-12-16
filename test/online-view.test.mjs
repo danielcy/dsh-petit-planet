@@ -1198,6 +1198,33 @@ test('SSR 格连商店：物品搜索、货架名称与数字编号回退、空/
   assert.ok(noItem.includes('搜索物品'))
 })
 
+test('SSR 格连商店：友邻服饰币购买价不展示', () => {
+  const state = initialOnlineState({
+    section: 'shops',
+    selectedItem: itemFurniture,
+    overview: load(overviewData),
+    shops: load({
+      ...shopsData,
+      stores: [
+        {
+          ...shopsData.stores[0],
+          shelves: [
+            {
+              onlineItemId: 4564,
+              catalogId: 'xinggu:1166',
+              title: '板栗木陶瓷马桶',
+              category: '家具',
+              purchasePrice: { amount: 240, currency: '友邻服饰币' },
+            },
+          ],
+        },
+      ],
+    }),
+  })
+  const markup = markupOnly(render({ active: true, initialState: state }))
+  assert.equal(markup.includes('data-online-shelf-price'), false)
+})
+
 test('SSR 寄售：最新码/目标价/更新时间/来源/同店其它寄售名称与空/未映射', () => {
   const state = initialOnlineState({
     section: 'consign',

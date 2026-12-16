@@ -309,6 +309,7 @@ function shelfPriceText(
   price: { amount?: unknown; currency?: unknown } | null | undefined,
 ): string | null {
   if (!price || typeof price.amount !== 'number' || typeof price.currency !== 'string') return null
+  if (price.currency.includes('友邻服饰币')) return null
   if (price.currency === '碎钱') return `￥${price.amount}`
   return `${price.amount} ${price.currency}`
 }
