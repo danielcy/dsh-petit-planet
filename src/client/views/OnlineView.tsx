@@ -177,13 +177,14 @@ function describeUnknown(value: unknown): string {
     const record = value as Record<string, unknown>
     for (const key of ['title', 'name', 'label', 'text', 'item', 'code']) {
       const nested = record[key]
-      if (typeof nested === 'string' || typeof nested === 'number') return String(nested)
+      if (typeof nested === 'string' && nested !== '') return nested
+      if (typeof nested === 'number') return String(nested)
     }
-    try {
-      return JSON.stringify(value)
-    } catch {
-      return '—'
+    const onlineItemId = record.onlineItemId
+    if (typeof onlineItemId === 'number' || (typeof onlineItemId === 'string' && onlineItemId !== '')) {
+      return String(onlineItemId)
     }
+    return '—'
   }
   return String(value)
 }
@@ -196,14 +197,68 @@ function listItems(value: unknown): string[] {
   return [describeUnknown(value)]
 }
 
-function recordEntries(value: unknown): Array<[string, unknown]> {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return []
-  return Object.entries(value as Record<string, unknown>)
+function itemEntryLabel(entry: unknown): string {
+  if (entry !== null && typeof entry === 'object') {
+    const record = entry as Record<string, unknown>
+    if (typeof record.title === 'string' && record.title !== '') return record.title
+    if (
+      typeof record.onlineItemId === 'number' ||
+      (typeof record.onlineItemId === 'string' && record.onlineItemId !== '')
+    ) {
+      return String(record.onlineItemId)
+    }
+    return '未知物品'
+  }
+  return describeUnknown(entry)
 }
 
-function priceText(price: number | null | undefined): string {
-  if (price === null || price === undefined) return '—'
-  return String(price)
+function consignEntryLabel(entry: unknown): string {
+  const label = itemEntryLabel(entry)
+  if (entry !== null && typeof entry === 'object') {
+    const price = (entry as Record<string, unknown>).price
+    if (typeof price === 'number') return `${label} · ${price}`
+  }
+  return label
+}
+
+interface PlanetPriceEntry {
+  crop: string
+  price: unknown
+  updatedAt: string | null
+  source: string | null
+}
+
+function planetPriceEntries(prices: unknown): PlanetPriceEntry[] {
+  if (Array.isArray(prices)) {
+    return prices.map((entry) => {
+      if (entry !== null && typeof entry === 'object') {
+        const record = entry as Record<string, unknown>
+        return {
+          crop: typeof record.crop === 'string' ? record.crop : describeUnknown(record.crop),
+          price: record.price,
+          updatedAt: typeof record.updatedAt === 'string' ? record.updatedAt : null,
+          source: typeof record.source === 'string' ? record.source : null,
+        }
+      }
+      return { crop: describeUnknown(entry), price: null, updatedAt: null, source: null }
+    })
+  }
+  // 兼容旧版的 { 作物: 价格 } 形态；当前宿主已规范化为数组。
+  if (prices !== null && typeof prices === 'object') {
+    return Object.entries(prices as Record<string, unknown>).map(([crop, price]) => ({
+      crop,
+      price,
+      updatedAt: null,
+      source: null,
+    }))
+  }
+  return []
+}
+
+function priceText(price: unknown): string {
+  if (price === null || price === undefined || price === '') return '—'
+  if (typeof price === 'number' || typeof price === 'string') return String(price)
+  return '—'
 }
 
 function thumbFallback(blueprintId: string): ReactNode {
@@ -874,6 +929,21 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
   const isWishlisted = (catalogId: string): boolean =>
     state.wishlist.some((item) => item.catalogId === catalogId)
 
+  const renderWishlistToggle = (item: OnlineItem): ReactNode =>
+    isWishlisted(item.catalogId) ? (
+      <span className="pp-online-tabs-note">已在心愿单</span>
+    ) : (
+      <button
+        type="button"
+        className="pp-online-btn small"
+        data-online-wish-add={item.catalogId}
+        aria-label={`将${item.title}加入心愿单`}
+        onClick={() => handleAddWish(item)}
+      >
+        加入心愿单
+      </button>
+    )
+
   const renderLoading = (label: string): ReactNode => (
     <div className="pp-online-loading" data-online-loading="true">
       {label}
@@ -1059,6 +1129,12 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
         <div className="pp-online-head-row">
           <h3>格连商店</h3>
         </div>
+        {item !== null && item.available ? (
+          <div className="pp-online-row" data-online-item-head={item.catalogId}>
+            <span className="pp-online-item-title">{item.title}</span>
+            {renderWishlistToggle(item)}
+          </div>
+        ) : null}
         <form
           className="pp-online-search"
           data-online-shops-search="true"
@@ -1151,6 +1227,12 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
         <div className="pp-online-head-row">
           <h3>寄售</h3>
         </div>
+        {item !== null && item.available ? (
+          <div className="pp-online-row" data-online-item-head={item.catalogId}>
+            <span className="pp-online-item-title">{item.title}</span>
+            {renderWishlistToggle(item)}
+          </div>
+        ) : null}
         {item === null ? (
           <div className="pp-online-empty" data-online-empty="true">
             在上方搜索物品，选择可用条目查看寄售行情。
@@ -1176,9 +1258,17 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
               ) : (
                 <ul className="pp-online-listings">
                   {data.listings.map((listing, index) => {
-                    const others = listing.entries.filter(
-                      (entry) => entry.catalogId !== item.catalogId,
-                    )
+                    const others = listing.entries.filter((entry) => {
+                      if (
+                        entry.onlineItemId !== null &&
+                        item.onlineItemId !== null &&
+                        entry.onlineItemId !== undefined &&
+                        item.onlineItemId !== undefined
+                      ) {
+                        return entry.onlineItemId !== item.onlineItemId
+                      }
+                      return entry.catalogId !== item.catalogId
+                    })
                     return (
                       <li
                         className="pp-online-listing"
@@ -1208,11 +1298,7 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
                             <span className="pp-online-others">
                               {others.map((entry, entryIndex) => (
                                 <span className="pp-online-other" key={entryIndex}>
-                                  {entry.title !== null && entry.title !== ''
-                                    ? entry.title
-                                    : entry.onlineItemId !== null
-                                      ? String(entry.onlineItemId)
-                                      : '未知物品'}
+                                  {itemEntryLabel(entry)}
                                 </span>
                               ))}
                             </span>
@@ -1387,18 +1473,7 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
                         >
                           查看联机数据
                         </button>
-                        {isWishlisted(item.catalogId) ? (
-                          <span className="pp-online-tabs-note">已在心愿单</span>
-                        ) : (
-                          <button
-                            type="button"
-                            className="pp-online-btn small"
-                            data-online-wish-add={item.catalogId}
-                            onClick={() => handleAddWish(item)}
-                          >
-                            加入心愿单
-                          </button>
-                        )}
+                        {renderWishlistToggle(item)}
                       </>
                     ) : (
                       <span
@@ -1589,14 +1664,30 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
                   ? String(planet.galaxy)
                   : '—')}
             </div>
+            <div>
+              <strong>属性：</strong>
+              {typeof planet.spec === 'string' && planet.spec !== ''
+                ? planet.spec
+                : '—'}
+            </div>
             <div className="pp-online-planet-block">
               <strong>作物价格</strong>
-              {recordEntries(planet.prices).length > 0 ? (
-                recordEntries(planet.prices).map(([crop, value]) => (
-                  <div className="pp-online-quote" key={crop} data-online-planet-price={crop}>
-                    <span>{crop}</span>
-                    <span className="pp-online-price">
-                      {value === null || value === undefined ? '—' : String(value)}
+              {planetPriceEntries(planet.prices).length > 0 ? (
+                planetPriceEntries(planet.prices).map((entry, index) => (
+                  <div
+                    className="pp-online-quote"
+                    key={`${entry.crop}-${index}`}
+                    data-online-planet-price={entry.crop}
+                  >
+                    <span>{entry.crop}</span>
+                    <span className="pp-online-price">{priceText(entry.price)}</span>
+                    <span className="pp-online-muted">
+                      {formatOnlineTime(entry.updatedAt) || '—'}
+                    </span>
+                    <span className="pp-online-muted">
+                      {typeof entry.source === 'string' && entry.source !== ''
+                        ? entry.source
+                        : '—'}
                     </span>
                   </div>
                 ))
@@ -1614,7 +1705,12 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
             </div>
             <div className="pp-online-planet-block">
               <strong>寄售</strong>
-              <div>{listItems(planet.consign).join('、') || '—'}</div>
+              <div>
+                {(Array.isArray(planet.consign)
+                  ? planet.consign.map(consignEntryLabel)
+                  : listItems(planet.consign)
+                ).join('、') || '—'}
+              </div>
               {planet.consignAt ? (
                 <div className="pp-online-muted">
                   寄售更新时间：{formatOnlineTime(planet.consignAt) || '—'}

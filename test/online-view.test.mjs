@@ -14,6 +14,8 @@ import { buildSync } from 'esbuild'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
+import { createOnlineGateway } from '../src/host/online-gateway.js'
+
 const repoRoot = fileURLToPath(new URL('..', import.meta.url))
 const tmpDir = await mkdtemp(join(repoRoot, 'test', '.online-view-build-'))
 
@@ -177,14 +179,42 @@ const planetFound = {
   code: 'ABCD1234',
   found: true,
   public: true,
+  spec: '温带',
   updatedAt: '2026-12-15T10:00:00.000Z',
   galaxyId: 'G-77',
-  prices: { 粉月季: 128, 月见草: null },
-  shelves: ['板栗木陶瓷马桶', '印花小圆凳'],
-  seeds: ['粉月季种子'],
-  consign: ['板栗木陶瓷马桶 · 388'],
+  prices: [
+    { crop: '粉月季', price: 128, updatedAt: '2026-12-15T08:30:00.000Z', source: '星布终端' },
+    { crop: '月见草', price: null, updatedAt: null, source: null },
+  ],
+  shelves: [
+    { onlineItemId: 4564, catalogId: 'xinggu:1166', title: '板栗木陶瓷马桶', category: '家具' },
+    { onlineItemId: 3776, catalogId: 'xinggu:1520', title: '印花小圆凳', category: '家具' },
+    { onlineItemId: 8888, catalogId: null, title: null, category: null },
+  ],
+  seeds: [
+    { onlineItemId: 5882, catalogId: 'xinggu:50201', title: '粉月季', category: '植物' },
+  ],
+  consign: [
+    {
+      onlineItemId: 4564,
+      price: 388,
+      flags: [],
+      catalogId: 'xinggu:1166',
+      title: '板栗木陶瓷马桶',
+      category: '家具',
+    },
+    {
+      onlineItemId: 9999,
+      price: null,
+      flags: [],
+      catalogId: null,
+      title: null,
+      category: null,
+    },
+  ],
   consignAt: '2026-12-15T09:00:00.000Z',
   sources: ['xbgdtool', '社区补充'],
+  source: '星布终端',
 }
 
 function load(data, meta = META) {
@@ -1181,6 +1211,129 @@ test('SSR 寄售：最新码/目标价/更新时间/来源/同店其它寄售名
   assert.ok(markupOnly(render({ active: true, initialState: notMapped })).includes('暂无联机数据'))
 })
 
+test('SSR 寄售：重复映射的在线编号不会把目标物品再次列为同店其它寄售', () => {
+  const duplicateItem = {
+    catalogId: 'xinggu:50270',
+    title: '高山月季',
+    category: '植物',
+    subcategory: '花',
+    isCrop: true,
+    onlineItemId: 5821,
+    available: true,
+  }
+  const state = initialOnlineState({
+    section: 'consign',
+    selectedItem: duplicateItem,
+    consign: load({
+      item: duplicateItem,
+      listings: [
+        {
+          code: 'CONS3333',
+          updatedAt: '2026-12-15T12:00:00.000Z',
+          source: '寄售',
+          price: 200,
+          entries: [
+            { onlineItemId: 5821, catalogId: 'xinggu:30109', title: '高山月季', price: 200, flags: [] },
+            { onlineItemId: 3776, catalogId: 'xinggu:1520', title: '印花小圆凳', price: 120, flags: [] },
+            { onlineItemId: null, catalogId: 'xinggu:50270', title: '高山月季', price: 210, flags: [] },
+            { onlineItemId: 9999, catalogId: null, title: null, price: null, flags: [] },
+          ],
+        },
+      ],
+      meta: META,
+    }),
+  })
+  const panel = sliceBetween(
+    markupOnly(render({ active: true, initialState: state })),
+    'data-online-panel="consign"',
+    '</section>',
+  )
+  const others = sliceBetween(panel, 'pp-online-others', '</li>')
+  assert.equal(others.includes('高山月季'), false, '同一在线编号的目标物品不能再次列为其它寄售')
+  assert.ok(others.includes('印花小圆凳'))
+  assert.ok(others.includes('9999'))
+  assert.equal(countMatches(others, /class="pp-online-other"/g), 2)
+})
+
+test('SSR 格连商店/寄售：映射物品显示心愿单入口，未映射不可加，已加/移除状态同步', () => {
+  const wish = { catalogId: 'xinggu:1166', title: '板栗木陶瓷马桶', addedAt: '2026-12-15T00:00:00.000Z' }
+
+  const shopsMapped = initialOnlineState({
+    section: 'shops',
+    selectedItem: itemFurniture,
+    shops: load(shopsData),
+  })
+  const shopsPanel = sliceBetween(
+    markupOnly(render({ active: true, initialState: shopsMapped })),
+    'data-online-panel="shops"',
+    '</section>',
+  )
+  assert.ok(shopsPanel.includes('data-online-wish-add="xinggu:1166"'))
+  assert.ok(
+    sliceBetween(shopsPanel, 'data-online-wish-add="xinggu:1166"', '</button>').includes(
+      'aria-label="将板栗木陶瓷马桶加入心愿单"',
+    ),
+  )
+
+  const consignMapped = initialOnlineState({
+    section: 'consign',
+    selectedItem: itemFurniture,
+    consign: load(consignData),
+  })
+  const consignPanel = sliceBetween(
+    markupOnly(render({ active: true, initialState: consignMapped })),
+    'data-online-panel="consign"',
+    '</section>',
+  )
+  assert.ok(consignPanel.includes('data-online-wish-add="xinggu:1166"'))
+  assert.ok(
+    sliceBetween(consignPanel, 'data-online-wish-add="xinggu:1166"', '</button>').includes(
+      'aria-label="将板栗木陶瓷马桶加入心愿单"',
+    ),
+  )
+
+  for (const section of ['shops', 'consign']) {
+    const unavailable = initialOnlineState({
+      section,
+      selectedItem: itemUnmapped,
+      shops: load(shopsData),
+      consign: load(consignData),
+    })
+    const panel = sliceBetween(
+      markupOnly(render({ active: true, initialState: unavailable })),
+      `data-online-panel="${section}"`,
+      '</section>',
+    )
+    assert.ok(panel.includes('暂无联机数据'))
+    assert.equal(panel.includes('data-online-wish-add'), false)
+    assert.equal(panel.includes('加入心愿单'), false)
+
+    const wishlisted = initialOnlineState({
+      section,
+      selectedItem: itemFurniture,
+      shops: load(shopsData),
+      consign: load(consignData),
+      wishlist: [wish],
+    })
+    const addedMarkup = markupOnly(render({ active: true, initialState: wishlisted }))
+    const addedPanel = sliceBetween(addedMarkup, `data-online-panel="${section}"`, '</section>')
+    assert.equal(addedPanel.includes('data-online-wish-add="xinggu:1166"'), false)
+    assert.ok(addedPanel.includes('已在心愿单'))
+
+    const removed = reduceOnlineView(wishlisted, {
+      type: 'wishlist/remove',
+      catalogId: 'xinggu:1166',
+    })
+    const removedPanel = sliceBetween(
+      markupOnly(render({ active: true, initialState: removed })),
+      `data-online-panel="${section}"`,
+      '</section>',
+    )
+    assert.ok(removedPanel.includes('data-online-wish-add="xinggu:1166"'))
+    assert.equal(removedPanel.includes('已在心愿单'), false)
+  }
+})
+
 test('SSR 星蓝图：列表字段、只读统计、分页与空态', () => {
   const state = initialOnlineState({
     section: 'blueprints',
@@ -1400,14 +1553,39 @@ test('SSR 星球详情：找到时展示完整字段与复制反馈；未找到�
   assert.ok(detail.includes('公开'))
   assert.ok(detail.includes('2026-12-15 18:00'))
   assert.ok(detail.includes('G-77'))
-  assert.ok(detail.includes('粉月季'))
-  assert.ok(detail.includes('128'))
+  assert.ok(detail.includes('温带'))
+  // 价格数组：crop/price/更新时间/来源；缺失值保留占位。
+  const rosePrice = sliceBetween(
+    detail,
+    'data-online-planet-price="粉月季"',
+    '</div>',
+  )
+  assert.ok(rosePrice.includes('粉月季'))
+  assert.ok(rosePrice.includes('128'))
+  assert.ok(rosePrice.includes('2026-12-15 16:30'))
+  assert.ok(rosePrice.includes('星布终端'))
+  const eveningPrimrosePrice = sliceBetween(
+    detail,
+    'data-online-planet-price="月见草"',
+    '</div>',
+  )
+  assert.ok(eveningPrimrosePrice.includes('月见草'))
+  assert.ok(eveningPrimrosePrice.includes('—'))
+  assert.equal(eveningPrimrosePrice.includes('null'), false)
+  assert.equal(eveningPrimrosePrice.includes('undefined'), false)
+  // 货架/种子/寄售按真实对象条目显示名称，映射不到显示数字编号。
   assert.ok(detail.includes('板栗木陶瓷马桶'))
   assert.ok(detail.includes('印花小圆凳'))
-  assert.ok(detail.includes('粉月季种子'))
+  assert.ok(detail.includes('8888'))
+  assert.ok(detail.includes('种子植株'))
+  assert.ok(detail.includes('粉月季'))
   assert.ok(detail.includes('板栗木陶瓷马桶 · 388'))
+  assert.ok(detail.includes('9999'))
   assert.ok(detail.includes('xbgdtool'))
   assert.ok(detail.includes('社区补充'))
+  // 不能把上游对象条目直接序列化为原始 JSON。
+  assert.equal(detail.includes('"onlineItemId"'), false)
+  assert.equal(detail.includes('{"'), false)
   assert.ok(detail.includes('data-online-copy="true"'))
   assert.ok(detail.includes('data-online-copy-feedback="ok"'))
   assert.ok(detail.includes('已复制星空码'))
@@ -1458,6 +1636,99 @@ test('SSR 星球详情：找到时展示完整字段与复制反馈；未找到�
   assert.ok(staleMarkup.includes('data-online-stale="true"'))
   assert.ok(staleMarkup.includes('datainline') === false)
   assert.ok(staleMarkup.includes('G-77'))
+})
+
+test('端到端契约：真实网关产出的星球详情按价格数组与对象条目渲染（不输出原始 JSON）', async () => {
+  const catalog = {
+    items: [
+      { id: 'xinggu:1166', name: '板栗木陶瓷马桶', category: '家具', subcategory: '卫浴' },
+      { id: 'xinggu:50201', name: '粉月季', category: '植物', subcategory: '花' },
+      { id: 'xinggu:50270', name: '高山月季', category: '植物', subcategory: '花' },
+      { id: 'xinggu:30109', name: '高山月季', category: '植物', subcategory: '花' },
+    ],
+  }
+  const mapping = {
+    'xinggu:1166': 4564,
+    'xinggu:50201': 5882,
+    'xinggu:50270': 5821,
+    'xinggu:30109': 5821,
+  }
+  const reverse = { 4564: 'xinggu:1166', 5882: 'xinggu:50201', 5821: 'xinggu:30109' }
+  const itemMap = {
+    toOnlineId: (catalogId) =>
+      Object.prototype.hasOwnProperty.call(mapping, catalogId) ? mapping[catalogId] : null,
+    toCatalogItem: (onlineId) =>
+      Object.prototype.hasOwnProperty.call(reverse, String(onlineId))
+        ? reverse[String(onlineId)]
+        : null,
+  }
+  const source = {
+    fetchPlanet: async (code) => ({
+      code,
+      found: true,
+      public: true,
+      spec: '温带',
+      updatedAt: '2026-12-15T10:00:00.000Z',
+      galaxyId: 'G-77',
+      prices: [
+        { crop: '粉月季', price: 128, updatedAt: '2026-12-15T08:30:00.000Z', source: '星布终端' },
+        { crop: '月见草', price: null, updatedAt: null, source: null },
+      ],
+      shelves: [{ onlineItemId: 4564 }, { onlineItemId: 7777 }, { onlineItemId: 5821 }],
+      seeds: [{ onlineItemId: 5882 }],
+      consign: [
+        { onlineItemId: 4564, price: 388, flags: [] },
+        { onlineItemId: 7777, price: null, flags: [] },
+      ],
+      consignAt: '2026-12-15T09:00:00.000Z',
+      sources: ['xbgdtool', '社区补充'],
+      source: '星布终端',
+    }),
+  }
+  const gateway = createOnlineGateway({
+    source,
+    catalogStore: { load: async () => ({ catalog, etag: '"offline-contract"' }) },
+    itemMap,
+    log: { info() {}, warn() {}, error() {} },
+    now: () => Date.parse('2026-12-15T15:05:00.000Z'),
+  })
+  const result = await gateway.planet('abcd1234')
+  assert.deepEqual(result.data.planet.prices, [
+    { crop: '粉月季', price: 128, updatedAt: '2026-12-15T08:30:00.000Z', source: '星布终端' },
+    { crop: '月见草', price: null, updatedAt: null, source: null },
+  ])
+  assert.equal(result.data.planet.shelves.find((entry) => entry.onlineItemId === 7777).title, null)
+  assert.equal(result.data.planet.shelves.find((entry) => entry.onlineItemId === 5821).catalogId, 'xinggu:30109')
+
+  const state = initialOnlineState({
+    planet: {
+      open: true,
+      code: 'ABCD1234',
+      load: load(result.data.planet, result.meta),
+    },
+  })
+  const detail = sliceBetween(
+    markupOnly(render({ active: true, initialState: state })),
+    'data-online-planet-detail="true"',
+    'data-online-content-end',
+  )
+  const rosePrice = sliceBetween(detail, 'data-online-planet-price="粉月季"', '</div>')
+  assert.ok(rosePrice.includes('128'))
+  assert.ok(rosePrice.includes('2026-12-15 16:30'))
+  assert.ok(rosePrice.includes('星布终端'))
+  const missingPrice = sliceBetween(detail, 'data-online-planet-price="月见草"', '</div>')
+  assert.ok(missingPrice.includes('—'))
+  // 已映射条目显示图鉴名称，未映射条目显示数字 onlineItemId。
+  assert.ok(detail.includes('板栗木陶瓷马桶'))
+  assert.ok(detail.includes('粉月季'))
+  assert.ok(detail.includes('高山月季'))
+  assert.ok(detail.includes('7777'))
+  assert.ok(detail.includes('板栗木陶瓷马桶 · 388'))
+  assert.ok(detail.includes('温带'))
+  // 任何对象条目都不能被序列化成原始 JSON。
+  assert.equal(detail.includes('{"'), false)
+  assert.equal(detail.includes('"onlineItemId"'), false)
+  assert.equal(detail.includes('"catalogId"'), false)
 })
 
 test('SSR 纯文本转义：上游文本中的 HTML 不会作为标签渲染', () => {
