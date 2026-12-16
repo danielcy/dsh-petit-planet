@@ -16,7 +16,9 @@ import type {
   OnlineApiClient,
   OnlineApiError,
   OnlineItem,
+  OnlineMeta,
   PlanetDetail,
+  ShopStore,
 } from '../online-api.js'
 import { createOnlineWishlist } from '../online-wishlist.js'
 import type { OnlineWishlist, WishlistItem } from '../online-wishlist.js'
@@ -146,6 +148,18 @@ export interface OnlineViewProps {
   now?: () => number
   initialState?: OnlineViewState
   initialSection?: OnlineSection
+  /** Test/SSR seam: pre-seed the shop directory without running effects. */
+  initialShopList?: OnlineShopListState
+}
+
+export interface OnlineShopListState {
+  status: 'idle' | 'loading' | 'ready' | 'stale' | 'error'
+  stores: ShopStore[]
+  page: number
+  hasMore: boolean
+  meta: OnlineMeta | null
+  error: OnlineApiError | null
+  loadedAt: number | null
 }
 
 // ---------------------------------------------------------------------------
@@ -272,6 +286,25 @@ function thumbFallback(blueprintId: string): ReactNode {
   )
 }
 
+function mergeStores(base: ShopStore[], next: ShopStore[]): ShopStore[] {
+  const merged: ShopStore[] = []
+  const seen = new Set<string>()
+  for (const store of [...base, ...next]) {
+    if (seen.has(store.code)) continue
+    seen.add(store.code)
+    merged.push(store)
+  }
+  return merged
+}
+
+function storeRefLabel(ref: { title?: string | null; onlineItemId?: number | null }): string {
+  if (typeof ref.title === 'string' && ref.title !== '') return ref.title
+  if (ref.onlineItemId !== null && ref.onlineItemId !== undefined) {
+    return String(ref.onlineItemId)
+  }
+  return '未知物品'
+}
+
 // ---------------------------------------------------------------------------
 // Styles (scoped to .pp-online-root; rendering twice is harmless)
 // ---------------------------------------------------------------------------
@@ -354,6 +387,175 @@ function OnlineStyles(): ReactNode {
 .pp-online-copy-feedback[data-online-copy-feedback="ok"]{color:#3E7A46;}
 .pp-online-copy-feedback[data-online-copy-feedback="fail"]{color:#9C3524;}
 .pp-online-tabs-note{font-size:11px;color:${C.inkSoft};}
+
+/* 星布联动市场：夜空金边概况、奶油纸色卡片、圆润图标与公告板式信息层级 */
+.pp-online-root{gap:14px;}
+.pp-online-overview{position:relative;overflow:hidden;
+  background:radial-gradient(circle at 86% -12%,rgba(245,200,75,.38),transparent 44%),
+    radial-gradient(circle at 4% 120%,rgba(143,211,232,.3),transparent 42%),
+    linear-gradient(145deg,#182947 0%,#20395D 48%,#3A3256 100%);
+  color:${C.cream};border:1px solid rgba(255,224,150,.42);border-radius:24px;padding:16px;
+  box-shadow:0 14px 34px rgba(4,10,22,.4),inset 0 1px 0 rgba(255,255,255,.14);}
+.pp-online-overview::before{content:'';position:absolute;inset:0;pointer-events:none;
+  background-image:radial-gradient(rgba(255,244,203,.7) 1px,transparent 1.2px),
+    radial-gradient(rgba(255,244,203,.35) 1px,transparent 1.2px);
+  background-size:32px 32px,54px 54px;background-position:4px 8px,18px 22px;opacity:.45;}
+.pp-online-overview>*{position:relative;z-index:1;}
+.pp-online-title{color:${C.cream};font-size:14px;}
+.pp-online-facts{gap:8px;font-size:11.5px;}
+.pp-online-fact{padding:6px 10px;border-radius:14px;background:rgba(255,253,246,.1);
+  border:1px solid rgba(255,236,191,.18);color:#FFF6E0;font-weight:600;}
+.pp-online-fact::before{content:'✦';margin-right:5px;color:${C.gold};font-size:10px;}
+.pp-online-overview .pp-online-note{color:rgba(255,246,224,.78);}
+.pp-online-panel,.pp-online-search-results{position:relative;overflow:hidden;
+  background:linear-gradient(155deg,#FFFDF6 0%,#FAF1DC 55%,#F4E6C8 100%);
+  border-radius:24px;border:1px solid rgba(211,188,142,.9);padding:16px;
+  box-shadow:0 12px 26px rgba(6,12,24,.3),inset 0 1px 0 rgba(255,255,255,.9);}
+.pp-online-panel::after,.pp-online-search-results::after{content:'';position:absolute;right:-44px;top:-52px;
+  width:150px;height:150px;border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle,rgba(245,200,75,.22),transparent 70%);}
+.pp-online-panel>*,.pp-online-search-results>*{position:relative;z-index:1;}
+.pp-online-panel h3,.pp-online-search-results h3{font-size:15px;letter-spacing:.03em;}
+.pp-online-subtitle{display:block;margin-top:3px;font-size:11px;color:${C.brown};}
+.pp-online-head-row{align-items:flex-start;margin-bottom:12px;}
+.pp-online-head-row .pp-online-btn{margin-left:auto;}
+.pp-online-note{color:${C.inkSoft};}
+.pp-online-disclaimer{padding:0 4px;}
+.pp-online-btn{background:linear-gradient(180deg,#FFF7DF,#F4E4BC);box-shadow:0 2px 0 rgba(181,119,49,.18);
+  transition:transform .16s ease,box-shadow .16s ease;}
+.pp-online-btn:hover{transform:translateY(-1px);box-shadow:0 5px 12px rgba(57,34,10,.18);}
+.pp-online-btn:disabled{transform:none;box-shadow:none;}
+.pp-online-nav{gap:8px;}
+.pp-online-nav-btn{display:inline-flex;align-items:center;gap:5px;padding:8px 13px;font-size:12.5px;
+  background:rgba(251,243,226,.07);transition:background .16s ease,color .16s ease,transform .16s ease;}
+.pp-online-nav-btn::before{content:'✦';font-size:10px;opacity:.7;}
+.pp-online-nav-btn[data-online-section="shops"]::before{content:'⌂';}
+.pp-online-nav-btn[data-online-section="consign"]::before{content:'⇄';}
+.pp-online-nav-btn[data-online-section="blueprints"]::before{content:'✎';}
+.pp-online-nav-btn[data-online-section="wishlist"]::before{content:'♡';}
+.pp-online-nav-btn[data-active="true"]::before{opacity:1;}
+.pp-online-nav-btn:hover{background:rgba(251,243,226,.14);}
+.pp-online-nav-btn[data-active="true"]{box-shadow:0 4px 12px rgba(4,10,22,.28);}
+.pp-online-search{position:relative;}
+div.pp-online-search{padding:5px;border-radius:99px;background:rgba(18,35,60,.55);
+  border:1px solid rgba(255,236,191,.18);box-shadow:0 8px 20px rgba(4,10,22,.22);}
+div.pp-online-search::before{content:'⌕';font-size:16px;color:${C.gold};margin-left:8px;line-height:1;}
+form.pp-online-search{padding:0;background:transparent;border:none;box-shadow:none;}
+.pp-online-input{border-radius:14px;border:1px solid rgba(181,119,49,.3);
+  background:linear-gradient(180deg,#FFFEFB,#FBF3E2);font-size:12px;padding:9px 12px;color:${C.ink};}
+div.pp-online-search .pp-online-input{border-radius:99px;border-color:transparent;
+  background:rgba(255,253,246,.1);color:#FFF6E0;}
+div.pp-online-search .pp-online-input::placeholder{color:rgba(255,246,224,.55);}
+div.pp-online-search .pp-online-input:focus{background:rgba(255,253,246,.16);
+  border-color:rgba(255,236,191,.35);box-shadow:none;}
+.pp-online-chips{gap:7px;}
+.pp-online-chip{background:linear-gradient(180deg,#FFFDF6,#F7EBD2);
+  transition:transform .14s ease,box-shadow .14s ease;}
+.pp-online-chip[data-active="true"]{background:linear-gradient(180deg,#FFE9A8,${C.gold});
+  box-shadow:0 3px 8px rgba(181,119,49,.18);}
+.pp-online-crop-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px;}
+.pp-online-crop{appearance:none;position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;
+  padding:14px 10px 12px;border-radius:20px;border:1px solid rgba(181,119,49,.22);
+  background:linear-gradient(160deg,#FFFEFB,#F7E9CB);color:${C.ink};cursor:pointer;text-align:center;
+  box-shadow:0 4px 10px rgba(84,53,18,.08);transition:transform .16s ease,box-shadow .16s ease,border-color .16s ease;}
+.pp-online-crop:hover{transform:translateY(-2px);box-shadow:0 10px 18px rgba(84,53,18,.16);}
+.pp-online-crop[data-active="true"]{border-color:${C.gold};background:linear-gradient(165deg,#FFF7DE,#FFE8A8);
+  box-shadow:0 10px 22px rgba(181,119,49,.22),0 0 0 2px rgba(245,200,75,.24);}
+.pp-online-crop[data-active="true"]::after{content:'';position:absolute;right:10px;top:10px;width:8px;height:8px;
+  border-radius:50%;background:${C.coral};box-shadow:0 0 0 3px rgba(225,98,74,.15);}
+.pp-online-crop-name{font-size:14px;font-weight:900;}
+.pp-online-crop-price{font-size:14px;font-weight:900;color:${C.coral};font-variant-numeric:tabular-nums;}
+.pp-online-crop-meta{font-size:10.5px;color:${C.inkSoft};line-height:1.45;}
+.pp-online-market-summary{display:flex;align-items:center;gap:10px;margin:0 0 12px;padding:10px 12px;
+  border-radius:16px;background:linear-gradient(90deg,rgba(143,211,232,.22),rgba(245,200,75,.16));
+  border:1px solid rgba(143,211,232,.3);font-size:12px;line-height:1.5;}
+.pp-online-icon{display:inline-flex;align-items:center;justify-content:center;flex:none;border-radius:50%;
+  overflow:hidden;background:radial-gradient(circle at 35% 30%,#FFF9EA,#F2DBA6);
+  border:1px solid rgba(181,119,49,.25);
+  box-shadow:inset 0 1px 2px rgba(255,255,255,.7),0 3px 8px rgba(80,50,20,.12);font-weight:900;color:${C.brown};line-height:1;}
+.pp-online-icon img{width:100%;height:100%;object-fit:cover;display:block;}
+.pp-online-icon-sm{width:22px;height:22px;font-size:10px;}
+.pp-online-icon-md{width:34px;height:34px;font-size:15px;}
+.pp-online-icon-lg{width:58px;height:58px;font-size:25px;}
+.pp-online-shelf .pp-online-icon,.pp-online-seed .pp-online-icon,.pp-online-hot-item .pp-online-icon{width:18px;height:18px;
+  font-size:9px;box-shadow:none;border-width:1px;}
+.pp-online-quotes{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;}
+.pp-online-quote{display:flex;flex-direction:column;gap:6px;padding:11px 12px;border-radius:16px;
+  background:linear-gradient(160deg,#FFFEFB,#FBF2DE);border:1px solid rgba(181,119,49,.18);
+  box-shadow:0 3px 8px rgba(84,53,18,.06);font-size:11.5px;line-height:1.5;}
+.pp-online-quote-main{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.pp-online-quote-meta{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:10.5px;color:${C.inkSoft};}
+.pp-online-code{border:1px solid rgba(85,106,208,.22);background:rgba(85,106,208,.08);padding:4px 9px;
+  border-radius:10px;text-decoration:none;font-weight:900;color:${C.blue};font-size:12px;letter-spacing:.06em;
+  font-variant-numeric:tabular-nums;cursor:pointer;}
+.pp-online-price{color:${C.coral};}
+.pp-online-price small{font-size:9.5px;font-weight:700;}
+.pp-online-tops{padding:10px 12px;border-radius:16px;background:rgba(143,211,232,.12);
+  border:1px dashed rgba(85,106,208,.25);font-size:11.5px;}
+.pp-online-stores,.pp-online-listings,.pp-online-blueprints,.pp-online-results{gap:10px;}
+.pp-online-store,.pp-online-listing,.pp-online-wish,.pp-online-result{padding:12px 13px;border-radius:18px;
+  background:linear-gradient(160deg,#FFFEFB,#FAF0DB);border:1px solid rgba(181,119,49,.2);
+  box-shadow:0 4px 10px rgba(84,53,18,.07);}
+.pp-online-store-head,.pp-online-listing-head{gap:5px 10px;margin-bottom:6px;}
+.pp-online-pill{display:inline-flex;align-items:center;padding:3px 9px;border-radius:99px;
+  background:rgba(143,211,232,.22);border:1px solid rgba(85,106,208,.22);font-size:10.5px;font-weight:800;color:#2C5C74;}
+.pp-online-store-block{display:flex;align-items:flex-start;gap:8px;margin-top:6px;}
+.pp-online-store-label{flex:none;font-size:10.5px;font-weight:800;color:${C.inkSoft};padding-top:2px;letter-spacing:.05em;}
+.pp-online-shelves,.pp-online-others{gap:6px;margin:0;}
+.pp-online-shelf,.pp-online-other,.pp-online-seed{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;
+  border-radius:99px;background:linear-gradient(180deg,rgba(255,247,221,.95),rgba(245,224,177,.85));
+  border:1px solid rgba(181,119,49,.25);font-size:11px;font-weight:700;color:${C.ink};line-height:1.5;}
+.pp-online-seed{background:linear-gradient(180deg,rgba(224,246,231,.95),rgba(188,226,194,.85));
+  border-color:rgba(87,145,97,.25);}
+.pp-online-directory-summary{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:2px 0 10px;
+  padding:9px 12px;border-radius:14px;
+  background:linear-gradient(90deg,rgba(143,211,232,.18),rgba(245,200,75,.14));font-size:11.5px;color:${C.ink};}
+.pp-online-directory-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:9px;}
+.pp-online-directory-search{flex:1 1 190px;min-width:140px;border-radius:14px;}
+.pp-online-segment{display:inline-flex;gap:2px;padding:3px;border-radius:99px;background:rgba(27,43,74,.06);}
+.pp-online-segment .pp-online-chip{border:none;padding:5px 10px;box-shadow:none;background:transparent;}
+.pp-online-segment .pp-online-chip[data-active="true"]{background:linear-gradient(180deg,#FFDD7A,${C.gold});}
+.pp-online-hot-section{margin-bottom:14px;}
+.pp-online-section-label{display:flex;align-items:center;gap:7px;margin-bottom:7px;font-size:11.5px;
+  font-weight:900;color:${C.inkSoft};letter-spacing:.04em;}
+.pp-online-section-label::before{content:'';width:6px;height:6px;border-radius:50%;background:${C.gold};
+  box-shadow:0 0 0 3px rgba(245,200,75,.16);}
+.pp-online-hot-items{display:flex;gap:7px;overflow-x:auto;padding:2px 1px 5px;scrollbar-width:thin;}
+.pp-online-hot-item{appearance:none;display:inline-flex;align-items:center;gap:6px;flex:none;padding:5px 10px 5px 6px;
+  border-radius:99px;border:1px solid rgba(181,119,49,.25);background:linear-gradient(160deg,#FFFEFB,#F9EED4);
+  font-size:11px;font-weight:700;color:${C.ink};cursor:pointer;box-shadow:0 2px 6px rgba(84,53,18,.06);
+  transition:transform .16s ease,box-shadow .16s ease;}
+.pp-online-hot-item:hover{transform:translateY(-1px);box-shadow:0 5px 12px rgba(84,53,18,.14);}
+.pp-online-hot-item:disabled{opacity:.55;cursor:default;transform:none;box-shadow:none;}
+.pp-online-hot-item small{font-size:10px;color:${C.inkSoft};font-weight:700;}
+.pp-online-consign-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:9px;}
+.pp-online-consign-card{appearance:none;position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:3px;
+  padding:11px;border-radius:18px;border:1px solid rgba(181,119,49,.2);
+  background:linear-gradient(160deg,#FFFEFB,#F8EBCE);color:${C.ink};text-align:left;cursor:pointer;
+  box-shadow:0 3px 8px rgba(84,53,18,.06);transition:transform .16s ease,box-shadow .16s ease,border-color .16s ease;}
+.pp-online-consign-card:hover{transform:translateY(-2px);box-shadow:0 9px 18px rgba(84,53,18,.14);
+  border-color:rgba(245,200,75,.8);}
+.pp-online-consign-card:disabled{opacity:.6;cursor:default;transform:none;}
+.pp-online-consign-name{font-size:12.5px;font-weight:900;line-height:1.35;}
+.pp-online-consign-sub{font-size:10px;color:${C.inkSoft};}
+.pp-online-consign-price{font-size:12px;font-weight:900;color:${C.coral};}
+.pp-online-consign-count{font-size:10px;color:${C.inkSoft};font-weight:700;}
+.pp-online-consign-unmapped{font-size:10px;color:${C.inkSoft};}
+.pp-online-more-row{display:flex;justify-content:center;margin-top:12px;}
+.pp-online-more{padding:8px 22px;}
+.pp-online-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 9px;}
+.pp-online-item-title{font-size:14px;font-weight:900;color:${C.ink};}
+.pp-online-empty{display:flex;flex-direction:column;align-items:center;gap:4px;padding:22px 12px;
+  border-radius:18px;border:1px dashed rgba(181,119,49,.35);background:rgba(255,253,246,.6);
+  font-size:12px;color:${C.inkSoft};text-align:center;}
+.pp-online-empty::before{content:'✧';font-size:18px;color:${C.goldDeep};}
+.pp-online-loading{justify-content:center;padding:20px 8px;}
+.pp-online-loading::before{content:'';width:14px;height:14px;flex:none;border-radius:50%;
+  border:2px solid rgba(181,119,49,.25);border-top-color:${C.gold};animation:pp-online-spin .9s linear infinite;}
+@keyframes pp-online-spin{to{transform:rotate(360deg);}}
+.pp-online-stale{border-radius:14px;}
+.pp-online-search-results{padding:16px;}
+.pp-online-result{border-style:solid;}
 `
   return <style>{css}</style>
 }
@@ -381,6 +583,23 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
   const [searchInput, setSearchInput] = useState('')
   const [shopsInput, setShopsInput] = useState('')
   const [blueprintInput, setBlueprintInput] = useState(state.blueprints.query)
+  const [shopList, setShopList] = useState<OnlineShopListState>(
+    () =>
+      props.initialShopList ?? {
+        status: 'idle',
+        stores: [],
+        page: 1,
+        hasMore: false,
+        meta: null,
+        error: null,
+        loadedAt: null,
+      },
+  )
+  const [iconFailed, setIconFailed] = useState<Record<string, boolean>>({})
+  const [consignQuery, setConsignQuery] = useState('')
+  const [consignCategory, setConsignCategory] = useState('all')
+  const [consignSort, setConsignSort] = useState<'hot' | 'price'>('hot')
+  const shopListToken = useRef(0)
 
   const clock = now ?? (() => Date.now())
 
@@ -400,6 +619,33 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
       )
     }
     return wishlistRef.current
+  }
+
+  const markIconFailed = (url: string): void => {
+    setIconFailed((previous) => (previous[url] === true ? previous : { ...previous, [url]: true }))
+  }
+
+  const renderIcon = (
+    label: string | null | undefined,
+    icon: string | null | undefined,
+    size: 'sm' | 'md' | 'lg' = 'md',
+  ): ReactNode => {
+    if (typeof icon === 'string' && icon !== '' && iconFailed[icon] !== true) {
+      return (
+        <span className={`pp-online-icon pp-online-icon-${size}`}>
+          <img src={icon} alt="" loading="lazy" onError={() => markIconFailed(icon)} />
+        </span>
+      )
+    }
+    const fallback = String(label ?? '').trim().slice(0, 1) || '?'
+    return (
+      <span
+        className={`pp-online-icon pp-online-icon-${size} pp-online-icon-fallback`}
+        aria-hidden="true"
+      >
+        {fallback}
+      </span>
+    )
   }
 
   // ---- async loaders (always invoked from effects/handlers, never render) ----
@@ -482,6 +728,65 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
             : { item: cached.item, stores: cached.stores, meta: cached.meta },
       })
     }
+  }
+
+  const loadShopList = async (
+    page: number,
+    refresh: boolean,
+    append: boolean,
+  ): Promise<void> => {
+    const token = ++shopListToken.current
+    setShopList((previous) => ({ ...previous, status: 'loading', error: null }))
+    let res: Awaited<ReturnType<OnlineApiClient['shops']>>
+    try {
+      res = await getApi().shops(undefined, {
+        page,
+        ...(refresh ? { refresh: true } : {}),
+      })
+    } catch {
+      res = { ok: false, error: NETWORK_ERROR }
+    }
+    if (token !== shopListToken.current) return
+    if (res.ok) {
+      setShopList((previous) => ({
+        status: 'ready',
+        stores: append ? mergeStores(previous.stores, res.stores) : mergeStores([], res.stores),
+        page: res.page ?? page,
+        hasMore: res.hasMore === true,
+        meta: res.meta,
+        error: null,
+        loadedAt: clock(),
+      }))
+      return
+    }
+    const cached = res.cached
+    setShopList((previous) => {
+      const usePrevious = previous.stores.length > 0
+      const stores = usePrevious ? previous.stores : (cached?.stores ?? [])
+      const meta = usePrevious ? previous.meta : (cached?.meta ?? null)
+      const basePage = usePrevious ? previous.page : (cached?.page ?? page)
+      const hasMore = usePrevious ? previous.hasMore : cached?.hasMore === true
+      if (stores.length > 0 || meta !== null) {
+        return {
+          status: 'stale',
+          stores,
+          page: basePage,
+          hasMore,
+          meta,
+          error: res.error,
+          loadedAt: usePrevious ? previous.loadedAt : null,
+        }
+      }
+      return {
+        status: 'error',
+        stores: [],
+        page,
+        hasMore: false,
+        meta: null,
+        error: res.error,
+        loadedAt: null,
+      }
+    })
   }
 
   const loadConsign = async (item: OnlineItem, refresh: boolean): Promise<void> => {
@@ -740,6 +1045,17 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
 
   useEffect(() => {
     if (!active) return
+    if (state.section !== 'shops' || state.selectedItem !== null) return
+    if (shopList.status === 'loading' || shopList.status === 'error') return
+    if (shopList.status !== 'idle') {
+      if (shopList.loadedAt === null) return
+      if (clock() - shopList.loadedAt < 45000) return
+    }
+    void loadShopList(1, false, false)
+  }, [active, state.section, state.selectedItem])
+
+  useEffect(() => {
+    if (!active) return
     let items: WishlistItem[] = []
     try {
       items = getWishlistStore().list()
@@ -804,6 +1120,9 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
           break
       }
     }
+    if (state.section === 'shops' && state.selectedItem === null) {
+      void loadShopList(1, true, false)
+    }
   }
 
   const handleRetryOverview = (): void => {
@@ -818,6 +1137,15 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
     if (state.selectedItem !== null && state.selectedItem.available) {
       void loadShops(state.selectedItem, true)
     }
+  }
+
+  const handleShopListMore = (): void => {
+    if (shopList.status === 'loading' || !shopList.hasMore) return
+    void loadShopList(shopList.page + 1, false, true)
+  }
+
+  const handleRetryShopList = (): void => {
+    void loadShopList(1, true, false)
   }
 
   const handleRetryConsign = (): void => {
@@ -848,6 +1176,38 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
     logOnlineItemOpen(item.available, item.isCrop)
     if (!item.available) return
     dispatch({ type: 'item/select', item })
+  }
+
+  const handleClearItem = (): void => {
+    dispatch({ type: 'item/clear' })
+  }
+
+  const handleSelectRef = (entry: {
+    catalogId: string | null
+    title: string | null
+    category: string | null
+    subcategory?: string | null
+    onlineItemId: number | null
+  }): void => {
+    const available = entry.catalogId !== null
+    const catalogId = entry.catalogId
+    const title =
+      entry.title !== null && entry.title !== ''
+        ? entry.title
+        : catalogId !== null
+          ? catalogId
+          : entry.onlineItemId !== null
+            ? String(entry.onlineItemId)
+            : '未知物品'
+    handleSelectItem({
+      catalogId: catalogId ?? '',
+      title,
+      category: entry.category ?? '',
+      subcategory: entry.subcategory ?? '',
+      isCrop: (state.overview.data?.crops ?? []).includes(title),
+      onlineItemId: entry.onlineItemId,
+      available,
+    })
   }
 
   const handleOpenPlanet = (rawCode: string): void => {
@@ -1013,6 +1373,8 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
     const load = state.marketCrop === '' ? undefined : state.market[state.marketCrop]
     const data = load?.data ?? null
     const overviewData = state.overview.data
+    const detailMap = new Map((overviewData?.cropDetails ?? []).map((detail) => [detail.name, detail]))
+    const activeDetail = state.marketCrop === '' ? undefined : detailMap.get(state.marketCrop)
     let fallback: ReactNode
     if (load !== undefined) {
       fallback = null
@@ -1031,24 +1393,50 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
     }
 
     return (
-      <section className="pp-online-panel" data-online-panel="market">
+      <section className="pp-online-panel pp-online-market" data-online-panel="market">
         <div className="pp-online-head-row">
-          <h3>星海菜市</h3>
+          <div>
+            <h3>星海菜市</h3>
+            <span className="pp-online-subtitle">今日星球收购报价 · 06:00 换日</span>
+          </div>
         </div>
-        <div className="pp-online-chips">
-          {list.map((crop) => (
-            <button
-              type="button"
-              className="pp-online-chip"
-              key={crop}
-              data-online-crop={crop}
-              data-active={crop === state.marketCrop ? 'true' : 'false'}
-              onClick={() => handleCropChange(crop)}
-            >
-              {crop}
-            </button>
-          ))}
+        <div className="pp-online-crop-grid">
+          {list.map((crop) => {
+            const detail = detailMap.get(crop)
+            const active = crop === state.marketCrop
+            return (
+              <button
+                type="button"
+                className="pp-online-crop"
+                key={crop}
+                data-online-crop={crop}
+                data-active={active ? 'true' : 'false'}
+                onClick={() => handleCropChange(crop)}
+              >
+                {renderIcon(crop, detail?.icon, 'lg')}
+                <span className="pp-online-crop-name">{crop}</span>
+                <span className="pp-online-crop-price">
+                  {detail ? `${priceText(detail.price)} 碎钱` : '参考价 —'}
+                </span>
+                <span className="pp-online-crop-meta">
+                  {detail
+                    ? `${detail.planetCount ?? '—'} 个星球 · ${detail.quoteCount ?? '—'} 条报价`
+                    : '等待报价'}
+                </span>
+              </button>
+            )
+          })}
         </div>
+        {activeDetail !== undefined ? (
+          <div className="pp-online-market-summary" data-online-market-summary="true">
+            {renderIcon(activeDetail.name, activeDetail.icon, 'md')}
+            <span>
+              <strong>{activeDetail.name}</strong> 今日参考价{' '}
+              <b className="pp-online-crop-price">{priceText(activeDetail.price)}</b> 碎钱，
+              {activeDetail.planetCount ?? '—'} 个星球在收购
+            </span>
+          </div>
+        ) : null}
         {load === undefined ? (
           fallback
         ) : (
@@ -1077,21 +1465,26 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
                         key={`${quote.code}-${index}`}
                         data-online-quote={quote.code}
                       >
-                        <button
-                          type="button"
-                          className="pp-online-code"
-                          data-online-quote-code={quote.code}
-                          onClick={() => handleOpenPlanet(quote.code)}
-                        >
-                          {quote.code}
-                        </button>
-                        <span className="pp-online-price" data-online-price="true">
-                          {priceText(quote.price)}
-                        </span>
-                        <span className="pp-online-muted">
-                          {formatOnlineTime(quote.updatedAt) || '—'}
-                        </span>
-                        <span className="pp-online-muted">{quote.source ?? '—'}</span>
+                        <div className="pp-online-quote-main">
+                          <button
+                            type="button"
+                            className="pp-online-code"
+                            data-online-quote-code={quote.code}
+                            onClick={() => handleOpenPlanet(quote.code)}
+                          >
+                            {quote.code}
+                          </button>
+                          <span className="pp-online-price" data-online-price="true">
+                            {priceText(quote.price)}
+                            {quote.price !== null && quote.price !== undefined && quote.price !== '' ? (
+                              <small> 碎钱</small>
+                            ) : null}
+                          </span>
+                        </div>
+                        <div className="pp-online-quote-meta">
+                          <span>{formatOnlineTime(quote.updatedAt) || '—'}</span>
+                          <span>{quote.source ?? '—'}</span>
+                        </div>
                       </li>
                     ))}
                   </ul>
@@ -1124,15 +1517,174 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
     const item = state.selectedItem
     const load = state.shops
     const data = load.data
+    const overviewData = state.overview.data
+    const hotItems = overviewData?.hotItems ?? []
+
+    const renderStoreCards = (stores: ShopStore[]): ReactNode => (
+      <ul className="pp-online-stores">
+        {stores.map((store, index) => {
+          const shelves = store.shelves ?? []
+          const seeds = store.seeds ?? []
+          return (
+            <li
+              className="pp-online-store"
+              key={`${store.code}-${index}`}
+              data-online-store={store.code}
+            >
+              <div className="pp-online-store-head">
+                <button
+                  type="button"
+                  className="pp-online-code"
+                  data-online-store-code={store.code}
+                  onClick={() => handleOpenPlanet(store.code)}
+                >
+                  {store.code}
+                </button>
+                <span className="pp-online-pill">星系 {store.galaxy ?? '—'}</span>
+                <span className="pp-online-muted">
+                  {formatOnlineTime(store.updatedAt) || '—'}
+                </span>
+                <span className="pp-online-muted">{store.source ?? '—'}</span>
+              </div>
+              {shelves.length > 0 ? (
+                <div className="pp-online-store-block">
+                  <span className="pp-online-store-label">货架</span>
+                  <ul className="pp-online-shelves">
+                    {shelves.map((shelf, shelfIndex) => (
+                      <li className="pp-online-shelf" key={shelfIndex}>
+                        {shelf.icon ? renderIcon(storeRefLabel(shelf), shelf.icon, 'sm') : null}
+                        {storeRefLabel(shelf)}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+              {seeds.length > 0 ? (
+                <div className="pp-online-store-block">
+                  <span className="pp-online-store-label">种子</span>
+                  <ul className="pp-online-shelves">
+                    {seeds.map((seed, seedIndex) => (
+                      <li className="pp-online-seed" key={seedIndex}>
+                        {seed.icon ? renderIcon(storeRefLabel(seed), seed.icon, 'sm') : null}
+                        {storeRefLabel(seed)}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+            </li>
+          )
+        })}
+      </ul>
+    )
+
+    const renderHotItems = (): ReactNode => {
+      if (hotItems.length === 0) return null
+      return (
+        <div className="pp-online-hot-section" data-online-hot-items="true">
+          <div className="pp-online-section-label">热门物品</div>
+          <div className="pp-online-hot-items">
+            {hotItems.map((hot, index) => {
+              const label = storeRefLabel(hot)
+              const available = hot.catalogId !== null
+              return (
+                <button
+                  type="button"
+                  className="pp-online-hot-item"
+                  key={`${hot.catalogId ?? hot.onlineItemId ?? index}-${index}`}
+                  data-online-hot-item={hot.catalogId ?? String(hot.onlineItemId ?? '')}
+                  disabled={!available}
+                  onClick={() => handleSelectRef(hot)}
+                >
+                  {renderIcon(label, hot.icon, 'sm')}
+                  <span>{label}</span>
+                  <small>{hot.count} 家</small>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      )
+    }
+
+    const renderShopDirectory = (): ReactNode => {
+      const stores = shopList.stores
+      return (
+        <>
+          {shopList.status === 'stale' && shopList.error !== null ? (
+            <div className="pp-online-stale" data-online-stale="true" role="status">
+              <span>
+                格连商店列表可能已过期
+                {formatOnlineTime(shopList.meta?.fetchedAt)
+                  ? `（最后成功时间：${formatOnlineTime(shopList.meta?.fetchedAt)}）`
+                  : ''}
+              </span>
+              <button type="button" className="pp-online-btn small" onClick={handleRetryShopList}>
+                重试
+              </button>
+            </div>
+          ) : null}
+          {shopList.status === 'error' && shopList.error !== null
+            ? renderError(shopList.error, handleRetryShopList)
+            : null}
+          {shopList.status === 'idle' ||
+          (shopList.status === 'loading' && stores.length === 0)
+            ? renderLoading('正在加载格连商店列表…')
+            : null}
+          {stores.length > 0 ? (
+            <>
+              <div className="pp-online-directory-summary" data-online-shop-list-summary="true">
+                <span>
+                  已展示 <strong>{stores.length}</strong> 家星球商店
+                </span>
+                <span className="pp-online-muted">
+                  第 {shopList.page} 页{shopList.hasMore ? ' · 还有更多' : ' · 已到末尾'}
+                </span>
+              </div>
+              {renderStoreCards(stores)}
+              {shopList.hasMore ? (
+                <div className="pp-online-more-row">
+                  <button
+                    type="button"
+                    className="pp-online-btn pp-online-more"
+                    data-online-shop-more="true"
+                    disabled={shopList.status === 'loading'}
+                    onClick={handleShopListMore}
+                  >
+                    {shopList.status === 'loading' ? '加载中…' : '加载更多商店'}
+                  </button>
+                </div>
+              ) : null}
+            </>
+          ) : shopList.status === 'ready' ? (
+            <div className="pp-online-empty" data-online-empty="true">
+              暂无格连商店记录
+            </div>
+          ) : null}
+        </>
+      )
+    }
+
     return (
-      <section className="pp-online-panel" data-online-panel="shops">
+      <section className="pp-online-panel pp-online-shops" data-online-panel="shops">
         <div className="pp-online-head-row">
-          <h3>格连商店</h3>
+          <div>
+            <h3>格连商店</h3>
+            <span className="pp-online-subtitle">浏览星球的公开货架与种子</span>
+          </div>
         </div>
         {item !== null && item.available ? (
           <div className="pp-online-row" data-online-item-head={item.catalogId}>
             <span className="pp-online-item-title">{item.title}</span>
             {renderWishlistToggle(item)}
+            <button
+              type="button"
+              className="pp-online-btn small"
+              data-online-shops-all="true"
+              onClick={handleClearItem}
+            >
+              全部商店
+            </button>
           </div>
         ) : null}
         <form
@@ -1153,8 +1705,9 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
         </form>
         <div style={{ height: 10 }} />
         {item === null ? (
-          <div className="pp-online-empty" data-online-empty="true">
-            在上方搜索物品，选择可用条目查看格连商店货架。
+          <div className="pp-online-shop-directory" data-online-shop-directory="true">
+            {renderHotItems()}
+            {renderShopDirectory()}
           </div>
         ) : !item.available ? (
           <div className="pp-online-empty" data-online-unmapped="true">
@@ -1175,41 +1728,7 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
                   暂无货架记录
                 </div>
               ) : (
-                <ul className="pp-online-stores">
-                  {data.stores.map((store, index) => (
-                    <li
-                      className="pp-online-store"
-                      key={`${store.code}-${index}`}
-                      data-online-store={store.code}
-                    >
-                      <div className="pp-online-store-head">
-                        <button
-                          type="button"
-                          className="pp-online-code"
-                          data-online-store-code={store.code}
-                          onClick={() => handleOpenPlanet(store.code)}
-                        >
-                          {store.code}
-                        </button>
-                        <span className="pp-online-muted">
-                          {formatOnlineTime(store.updatedAt) || '—'}
-                        </span>
-                        <span className="pp-online-muted">{store.source ?? '—'}</span>
-                      </div>
-                      <ul className="pp-online-shelves">
-                        {store.shelves.map((shelf, shelfIndex) => (
-                          <li className="pp-online-shelf" key={shelfIndex}>
-                            {shelf.title !== null && shelf.title !== ''
-                              ? shelf.title
-                              : shelf.onlineItemId !== null
-                                ? String(shelf.onlineItemId)
-                                : '未知物品'}
-                          </li>
-                        ))}
-                      </ul>
-                    </li>
-                  ))}
-                </ul>
+                renderStoreCards(data.stores)
               )
             ) : null}
           </>
@@ -1222,20 +1741,200 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
     const item = state.selectedItem
     const load = state.consign
     const data = load.data
+
+    const renderConsignDirectory = (): ReactNode => {
+      const overviewLoad = state.overview
+      const overviewData = overviewLoad.data
+      const allItems = overviewData?.consignItems ?? []
+      if (overviewLoad.status === 'idle' || (overviewLoad.status === 'loading' && overviewData === null)) {
+        return renderLoading('正在加载寄售目录…')
+      }
+      if (overviewLoad.status === 'error' && overviewData === null) {
+        return renderError(overviewLoad.error ?? NETWORK_ERROR, handleRetryOverview)
+      }
+
+      const query = consignQuery.trim().toLowerCase()
+      const categories = Array.from(
+        new Set(
+          allItems
+            .map((entry) => entry.subcategory || entry.category || '')
+            .filter((value) => value !== ''),
+        ),
+      )
+      const filtered = allItems.filter((entry) => {
+        if (
+          consignCategory !== 'all' &&
+          (entry.subcategory || entry.category || '') !== consignCategory
+        ) {
+          return false
+        }
+        if (query === '') return true
+        const haystack = [
+          entry.title ?? '',
+          entry.category ?? '',
+          entry.subcategory ?? '',
+          entry.onlineItemId ?? '',
+        ]
+          .join(' ')
+          .toLowerCase()
+        return haystack.includes(query)
+      })
+      const sorted = filtered.slice().sort((left, right) => {
+        if (consignSort === 'price') {
+          const leftPrice = left.minPrice > 0 ? left.minPrice : Number.POSITIVE_INFINITY
+          const rightPrice = right.minPrice > 0 ? right.minPrice : Number.POSITIVE_INFINITY
+          if (leftPrice !== rightPrice) return leftPrice - rightPrice
+        }
+        return (
+          right.count - left.count ||
+          (left.minPrice > 0 ? left.minPrice : Number.POSITIVE_INFINITY) -
+            (right.minPrice > 0 ? right.minPrice : Number.POSITIVE_INFINITY)
+        )
+      })
+      const totalRecords = allItems.reduce((sum, entry) => sum + entry.count, 0)
+      const knownPrices = allItems
+        .map((entry) => entry.minPrice)
+        .filter((price) => price > 0)
+      const minPrice =
+        knownPrices.length === 0 ? null : Math.min(...knownPrices)
+
+      return (
+        <>
+          <div className="pp-online-directory-summary" data-online-consign-summary="true">
+            <span>
+              <strong>{allItems.length}</strong> 种物品在寄售
+            </span>
+            <span>
+              累计 <strong>{totalRecords}</strong> 家在售
+            </span>
+            <span>
+              最低 <strong>{minPrice === null ? '—' : minPrice}</strong> 碎钱起
+            </span>
+          </div>
+          <div className="pp-online-directory-tools">
+            <input
+              className="pp-online-input pp-online-directory-search"
+              aria-label="筛选寄售物品"
+              placeholder="筛选物品名称或分类"
+              value={consignQuery}
+              onChange={(event) => setConsignQuery(event.target.value)}
+            />
+            <div className="pp-online-segment" role="group" aria-label="寄售排序">
+              <button
+                type="button"
+                className="pp-online-chip"
+                data-online-consign-sort="hot"
+                data-active={consignSort === 'hot' ? 'true' : 'false'}
+                onClick={() => setConsignSort('hot')}
+              >
+                按热度
+              </button>
+              <button
+                type="button"
+                className="pp-online-chip"
+                data-online-consign-sort="price"
+                data-active={consignSort === 'price' ? 'true' : 'false'}
+                onClick={() => setConsignSort('price')}
+              >
+                按低价
+              </button>
+            </div>
+          </div>
+          {categories.length > 0 ? (
+            <div className="pp-online-chips">
+              <button
+                type="button"
+                className="pp-online-chip"
+                data-online-consign-category="all"
+                data-active={consignCategory === 'all' ? 'true' : 'false'}
+                onClick={() => setConsignCategory('all')}
+              >
+                全部
+              </button>
+              {categories.map((category) => (
+                <button
+                  type="button"
+                  className="pp-online-chip"
+                  key={category}
+                  data-online-consign-category={category}
+                  data-active={consignCategory === category ? 'true' : 'false'}
+                  onClick={() => setConsignCategory(category)}
+                >
+                  {category}
+                </button>
+              ))}
+            </div>
+          ) : null}
+          {allItems.length === 0 ? (
+            <div className="pp-online-empty" data-online-empty="true">
+              暂无寄售物品
+            </div>
+          ) : sorted.length === 0 ? (
+            <div className="pp-online-empty" data-online-empty="true">
+              没有匹配的寄售物品
+            </div>
+          ) : (
+            <div className="pp-online-consign-grid">
+              {sorted.map((entry, index) => {
+                const label = storeRefLabel(entry)
+                const available = entry.catalogId !== null
+                return (
+                  <button
+                    type="button"
+                    className="pp-online-consign-card"
+                    key={`${entry.catalogId ?? entry.onlineItemId ?? index}-${index}`}
+                    data-online-consign-item={
+                      entry.catalogId ?? String(entry.onlineItemId ?? '')
+                    }
+                    disabled={!available}
+                    onClick={() => handleSelectRef(entry)}
+                  >
+                    {renderIcon(label, entry.icon, 'lg')}
+                    <span className="pp-online-consign-name">{label}</span>
+                    <span className="pp-online-consign-sub">
+                      {entry.subcategory || entry.category || '物品'}
+                    </span>
+                    <span className="pp-online-consign-price">
+                      {entry.minPrice > 0 ? `${entry.minPrice} 碎钱起` : '价格未知'}
+                    </span>
+                    <span className="pp-online-consign-count">{entry.count} 家</span>
+                    {!available ? (
+                      <span className="pp-online-consign-unmapped">暂无联机数据</span>
+                    ) : null}
+                  </button>
+                )
+              })}
+            </div>
+          )}
+        </>
+      )
+    }
+
     return (
-      <section className="pp-online-panel" data-online-panel="consign">
+      <section className="pp-online-panel pp-online-consign" data-online-panel="consign">
         <div className="pp-online-head-row">
-          <h3>寄售</h3>
+          <div>
+            <h3>寄售</h3>
+            <span className="pp-online-subtitle">看看星球上正在寄售什么</span>
+          </div>
         </div>
         {item !== null && item.available ? (
           <div className="pp-online-row" data-online-item-head={item.catalogId}>
             <span className="pp-online-item-title">{item.title}</span>
             {renderWishlistToggle(item)}
+            <button
+              type="button"
+              className="pp-online-btn small"
+              data-online-consign-back="true"
+              onClick={handleClearItem}
+            >
+              寄售目录
+            </button>
           </div>
         ) : null}
         {item === null ? (
-          <div className="pp-online-empty" data-online-empty="true">
-            在上方搜索物品，选择可用条目查看寄售行情。
+          <div className="pp-online-consign-directory" data-online-consign-directory="true">
+            {renderConsignDirectory()}
           </div>
         ) : !item.available ? (
           <div className="pp-online-empty" data-online-unmapped="true">

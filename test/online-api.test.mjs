@@ -118,6 +118,7 @@ function pathnameOf(url) {
 
 function successPayload(url) {
   const path = pathnameOf(url)
+  const parsed = new URL(url, 'http://localhost')
   const marker = '/online/'
   const index = path.indexOf(marker)
   const route = index >= 0 ? path.slice(index + marker.length) : path
@@ -129,6 +130,17 @@ function successPayload(url) {
     case 'market':
       return { ok: true, crop: '小麦', quotes: [QUOTE], tops: ['ABCD1234'], meta: META }
     case 'shops':
+      if (!parsed.searchParams.has('item')) {
+        const page = Number(parsed.searchParams.get('page') ?? 1)
+        return {
+          ok: true,
+          item: null,
+          stores: [STORE],
+          page,
+          hasMore: true,
+          meta: META,
+        }
+      }
       return { ok: true, item: ITEM, stores: [STORE], meta: META }
     case 'consign':
       return { ok: true, item: ITEM, listings: [LISTING], meta: META }
@@ -201,6 +213,9 @@ test('URL 与 host 契约一一对应：路径、参数编码、credentials 与 
   await client.market('A B', { refresh: true })
   await client.shops('xinggu:1166')
   await client.shops('xinggu:1166', { refresh: true })
+  await client.shops()
+  await client.shops(undefined, { page: 2 })
+  await client.shops(undefined, { page: 2, refresh: true })
   await client.consign('xinggu:1166')
   await client.consign('xinggu:1166', { refresh: true })
   await client.blueprints()
@@ -228,6 +243,9 @@ test('URL 与 host 契约一一对应：路径、参数编码、credentials 与 
       `${base}/market?crop=A%20B&refresh=1`,
       `${base}/shops?item=xinggu%3A1166`,
       `${base}/shops?item=xinggu%3A1166&refresh=1`,
+      `${base}/shops?page=1`,
+      `${base}/shops?page=2`,
+      `${base}/shops?page=2&refresh=1`,
       `${base}/consign?item=xinggu%3A1166&sort=new`,
       `${base}/consign?item=xinggu%3A1166&sort=new&refresh=1`,
       `${base}/blueprints?q=&page=1`,
@@ -246,6 +264,25 @@ test('URL 与 host 契约一一对应：路径、参数编码、credentials 与 
     assert.equal(call.init.credentials, 'same-origin', `${call.url} 必须发送同源凭证`)
     assert.equal(call.init.method, undefined)
   }
+})
+
+test('无物品的商店列表模式接受 item:null 并保留 page/hasMore', async () => {
+  const { fetchImpl, calls } = okFetch()
+  const client = createOnlineApiClient({ fetchImpl })
+
+  const first = await client.shops(undefined, { page: 2 })
+  assert.deepEqual(first, {
+    ok: true,
+    item: null,
+    stores: [STORE],
+    page: 2,
+    hasMore: true,
+    meta: META,
+  })
+  assert.equal(calls[0].url, '/petit-planet/api/online/shops?page=2')
+  const cached = await client.shops(undefined, { page: 2 })
+  assert.deepEqual(cached, first)
+  assert.equal(calls.length, 1)
 })
 
 test('每个方法都保留 host 成功响应字段并返回统一 envelope', async () => {

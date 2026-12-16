@@ -132,8 +132,29 @@ export function createOnlineRouter({ gateway, lookup, log = hostLog } = {}) {
           })
         }
         case 'shops': {
-          const item = (params.get('item') ?? '').trim()
-          if (!item) return invalid('item', '缺少物品编号')
+          const rawItem = params.get('item')
+          const item = (rawItem ?? '').trim()
+          if (rawItem !== null && item === '') return invalid('item', '缺少物品编号')
+          if (!item) {
+            const rawPage = params.get('page')
+            let page = 1
+            if (rawPage !== null) {
+              const parsed = positiveInteger(rawPage)
+              if (parsed === null) return invalid('page', 'page 应为正整数')
+              page = parsed
+            }
+            const request = { page }
+            if (options.refresh) request.refresh = true
+            const result = await gateway.shopList(request)
+            return finish(200, {
+              ok: true,
+              item: null,
+              stores: result.data.stores,
+              page: result.data.page,
+              hasMore: result.data.hasMore,
+              meta: result.meta,
+            })
+          }
           const result = await gateway.shops(item, options)
           return finish(200, {
             ok: true,

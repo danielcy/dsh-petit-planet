@@ -93,6 +93,7 @@ test('导出固定标签、错误类型与只读方法', () => {
     'fetchMarket',
     'fetchMarketTops',
     'fetchShops',
+    'fetchShopList',
     'fetchConsign',
     'fetchBlueprints',
     'fetchBlueprint',
@@ -114,6 +115,20 @@ test('fetchBoot 归一化概况并按 online.source.request 记录成功拉取',
     crops: ['小麦', '番茄', '胡萝卜'],
     cropNote: '今日收购以小麦为主',
     activePlanets: 1182,
+    marketSummary: {
+      小麦: { price: 120, planetCount: 3, quoteCount: 5 },
+      番茄: { price: 48, planetCount: 2, quoteCount: 4 },
+    },
+    shopCounts: [
+      { onlineItemId: 4564, count: 2 },
+      { onlineItemId: 3776, count: 1 },
+    ],
+    seedCounts: [{ onlineItemId: 8815, count: 4 }],
+    consignCounts: [
+      { onlineItemId: 4564, planetCount: 2, minPrice: 90 },
+      { onlineItemId: 3776, planetCount: 1, minPrice: 30 },
+    ],
+    specialCounts: [{ onlineItemId: 1001, count: 3 }],
   })
   assert.equal(fetchImpl.calls.length, 1)
   assert.equal(fetchImpl.calls[0].url, apiUrl('/v1/boot'))
@@ -150,6 +165,7 @@ test('全部联机方法统一走 GET + 固定基路径，不带请求体、Cook
     [apiKey('/v1/market', { crop: '小麦' })]: jsonResponse(200, fixtures.market),
     [apiKey('/v1/market/tops')]: jsonResponse(200, fixtures.marketTops),
     [apiKey('/v1/shops', { item: 4564 })]: jsonResponse(200, fixtures.shops),
+    [apiKey('/v1/shops', { n: 18, page: 1 })]: jsonResponse(200, fixtures.shops),
     [apiKey('/v1/consign', { item: 4564, sort: 'new' })]: jsonResponse(200, fixtures.consign),
     [apiKey('/v1/blueprints', { q: '', page: 1 })]: jsonResponse(200, fixtures.blueprints),
     [apiKey('/v1/pbp', { id: 'bp-1001' })]: jsonResponse(200, fixtures.blueprintPbp),
@@ -160,6 +176,7 @@ test('全部联机方法统一走 GET + 固定基路径，不带请求体、Cook
   await source.fetchMarket('小麦')
   await source.fetchMarketTops()
   await source.fetchShops(4564)
+  await source.fetchShopList({ page: 1, limit: 18 })
   await source.fetchConsign(4564)
   await source.fetchBlueprints()
   await source.fetchBlueprint('bp-1001')
@@ -172,6 +189,7 @@ test('全部联机方法统一走 GET + 固定基路径，不带请求体、Cook
       apiUrl('/v1/market', { crop: '小麦' }),
       apiUrl('/v1/market/tops'),
       apiUrl('/v1/shops', { item: 4564 }),
+      apiUrl('/v1/shops', { n: 18, page: 1 }),
       apiUrl('/v1/consign', { item: 4564, sort: 'new' }),
       apiUrl('/v1/blueprints', { q: '', page: 1 }),
       apiUrl('/v1/pbp', { id: 'bp-1001' }),
@@ -258,7 +276,7 @@ test('fetchMarketTops 返回作物到码数组的映射', async () => {
   ])
 })
 
-test('fetchShops 归一化两个货架数组并容忍缺失的第二个数组', async () => {
+test('fetchShops 分离货架与种子并保留星系字段', async () => {
   const { source, fetchImpl, log } = createSource({
     [apiKey('/v1/shops', { item: 4564 })]: jsonResponse(200, fixtures.shops),
   })
@@ -270,26 +288,55 @@ test('fetchShops 归一化两个货架数组并容忍缺失的第二个数组', 
       code: 'SHOP0001',
       updatedAt: '2023-11-15T00:13:20.000Z',
       source: '玩家丙',
-      shelves: [
-        [4564, 3776, 5882],
-        [3776, 5882],
-      ],
+      galaxy: 2,
+      shelves: [4564, 3776, 5882],
+      seeds: [3776, 5882],
     },
     {
       code: 'SHOP0002',
       updatedAt: '2023-11-14T22:13:20.000Z',
       source: '玩家丁',
+      galaxy: 0,
       shelves: [],
+      seeds: [],
     },
     {
       code: 'SHOP0003',
       updatedAt: '2023-11-14T22:13:20.000Z',
       source: '玩家戊',
-      shelves: [[100]],
+      galaxy: 0,
+      shelves: [100],
+      seeds: [],
     },
   ])
   assert.equal(fetchImpl.calls.length, 1)
   assert.equal(fetchImpl.calls[0].url, apiUrl('/v1/shops', { item: 4564 }))
+  assert.deepEqual(log.entries, [
+    {
+      level: 'info',
+      event: 'online.source.request',
+      fields: { op: 'shops', status: 200, ms: 5 },
+    },
+  ])
+})
+
+test('fetchShopList 返回不带物品筛选的商店列表并带分页参数', async () => {
+  const { source, fetchImpl, log } = createSource({
+    [apiKey('/v1/shops', { n: 18, page: 2 })]: jsonResponse(200, fixtures.shops),
+  })
+
+  const result = await source.fetchShopList({ page: 2, limit: 18 })
+
+  assert.equal(result.length, 3)
+  assert.deepEqual(result[0], {
+    code: 'SHOP0001',
+    updatedAt: '2023-11-15T00:13:20.000Z',
+    source: '玩家丙',
+    galaxy: 2,
+    shelves: [4564, 3776, 5882],
+    seeds: [3776, 5882],
+  })
+  assert.equal(fetchImpl.calls[0].url, apiUrl('/v1/shops', { n: 18, page: 2 }))
   assert.deepEqual(log.entries, [
     {
       level: 'info',
@@ -312,21 +359,34 @@ test('fetchConsign 按时间倒序稳定排序、保留全部条目并提取目�
       updatedAt: '2023-11-14T23:03:20.000Z',
       source: '玩家乙',
       price: null,
-      entries: [{ onlineItemId: 3776, price: 180, flags: ['x'] }],
+      entries: [
+        {
+          onlineItemId: 3776,
+          count: 1,
+          price: 180,
+          note: 'x',
+          sold: null,
+          flags: [],
+        },
+      ],
     },
     {
       code: 'CS000003',
       updatedAt: '2023-11-14T22:46:40.000Z',
       source: '玩家丙',
-      price: null,
-      entries: [{ onlineItemId: 4564, price: null, flags: [] }],
+      price: 0,
+      entries: [
+        { onlineItemId: 4564, count: 3, price: 0, note: null, sold: null, flags: [] },
+      ],
     },
     {
       code: 'CS000005',
       updatedAt: '2023-11-14T22:46:40.000Z',
       source: '玩家己',
       price: 88,
-      entries: [{ onlineItemId: 4564, price: 88, flags: [] }],
+      entries: [
+        { onlineItemId: 4564, count: 10, price: 88, note: null, sold: null, flags: [] },
+      ],
     },
     {
       code: 'CS000001',
@@ -334,8 +394,22 @@ test('fetchConsign 按时间倒序稳定排序、保留全部条目并提取目�
       source: '玩家甲',
       price: 150,
       entries: [
-        { onlineItemId: 4564, price: 150, flags: ['新'] },
-        { onlineItemId: 3776, price: 200, flags: ['旧'] },
+        {
+          onlineItemId: 4564,
+          count: 5,
+          price: 150,
+          note: '九成新',
+          sold: null,
+          flags: [],
+        },
+        {
+          onlineItemId: 3776,
+          count: 2,
+          price: 200,
+          note: '旧',
+          sold: null,
+          flags: [],
+        },
       ],
     },
     {
@@ -343,7 +417,9 @@ test('fetchConsign 按时间倒序稳定排序、保留全部条目并提取目�
       updatedAt: null,
       source: null,
       price: 99,
-      entries: [{ onlineItemId: 4564, price: 99, flags: ['note', 'tag'] }],
+      entries: [
+        { onlineItemId: 4564, count: 1, price: 99, note: 'note', sold: 2, flags: ['tag'] },
+      ],
     },
   ])
   assert.equal(fetchImpl.calls.length, 1)
@@ -636,7 +712,7 @@ test('非 JSON、空响应与结构不符归类为 malformed', async () => {
       path: apiKey('/v1/boot'),
       response: jsonResponse(200, {
         config: { day: '123', market: { crops: ['小麦'], note: 'n' } },
-        summary: { n: 1 },
+        summary: { n: 1, s: [1] },
       }),
       op: 'boot',
       call: (source) => source.fetchBoot(),

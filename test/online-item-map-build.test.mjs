@@ -80,7 +80,7 @@ test('按归一化标题生成映射、反向代表与计数', async () => {
   assert.equal(Object.keys(artifact.reverse).length, 6)
 })
 
-test('报告记录未匹配、歧义候选与样例核对，运行期产物不携带清单', async () => {
+test('报告记录未匹配、歧义候选与样例核对，运行期产物带名称表但不携带清单', async () => {
   const { catalog, snapshot } = await loadFixtures()
   const { artifact, report } = buildOnlineItemMap({ catalog, snapshot, now: NOW })
 
@@ -128,20 +128,30 @@ test('报告记录未匹配、歧义候选与样例核对，运行期产物不�
   ])
 
   const serialized = JSON.stringify(artifact)
-  assert.equal(serialized.includes('未匹配物品'), false)
-  assert.equal(serialized.includes('板栗木陶瓷马桶盖'), false)
-  assert.equal(serialized.includes('歧义物品'), false)
   assert.equal(serialized.includes('candidates'), false)
   assert.equal(Object.keys(artifact).includes('ambiguous'), false)
+  assert.equal(Object.keys(artifact).includes('unmatched'), false)
   assert.deepEqual(Object.keys(artifact).sort(), [
     'counts',
     'generatedAt',
     'items',
+    'names',
     'reverse',
     'snapshotAt',
     'source',
     'version',
   ])
+  assert.deepEqual(artifact.names, {
+    100: 'nfkc item',
+    200: '无关物品',
+    900: '同名多条目',
+    901: '歧义物品',
+    902: '歧义物品',
+    950: '重复代表',
+    3776: '印花小圆凳',
+    4564: '板栗木陶瓷马桶',
+    5882: '粉月季',
+  })
 })
 
 test('已知样例核对失败时抛错且 step 为 samples', async () => {

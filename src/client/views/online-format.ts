@@ -338,6 +338,7 @@ export type OnlineViewAction =
   | { type: 'search/success'; query: string; results: OnlineItem[] }
   | { type: 'search/failure'; query: string; error: OnlineApiError }
   | { type: 'item/select'; item: OnlineItem }
+  | { type: 'item/clear' }
   | { type: 'planet/open'; code: string }
   | { type: 'planet/start'; code: string }
   | { type: 'planet/success'; code: string; data: PlanetDetail; meta: OnlineMeta }
@@ -781,6 +782,17 @@ export function reduceOnlineView(state: OnlineViewState, action: OnlineViewActio
         blueprintDetail: state.blueprintDetail.open
           ? { ...state.blueprintDetail, open: false }
           : state.blueprintDetail,
+      }
+    }
+
+    case 'item/clear': {
+      if (state.selectedItem === null) return state
+      return {
+        ...state,
+        selectedItem: null,
+        shops: idleLoad<OnlineShopsData>(),
+        consign: idleLoad<OnlineConsignData>(),
+        copyFeedback: null,
       }
     }
 

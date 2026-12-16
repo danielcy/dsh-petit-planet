@@ -35,6 +35,27 @@ export interface Overview {
   crops: string[]
   cropNote: string
   activePlanets: number
+  cropDetails?: CropDetail[]
+  hotItems?: HotItem[]
+  consignItems?: ConsignDirectoryItem[]
+}
+
+export interface CropDetail {
+  name: string
+  catalogId: string | null
+  icon: string | null
+  price: number | null
+  planetCount: number | null
+  quoteCount: number | null
+}
+
+export interface HotItem extends ShopShelf {
+  count: number
+}
+
+export interface ConsignDirectoryItem extends ShopShelf {
+  count: number
+  minPrice: number
 }
 
 export interface MarketQuote {
@@ -59,6 +80,8 @@ export interface ShopShelf {
   catalogId: string | null
   title: string | null
   category: string | null
+  subcategory?: string | null
+  icon?: string | null
 }
 
 export interface ShopStore {
@@ -66,18 +89,27 @@ export interface ShopStore {
   updatedAt: string | null
   source: string | null
   shelves: ShopShelf[]
+  seeds?: ShopShelf[]
+  galaxy?: number | null
 }
 
 export interface Shops {
-  item: OnlineItem
+  item: OnlineItem | null
   stores: ShopStore[]
+  page?: number
+  hasMore?: boolean
 }
 
 export interface ConsignEntry {
   onlineItemId: number | null
   catalogId: string | null
   title: string | null
+  subcategory?: string | null
+  icon?: string | null
+  count?: number | null
   price: number | null
+  note?: string | null
+  sold?: number | null
   flags: string[]
 }
 
@@ -152,6 +184,10 @@ export interface OnlineBlueprintsOptions extends OnlineRequestOptions {
   page?: number
 }
 
+export interface OnlineShopsOptions extends OnlineRequestOptions {
+  page?: number
+}
+
 export interface OnlineItemsOptions {
   query?: string
   category?: string
@@ -171,8 +207,10 @@ interface MarketData {
 }
 
 interface ShopsData {
-  item: OnlineItem
+  item: OnlineItem | null
   stores: ShopStore[]
+  page?: number
+  hasMore?: boolean
   meta: OnlineMeta
 }
 
@@ -226,7 +264,7 @@ export type OnlineItemsResult = OnlineResult<ItemsData>
 export interface OnlineApiClient {
   overview(options?: OnlineRequestOptions): Promise<OnlineOverviewResult>
   market(crop: string, options?: OnlineRequestOptions): Promise<OnlineMarketResult>
-  shops(catalogId: string, options?: OnlineRequestOptions): Promise<OnlineShopsResult>
+  shops(catalogId?: string, options?: OnlineShopsOptions): Promise<OnlineShopsResult>
   consign(catalogId: string, options?: OnlineRequestOptions): Promise<OnlineConsignResult>
   blueprints(options?: OnlineBlueprintsOptions): Promise<OnlineBlueprintsResult>
   blueprint(id: string, options?: OnlineRequestOptions): Promise<OnlineBlueprintResult>
@@ -438,7 +476,9 @@ export function createOnlineApiClient(options: OnlineApiClientOptions = {}): Onl
       : { ok: false }
 
   const parseShops = (body: Record<string, unknown>): ParseResult =>
-    isRecord(body.item) && Array.isArray(body.stores) && isRecord(body.meta)
+    (body.item === null || body.item === undefined || isRecord(body.item)) &&
+    Array.isArray(body.stores) &&
+    isRecord(body.meta)
       ? { ok: true, snapshot: withoutOk(body) }
       : { ok: false }
 
@@ -485,11 +525,16 @@ export function createOnlineApiClient(options: OnlineApiClientOptions = {}): Onl
       return runCached<MarketData>('market', `market:${value}`, url, refresh, parseMarket)
     },
 
-    shops(catalogId: string, opts: OnlineRequestOptions = {}) {
+    shops(catalogId?: string, opts: OnlineShopsOptions = {}) {
       const refresh = opts.refresh === true
-      const value = String(catalogId ?? '')
-      const url = buildUrl(base, 'shops', [['item', value]], refresh)
-      return runCached<ShopsData>('shops', `shops:${value}`, url, refresh, parseShops)
+      const value = catalogId === undefined || catalogId === null ? '' : String(catalogId).trim()
+      const page = opts.page ?? 1
+      const params: Array<[string, string | number | undefined]> = value
+        ? [['item', value]]
+        : [['page', page]]
+      const url = buildUrl(base, 'shops', params, refresh)
+      const cacheKey = value ? `shops:${value}` : `shops:list:${page}`
+      return runCached<ShopsData>('shops', cacheKey, url, refresh, parseShops)
     },
 
     consign(catalogId: string, opts: OnlineRequestOptions = {}) {

@@ -184,6 +184,13 @@ export function buildOnlineItemMap({ catalog, snapshot, now = new Date() } = {})
     reverse[String(onlineId)] = catalogId
   }
 
+  /** @type {Record<string, string>} */
+  const names = {}
+  for (const item of snapshot.items) {
+    const id = String(item.id)
+    if (names[id] === undefined && item.title.trim() !== '') names[id] = item.title
+  }
+
   const counts = { matched, unmatched: unmatched.length, ambiguous: ambiguous.length }
 
   const byCatalogId = new Map(catalog.items.map((entry) => [entry.id, entry]))
@@ -222,6 +229,7 @@ export function buildOnlineItemMap({ catalog, snapshot, now = new Date() } = {})
     counts,
     items,
     reverse,
+    names,
   }
 
   const report = {

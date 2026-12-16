@@ -98,6 +98,20 @@ function createFakeSource(handlers = {}) {
       crops: ['苹果', '粉月季'],
       cropNote: '市场说明',
       activePlanets: 1182,
+      marketSummary: {
+        苹果: { price: 12, planetCount: 1, quoteCount: 2 },
+        粉月季: { price: null, planetCount: 2, quoteCount: 0 },
+      },
+      shopCounts: [
+        { onlineItemId: 5882, count: 3 },
+        { onlineItemId: 1003, count: 1 },
+      ],
+      seedCounts: [{ onlineItemId: 1003, count: 4 }],
+      consignCounts: [
+        { onlineItemId: 5882, planetCount: 5, minPrice: 80 },
+        { onlineItemId: 4564, planetCount: 2, minPrice: 120 },
+      ],
+      specialCounts: [{ onlineItemId: 9999, count: 1 }],
     }),
     fetchMarket: async (crop) => ({
       crop,
@@ -109,12 +123,21 @@ function createFakeSource(handlers = {}) {
         code: 'S1CODE01',
         updatedAt: '2026-12-15T01:00:00.000Z',
         source: '来源A',
-        shelves: [
-          [5882, 8888],
-          [1003],
-        ],
+        galaxy: 2,
+        shelves: [5882, 8888, 1003],
+        seeds: [1003],
       },
-      { code: 'S2CODE02', updatedAt: null, source: null, shelves: [[9999]] },
+      { code: 'S2CODE02', updatedAt: null, source: null, shelves: [9999], seeds: [] },
+    ],
+    fetchShopList: async ({ page }) => [
+      {
+        code: `LIST0${page}`,
+        updatedAt: '2026-12-15T01:00:00.000Z',
+        source: '来源L',
+        galaxy: page,
+        shelves: [5882],
+        seeds: [],
+      },
     ],
     fetchConsign: async () => [
       {
@@ -123,9 +146,23 @@ function createFakeSource(handlers = {}) {
         source: '来源B',
         price: 120,
         entries: [
-          { onlineItemId: 4564, price: 120, flags: ['最低价'] },
-          { onlineItemId: 5882, price: 80, flags: [] },
-          { onlineItemId: 8888, price: null, flags: ['新上架'] },
+          {
+            onlineItemId: 4564,
+            count: 2,
+            price: 120,
+            note: null,
+            sold: null,
+            flags: ['最低价'],
+          },
+          { onlineItemId: 5882, count: 1, price: 80, note: null, sold: null, flags: [] },
+          {
+            onlineItemId: 8888,
+            count: 3,
+            price: null,
+            note: '新上架',
+            sold: null,
+            flags: [],
+          },
         ],
       },
     ],
@@ -171,8 +208,22 @@ function createFakeSource(handlers = {}) {
       shelves: [{ onlineItemId: 5882 }, { onlineItemId: 8888 }],
       seeds: [{ onlineItemId: 1003 }],
       consign: [
-        { onlineItemId: 4564, price: 99, flags: ['新'] },
-        { onlineItemId: 9999, price: null, flags: [] },
+        {
+          onlineItemId: 4564,
+          count: 2,
+          price: 99,
+          note: null,
+          sold: null,
+          flags: ['新'],
+        },
+        {
+          onlineItemId: 9999,
+          count: 1,
+          price: null,
+          note: null,
+          sold: null,
+          flags: [],
+        },
       ],
       consignAt: '2026-12-15T03:00:00.000Z',
       sources: ['来源'],
@@ -222,14 +273,23 @@ async function waitFor(predicate, attempts = 200) {
   assert.fail('等待条件超时')
 }
 
-test('导出 OnlineError 与七个 live 方法', () => {
+test('导出 OnlineError 与八个 live 方法', () => {
   const error = new OnlineError('invalid', '参数不正确')
   assert.equal(error instanceof Error, true)
   assert.equal(error.name, 'OnlineError')
   assert.equal(error.kind, 'invalid')
   assert.equal(error.message, '参数不正确')
   const { gateway } = setup()
-  for (const method of ['overview', 'market', 'shops', 'consign', 'blueprints', 'blueprint', 'planet']) {
+  for (const method of [
+    'overview',
+    'market',
+    'shops',
+    'shopList',
+    'consign',
+    'blueprints',
+    'blueprint',
+    'planet',
+  ]) {
     assert.equal(typeof gateway[method], 'function')
   }
 })
@@ -243,6 +303,75 @@ test('overview 返回归一化数据与统一 meta，并记录 fetch.ok', async 
     crops: ['苹果', '粉月季'],
     cropNote: '市场说明',
     activePlanets: 1182,
+    cropDetails: [
+      {
+        name: '苹果',
+        catalogId: 'xinggu:3',
+        icon: null,
+        price: 12,
+        planetCount: 1,
+        quoteCount: 2,
+      },
+      {
+        name: '粉月季',
+        catalogId: 'xinggu:2',
+        icon: null,
+        price: null,
+        planetCount: 2,
+        quoteCount: 0,
+      },
+    ],
+    hotItems: [
+      {
+        onlineItemId: 1003,
+        catalogId: 'xinggu:3',
+        title: '苹果',
+        category: '植物',
+        subcategory: '作物',
+        icon: null,
+        count: 5,
+      },
+      {
+        onlineItemId: 5882,
+        catalogId: 'xinggu:2',
+        title: '粉月季',
+        category: '植物',
+        subcategory: '花',
+        icon: null,
+        count: 3,
+      },
+      {
+        onlineItemId: 9999,
+        catalogId: null,
+        title: null,
+        category: null,
+        subcategory: null,
+        icon: null,
+        count: 1,
+      },
+    ],
+    consignItems: [
+      {
+        onlineItemId: 5882,
+        catalogId: 'xinggu:2',
+        title: '粉月季',
+        category: '植物',
+        subcategory: '花',
+        icon: null,
+        count: 5,
+        minPrice: 80,
+      },
+      {
+        onlineItemId: 4564,
+        catalogId: 'xinggu:1',
+        title: '板栗木陶瓷马桶',
+        category: '家具',
+        subcategory: '功能家具',
+        icon: null,
+        count: 2,
+        minPrice: 120,
+      },
+    ],
   })
   assert.deepEqual(result.meta, {
     source: ONLINE_SOURCE_LABEL,
@@ -649,17 +778,60 @@ test('shops 发送对应数字 id 并反查货架物品名称，保留未映射�
       code: 'S1CODE01',
       updatedAt: '2026-12-15T01:00:00.000Z',
       source: '来源A',
+      galaxy: 2,
       shelves: [
-        { onlineItemId: 5882, catalogId: 'xinggu:2', title: '粉月季', category: '植物' },
-        { onlineItemId: 8888, catalogId: null, title: null, category: null },
-        { onlineItemId: 1003, catalogId: 'xinggu:3', title: '苹果', category: '植物' },
+        {
+          onlineItemId: 5882,
+          catalogId: 'xinggu:2',
+          title: '粉月季',
+          category: '植物',
+          subcategory: '花',
+          icon: null,
+        },
+        {
+          onlineItemId: 8888,
+          catalogId: null,
+          title: null,
+          category: null,
+          subcategory: null,
+          icon: null,
+        },
+        {
+          onlineItemId: 1003,
+          catalogId: 'xinggu:3',
+          title: '苹果',
+          category: '植物',
+          subcategory: '作物',
+          icon: null,
+        },
+      ],
+      seeds: [
+        {
+          onlineItemId: 1003,
+          catalogId: 'xinggu:3',
+          title: '苹果',
+          category: '植物',
+          subcategory: '作物',
+          icon: null,
+        },
       ],
     },
     {
       code: 'S2CODE02',
       updatedAt: null,
       source: null,
-      shelves: [{ onlineItemId: 9999, catalogId: null, title: null, category: null }],
+      galaxy: null,
+      shelves: [
+        {
+          onlineItemId: 9999,
+          catalogId: null,
+          title: null,
+          category: null,
+          subcategory: null,
+          icon: null,
+        },
+      ],
+      seeds: [],
     },
   ])
   assert.deepEqual(log.events('online.gateway.fetch.ok')[0].fields, {
@@ -695,6 +867,51 @@ test('shops 不同物品缓存隔离，失败不借用其它物品缓存', async
     (error) => error instanceof OnlineError && error.kind === 'unavailable',
   )
   assert.equal(source.count('fetchShops'), 2)
+})
+
+test('shopList 按页拉取商店列表并写入页码日志', async () => {
+  const { gateway, source, log } = setup()
+  const first = await gateway.shopList()
+  assert.deepEqual(source.calls[0], {
+    method: 'fetchShopList',
+    args: [{ page: 1, limit: 18 }],
+  })
+  assert.equal(first.data.page, 1)
+  assert.equal(first.data.hasMore, false)
+  assert.deepEqual(first.data.stores[0], {
+    code: 'LIST01',
+    updatedAt: '2026-12-15T01:00:00.000Z',
+    source: '来源L',
+    galaxy: 1,
+    shelves: [
+      {
+        onlineItemId: 5882,
+        catalogId: 'xinggu:2',
+        title: '粉月季',
+        category: '植物',
+        subcategory: '花',
+        icon: null,
+      },
+    ],
+    seeds: [],
+  })
+  assert.deepEqual(log.events('online.gateway.fetch.ok')[0].fields, {
+    resource: 'shops',
+    page: 1,
+    ms: 0,
+  })
+
+  const second = await gateway.shopList({ page: 2 })
+  assert.deepEqual(source.calls[1], {
+    method: 'fetchShopList',
+    args: [{ page: 2, limit: 18 }],
+  })
+  assert.equal(second.data.page, 2)
+  assert.equal(second.data.stores[0].code, 'LIST02')
+
+  const cached = await gateway.shopList()
+  assert.equal(source.count('fetchShopList'), 2)
+  assert.equal(cached.data.stores[0].code, 'LIST01')
 })
 
 test('shops/consign 参数校验与未知/未映射错误', async () => {
@@ -763,18 +980,53 @@ test('反向映射命中图鉴中不存在的条目时 catalogId 归空而不是
   const { gateway } = setup({ handlers })
   const shops = await gateway.shops('xinggu:1')
   assert.deepEqual(shops.data.stores[0].shelves, [
-    { onlineItemId: 9999, catalogId: null, title: null, category: null },
+    {
+      onlineItemId: 9999,
+      catalogId: null,
+      title: null,
+      category: null,
+      subcategory: null,
+      icon: null,
+    },
   ])
   const consign = await gateway.consign('xinggu:1')
   assert.deepEqual(consign.data.listings[0].entries, [
-    { onlineItemId: 9999, catalogId: null, title: null, price: 5, flags: [] },
+    {
+      onlineItemId: 9999,
+      catalogId: null,
+      title: null,
+      category: null,
+      subcategory: null,
+      icon: null,
+      count: null,
+      price: 5,
+      note: null,
+      sold: null,
+      flags: [],
+    },
   ])
   const planet = await gateway.planet('ABCD1234')
   assert.deepEqual(planet.data.planet.shelves, [
-    { onlineItemId: 9999, catalogId: null, title: null, category: null },
+    {
+      onlineItemId: 9999,
+      catalogId: null,
+      title: null,
+      category: null,
+      subcategory: null,
+      icon: null,
+    },
   ])
   assert.deepEqual(planet.data.planet.consign, [
-    { onlineItemId: 9999, price: 5, flags: [], catalogId: null, title: null, category: null },
+    {
+      onlineItemId: 9999,
+      price: 5,
+      flags: [],
+      catalogId: null,
+      title: null,
+      category: null,
+      subcategory: null,
+      icon: null,
+    },
   ])
 })
 
@@ -790,9 +1042,45 @@ test('consign 发送对应数字 id 并反查同店寄售条目标题', async ()
       source: '来源B',
       price: 120,
       entries: [
-        { onlineItemId: 4564, catalogId: 'xinggu:1', title: '板栗木陶瓷马桶', price: 120, flags: ['最低价'] },
-        { onlineItemId: 5882, catalogId: 'xinggu:2', title: '粉月季', price: 80, flags: [] },
-        { onlineItemId: 8888, catalogId: null, title: null, price: null, flags: ['新上架'] },
+        {
+          onlineItemId: 4564,
+          catalogId: 'xinggu:1',
+          title: '板栗木陶瓷马桶',
+          category: '家具',
+          subcategory: '功能家具',
+          icon: null,
+          count: 2,
+          price: 120,
+          note: null,
+          sold: null,
+          flags: ['最低价'],
+        },
+        {
+          onlineItemId: 5882,
+          catalogId: 'xinggu:2',
+          title: '粉月季',
+          category: '植物',
+          subcategory: '花',
+          icon: null,
+          count: 1,
+          price: 80,
+          note: null,
+          sold: null,
+          flags: [],
+        },
+        {
+          onlineItemId: 8888,
+          catalogId: null,
+          title: null,
+          category: null,
+          subcategory: null,
+          icon: null,
+          count: 3,
+          price: null,
+          note: '新上架',
+          sold: null,
+          flags: [],
+        },
       ],
     },
   ])
@@ -977,20 +1265,60 @@ test('planet 归一化星空码、反查货架/种子/寄售条目名称', async
     galaxyId: 'G1',
     prices: [{ crop: '苹果', price: 12, updatedAt: '2026-12-15T04:00:00.000Z', source: '来源' }],
     shelves: [
-      { onlineItemId: 5882, catalogId: 'xinggu:2', title: '粉月季', category: '植物' },
-      { onlineItemId: 8888, catalogId: null, title: null, category: null },
+      {
+        onlineItemId: 5882,
+        catalogId: 'xinggu:2',
+        title: '粉月季',
+        category: '植物',
+        subcategory: '花',
+        icon: null,
+      },
+      {
+        onlineItemId: 8888,
+        catalogId: null,
+        title: null,
+        category: null,
+        subcategory: null,
+        icon: null,
+      },
     ],
-    seeds: [{ onlineItemId: 1003, catalogId: 'xinggu:3', title: '苹果', category: '植物' }],
+    seeds: [
+      {
+        onlineItemId: 1003,
+        catalogId: 'xinggu:3',
+        title: '苹果',
+        category: '植物',
+        subcategory: '作物',
+        icon: null,
+      },
+    ],
     consign: [
       {
         onlineItemId: 4564,
+        count: 2,
         price: 99,
+        note: null,
+        sold: null,
         flags: ['新'],
         catalogId: 'xinggu:1',
         title: '板栗木陶瓷马桶',
         category: '家具',
+        subcategory: '功能家具',
+        icon: null,
       },
-      { onlineItemId: 9999, price: null, flags: [], catalogId: null, title: null, category: null },
+      {
+        onlineItemId: 9999,
+        count: 1,
+        price: null,
+        note: null,
+        sold: null,
+        flags: [],
+        catalogId: null,
+        title: null,
+        category: null,
+        subcategory: null,
+        icon: null,
+      },
     ],
     consignAt: '2026-12-15T03:00:00.000Z',
     sources: ['来源'],

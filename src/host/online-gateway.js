@@ -15,6 +15,8 @@ import { log as hostLog } from './log.js'
 const DEFAULT_TTL_MS = 45000
 const DEFAULT_MAX_CONCURRENT = 4
 const REGION = 'cn'
+const SHOP_PAGE_SIZE = 18
+const HOT_ITEMS_LIMIT = 12
 
 const SOURCE_ERROR_MESSAGES = Object.freeze({
   timeout: '星布终端响应超时，请稍后重试',
@@ -334,50 +336,76 @@ export function createOnlineGateway({
     const raw =
       typeof itemMap?.toCatalogItem === 'function' ? itemMap.toCatalogItem(onlineItemId) : null
     const catalogId = typeof raw === 'string' && raw !== '' ? raw : null
-    if (catalogId === null) return { catalogId: null, title: null, category: null }
-    const entry = findEntry(catalog, catalogId)
-    if (!entry) return { catalogId: null, title: null, category: null }
+    const entry = catalogId === null ? null : findEntry(catalog, catalogId)
+    if (!entry) {
+      const fallbackTitle =
+        typeof itemMap?.toOnlineName === 'function' ? itemMap.toOnlineName(onlineItemId) : null
+      return {
+        catalogId: null,
+        title: typeof fallbackTitle === 'string' ? fallbackTitle : null,
+        category: null,
+        subcategory: null,
+        icon: null,
+      }
+    }
     return {
       catalogId: entry.id,
       title: typeof entry.name === 'string' ? entry.name : null,
       category: typeof entry.category === 'string' ? entry.category : null,
+      subcategory: typeof entry.subcategory === 'string' ? entry.subcategory : null,
+      icon: typeof entry.icon === 'string' && entry.icon !== '' ? entry.icon : null,
+    }
+  }
+
+  function flattenIds(value) {
+    const ids = []
+    for (const entry of Array.isArray(value) ? value : []) {
+      if (Array.isArray(entry)) {
+        for (const nested of entry) {
+          if (typeof nested === 'number' && Number.isFinite(nested)) ids.push(nested)
+        }
+      } else if (typeof entry === 'number' && Number.isFinite(entry)) {
+        ids.push(entry)
+      }
+    }
+    return ids
+  }
+
+  function mapItemRef(onlineItemId, catalog) {
+    const reverse = reverseLookup(onlineItemId, catalog)
+    return {
+      onlineItemId,
+      catalogId: reverse.catalogId,
+      title: reverse.title,
+      category: reverse.category,
+      subcategory: reverse.subcategory,
+      icon: reverse.icon,
     }
   }
 
   function mapStore(store, catalog) {
-    const ids = []
-    for (const group of Array.isArray(store?.shelves) ? store.shelves : []) {
-      if (Array.isArray(group)) {
-        for (const onlineItemId of group) ids.push(onlineItemId)
-      } else if (typeof group === 'number' && Number.isFinite(group)) {
-        ids.push(group)
-      }
-    }
     return {
       code: typeof store?.code === 'string' ? store.code : '',
       updatedAt: store?.updatedAt ?? null,
       source: store?.source ?? null,
-      shelves: ids.map((onlineItemId) => {
-        const reverse = reverseLookup(onlineItemId, catalog)
-        return {
-          onlineItemId,
-          catalogId: reverse.catalogId,
-          title: reverse.title,
-          category: reverse.category,
-        }
-      }),
+      galaxy: store?.galaxy ?? null,
+      shelves: flattenIds(store?.shelves).map((onlineItemId) =>
+        mapItemRef(onlineItemId, catalog),
+      ),
+      seeds: flattenIds(store?.seeds).map((onlineItemId) => mapItemRef(onlineItemId, catalog)),
     }
   }
 
   function mapListing(listing, catalog) {
     const entries = (Array.isArray(listing?.entries) ? listing.entries : []).map((entry) => {
       const onlineItemId = entry?.onlineItemId
-      const reverse = reverseLookup(onlineItemId, catalog)
+      const ref = mapItemRef(onlineItemId, catalog)
       return {
-        onlineItemId,
-        catalogId: reverse.catalogId,
-        title: reverse.title,
+        ...ref,
+        count: entry?.count ?? null,
         price: entry?.price ?? null,
+        note: entry?.note ?? null,
+        sold: entry?.sold ?? null,
         flags: Array.isArray(entry?.flags) ? entry.flags.slice() : [],
       }
     })
@@ -391,21 +419,73 @@ export function createOnlineGateway({
   }
 
   function attachPlanetItems(raw, catalog) {
-    const attach = (entry) => {
-      const reverse = reverseLookup(entry?.onlineItemId, catalog)
-      return {
-        ...entry,
-        catalogId: reverse.catalogId,
-        title: reverse.title,
-        category: reverse.category,
-      }
-    }
+    const attach = (entry) => ({
+      ...entry,
+      ...mapItemRef(entry?.onlineItemId, catalog),
+    })
     return {
       ...raw,
       shelves: Array.isArray(raw.shelves) ? raw.shelves.map(attach) : [],
       seeds: Array.isArray(raw.seeds) ? raw.seeds.map(attach) : [],
       consign: Array.isArray(raw.consign) ? raw.consign.map(attach) : [],
     }
+  }
+
+  function findCatalogEntryByName(catalog, name) {
+    const items = Array.isArray(catalog?.items) ? catalog.items : []
+    const matches = items.filter((entry) => entry && entry.name === name)
+    if (matches.length === 0) return null
+    return (
+      matches.find((entry) => entry.category === '植物' && entry.subcategory === '作物') ??
+      matches[0]
+    )
+  }
+
+  function buildCropDetails(boot, catalog) {
+    return boot.crops.map((crop) => {
+      const entry = findCatalogEntryByName(catalog, crop)
+      const summary = boot.marketSummary?.[crop]
+      return {
+        name: crop,
+        catalogId: entry?.id ?? null,
+        icon: typeof entry?.icon === 'string' && entry.icon !== '' ? entry.icon : null,
+        price: summary?.price ?? null,
+        planetCount: summary?.planetCount ?? null,
+        quoteCount: summary?.quoteCount ?? null,
+      }
+    })
+  }
+
+  function buildHotItems(boot, catalog) {
+    const counts = new Map()
+    for (const list of [boot.shopCounts, boot.seedCounts, boot.specialCounts]) {
+      for (const item of Array.isArray(list) ? list : []) {
+        if (!Number.isFinite(item?.onlineItemId) || !Number.isFinite(item?.count)) continue
+        counts.set(item.onlineItemId, (counts.get(item.onlineItemId) ?? 0) + item.count)
+      }
+    }
+    return [...counts.entries()]
+      .sort((left, right) => right[1] - left[1] || left[0] - right[0])
+      .slice(0, HOT_ITEMS_LIMIT)
+      .map(([onlineItemId, count]) => ({
+        ...mapItemRef(onlineItemId, catalog),
+        count,
+      }))
+  }
+
+  function buildConsignItems(boot, catalog) {
+    return (Array.isArray(boot.consignCounts) ? boot.consignCounts : [])
+      .map((item) => ({
+        ...mapItemRef(item.onlineItemId, catalog),
+        count: item.planetCount,
+        minPrice: item.minPrice,
+      }))
+      .sort(
+        (left, right) =>
+          right.count - left.count ||
+          left.minPrice - right.minPrice ||
+          left.onlineItemId - right.onlineItemId,
+      )
   }
 
   async function overview(options = {}) {
@@ -415,14 +495,25 @@ export function createOnlineGateway({
       refresh: readRefresh(options),
       run: async () => {
         const boot = await withSlot(() => source.fetchBoot())
+        const warnings = []
+        let catalog = null
+        try {
+          catalog = await loadCatalog()
+        } catch {
+          warnings.push('图鉴快照暂不可用，物品图标与名称可能缺失')
+          log?.warn?.('online.gateway.warn', { resource: 'overview', warning: warnings[0] })
+        }
         return {
           data: {
             gameDay: boot.gameDay,
             crops: boot.crops,
             cropNote: boot.cropNote,
             activePlanets: boot.activePlanets,
+            cropDetails: buildCropDetails(boot, catalog),
+            hotItems: buildHotItems(boot, catalog),
+            consignItems: buildConsignItems(boot, catalog),
           },
-          warnings: [],
+          warnings,
         }
       },
     })
@@ -490,6 +581,35 @@ export function createOnlineGateway({
         return {
           data: { item: requestItemShape(entry, onlineItemId), stores },
           warnings: [],
+        }
+      },
+    })
+  }
+
+  async function shopList(options = {}) {
+    const refresh = readRefresh(options)
+    const page = normalizePage(options.page)
+    return liveCall({
+      resource: 'shops',
+      page,
+      key: makeKey('shops', 'list', page),
+      refresh,
+      run: async () => {
+        const warnings = []
+        let catalog = null
+        try {
+          catalog = await loadCatalog()
+        } catch {
+          warnings.push('图鉴快照暂不可用，物品图标与名称可能缺失')
+          log?.warn?.('online.gateway.warn', { resource: 'shops', warning: warnings[0] })
+        }
+        const rows = await withSlot(() =>
+          source.fetchShopList({ page, limit: SHOP_PAGE_SIZE }),
+        )
+        const stores = (Array.isArray(rows) ? rows : []).map((store) => mapStore(store, catalog))
+        return {
+          data: { stores, page, hasMore: stores.length >= SHOP_PAGE_SIZE },
+          warnings,
         }
       },
     })
@@ -578,5 +698,5 @@ export function createOnlineGateway({
     })
   }
 
-  return { overview, market, shops, consign, blueprints, blueprint, planet }
+  return { overview, market, shops, shopList, consign, blueprints, blueprint, planet }
 }

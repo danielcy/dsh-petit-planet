@@ -82,7 +82,7 @@ function createLog() {
 
 function createFakeGateway(overrides = {}) {
   const calls = []
-  const names = ['overview', 'market', 'shops', 'consign', 'blueprints', 'blueprint', 'planet']
+  const names = ['overview', 'market', 'shops', 'shopList', 'consign', 'blueprints', 'blueprint', 'planet']
   const gateway = Object.fromEntries(
     names.map((name) => [
       name,
@@ -272,15 +272,41 @@ test('market rejects missing crop and does not call the gateway', async () => {
   )
 })
 
-test('shops returns item/stores/meta and validates item', async () => {
+test('shops returns item/stores/meta, supports list mode and validates item/page', async () => {
   const env = setup({ gatewayOverrides: { shops: () => ({ data: SHOPS_DATA, meta: META }) } })
   const res = await call(env.router, 'shops', 'item=%20xinggu%3A1166%20&refresh=0')
   assert.equal(res.status, 200)
   assert.deepEqual(res.body, { ok: true, item: ITEM, stores: STORES, meta: META })
   assert.deepEqual(env.gatewayCalls, [{ name: 'shops', args: ['xinggu:1166', {}] }])
 
+  const listEnv = setup({
+    gatewayOverrides: {
+      shopList: () => ({ data: { stores: STORES, page: 2, hasMore: true }, meta: META }),
+    },
+  })
+  const list = await call(listEnv.router, 'shops', 'page=2')
+  assert.equal(list.status, 200)
+  assert.deepEqual(list.body, {
+    ok: true,
+    item: null,
+    stores: STORES,
+    page: 2,
+    hasMore: true,
+    meta: META,
+  })
+  assert.deepEqual(listEnv.gatewayCalls, [{ name: 'shopList', args: [{ page: 2 }] }])
+
+  const defaultList = setup({
+    gatewayOverrides: {
+      shopList: () => ({ data: { stores: STORES, page: 1, hasMore: false }, meta: META }),
+    },
+  })
+  const listDefault = await call(defaultList.router, 'shops', '')
+  assert.equal(listDefault.status, 200)
+  assert.deepEqual(defaultList.gatewayCalls, [{ name: 'shopList', args: [{ page: 1 }] }])
+
   const bad = setup()
-  for (const query of ['', 'item=', 'item=%20%20']) {
+  for (const query of ['item=', 'item=%20%20']) {
     const rejected = await call(bad.router, 'shops', query)
     assert.equal(rejected.status, 400)
     assert.deepEqual(rejected.body, { ok: false, error: { kind: 'invalid', message: '缺少物品编号' } })
@@ -290,6 +316,20 @@ test('shops returns item/stores/meta and validates item', async () => {
     bad.logger
       .events('online.api.invalid')
       .every((entry) => entry.fields.route === 'shops' && entry.fields.field === 'item'),
+  )
+
+  const badPage = setup()
+  for (const query of ['page=0', 'page=-1', 'page=abc', 'page=1.5', 'page=']) {
+    const rejected = await call(badPage.router, 'shops', query)
+    assert.equal(rejected.status, 400)
+    assert.equal(rejected.body.ok, false)
+    assert.equal(rejected.body.error.kind, 'invalid')
+  }
+  assert.equal(badPage.gatewayCalls.length, 0)
+  assert.ok(
+    badPage.logger
+      .events('online.api.invalid')
+      .every((entry) => entry.fields.route === 'shops' && entry.fields.field === 'page'),
   )
 })
 

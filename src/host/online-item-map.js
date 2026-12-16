@@ -38,6 +38,9 @@ function validatePayload(payload) {
   if (payload.version !== 1) return 'invalid-structure: unsupported version'
   if (!isPlainObject(payload.items)) return 'invalid-structure: items is not an object'
   if (!isPlainObject(payload.reverse)) return 'invalid-structure: reverse is not an object'
+  if (payload.names !== undefined && payload.names !== null && !isPlainObject(payload.names)) {
+    return 'invalid-structure: names is not an object'
+  }
   return null
 }
 
@@ -57,6 +60,8 @@ export function createOnlineItemMap({ filePath, log = hostLog } = {}) {
   let items = null
   /** @type {Map<string, string> | null} */
   let reverse = null
+  /** @type {Map<string, string> | null} */
+  let names = null
   let meta = EMPTY_META()
 
   function fail(reason) {
@@ -98,9 +103,16 @@ export function createOnlineItemMap({ filePath, log = hostLog } = {}) {
       for (const [onlineId, catalogId] of Object.entries(payload.reverse)) {
         if (typeof catalogId === 'string' && catalogId !== '') nextReverse.set(onlineId, catalogId)
       }
+      const nextNames = new Map()
+      if (isPlainObject(payload.names)) {
+        for (const [onlineId, title] of Object.entries(payload.names)) {
+          if (typeof title === 'string' && title.trim() !== '') nextNames.set(onlineId, title)
+        }
+      }
       const counts = isPlainObject(payload.counts) ? payload.counts : {}
       items = nextItems
       reverse = nextReverse
+      names = nextNames
       meta = {
         generatedAt: typeof payload.generatedAt === 'string' ? payload.generatedAt : null,
         snapshotAt: typeof payload.snapshotAt === 'string' ? payload.snapshotAt : null,
@@ -136,6 +148,13 @@ export function createOnlineItemMap({ filePath, log = hostLog } = {}) {
       const value = reverse.get(String(onlineId))
       return typeof value === 'string' ? value : null
     },
+    /** @param {unknown} onlineId @returns {string | null} */
+    toOnlineName(onlineId) {
+      ensureLoaded()
+      if (!names || onlineId === null || onlineId === undefined) return null
+      const value = names.get(String(onlineId))
+      return typeof value === 'string' ? value : null
+    },
     /** @returns {{generatedAt: string|null, snapshotAt: string|null, source: string|null, counts: {matched:number, unmatched:number, ambiguous:number}}} */
     mappingMeta() {
       ensureLoaded()
@@ -159,6 +178,11 @@ export function toOnlineId(catalogId) {
 /** @param {unknown} onlineId @returns {string | null} */
 export function toCatalogItem(onlineId) {
   return defaultMap.toCatalogItem(onlineId)
+}
+
+/** @param {unknown} onlineId @returns {string | null} */
+export function toOnlineName(onlineId) {
+  return defaultMap.toOnlineName(onlineId)
 }
 
 export function mappingMeta() {

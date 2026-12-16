@@ -2055,6 +2055,269 @@ test('SSR 心愿详情：逐项展示星空码、寄售价格、更新时间与�
 })
 
 // ---------------------------------------------------------------------------
+// Market / shop / consignment directories (2026-12 redesign)
+// ---------------------------------------------------------------------------
+
+test('联机：item/clear 清空选中物品并重置商店/寄售状态', () => {
+  let state = initialOnlineState()
+  state = reduceOnlineView(state, { type: 'item/select', item: itemFurniture })
+  state = reduceOnlineView(state, { type: 'shops/start', item: itemFurniture })
+  state = reduceOnlineView(state, { type: 'shops/success', data: shopsData })
+  state = reduceOnlineView(state, { type: 'consign/start', item: itemFurniture })
+  state = reduceOnlineView(state, { type: 'consign/success', data: consignData })
+  state = reduceOnlineView(state, { type: 'copy/result', ok: true })
+
+  state = reduceOnlineView(state, { type: 'item/clear' })
+  assert.equal(state.selectedItem, null)
+  assert.equal(state.shops.status, 'idle')
+  assert.equal(state.shops.data, null)
+  assert.equal(state.consign.status, 'idle')
+  assert.equal(state.consign.data, null)
+  assert.equal(state.copyFeedback, null)
+  assert.equal(state.section, 'shops', '清空物品不应切换当前板块')
+})
+
+test('SSR 菜市：作物图标、参考价与收购概况', () => {
+  const overview = {
+    ...overviewData,
+    cropDetails: [
+      {
+        name: '粉月季',
+        catalogId: 'xinggu:50201',
+        icon: 'https://xbgd.pid.im/assets/standalone/54355.png',
+        price: 120,
+        planetCount: 12,
+        quoteCount: 34,
+      },
+      {
+        name: '月见草',
+        catalogId: 'xinggu:50202',
+        icon: null,
+        price: null,
+        planetCount: 0,
+        quoteCount: 0,
+      },
+    ],
+  }
+  const state = initialOnlineState({
+    section: 'market',
+    marketCrop: '粉月季',
+    overview: load(overview),
+    market: { 粉月季: load(marketData) },
+  })
+  const market = sliceBetween(
+    markupOnly(render({ active: true, initialState: state })),
+    'data-online-panel="market"',
+    '</section>',
+  )
+  assert.ok(market.includes('data-online-market-summary="true"'))
+  assert.ok(market.includes('https://xbgd.pid.im/assets/standalone/54355.png'))
+  assert.ok(market.includes('120 碎钱'))
+  assert.ok(market.includes('12 个星球 · 34 条报价'))
+  assert.ok(market.includes('今日参考价'))
+  // 第二项没有图标：回退到作物名首字。
+  assert.ok(market.includes('pp-online-icon-fallback'))
+})
+
+test('SSR 格连商店：初始商店列表、热门物品与分页', () => {
+  const listStores = [
+    {
+      code: 'SHOP1111',
+      updatedAt: '2026-12-15T13:00:00.000Z',
+      source: 'xbgdtool',
+      galaxy: 3,
+      shelves: [
+        {
+          onlineItemId: 4564,
+          catalogId: 'xinggu:1166',
+          title: '板栗木陶瓷马桶',
+          category: '家具',
+          icon: 'https://xbgd.pid.im/assets/standalone/25221.png',
+        },
+      ],
+      seeds: [
+        {
+          onlineItemId: 5882,
+          catalogId: 'xinggu:50201',
+          title: '粉月季',
+          category: '植物',
+        },
+      ],
+    },
+    {
+      code: 'SHOP2222',
+      updatedAt: '2026-12-15T13:05:00.000Z',
+      source: 'xbgdtool',
+      galaxy: 1,
+      shelves: [],
+      seeds: [],
+    },
+  ]
+  const overview = {
+    ...overviewData,
+    hotItems: [
+      {
+        onlineItemId: 4564,
+        catalogId: 'xinggu:1166',
+        title: '板栗木陶瓷马桶',
+        category: '家具',
+        icon: 'https://xbgd.pid.im/assets/standalone/25221.png',
+        count: 8,
+      },
+      {
+        onlineItemId: 3776,
+        catalogId: null,
+        title: '印花小圆凳',
+        category: '家具',
+        count: 3,
+      },
+    ],
+  }
+  const state = initialOnlineState({ section: 'shops', overview: load(overview) })
+  const panel = sliceBetween(
+    markupOnly(
+      render({
+        active: true,
+        initialState: state,
+        initialShopList: {
+          status: 'ready',
+          stores: listStores,
+          page: 1,
+          hasMore: true,
+          meta: META,
+          error: null,
+          loadedAt: 1_700_000_000_000,
+        },
+      }),
+    ),
+    'data-online-panel="shops"',
+    '</section>',
+  )
+  assert.ok(panel.includes('data-online-shop-directory="true"'))
+  assert.ok(panel.includes('data-online-hot-items="true"'))
+  assert.match(panel, /data-online-hot-item="xinggu:1166"/)
+  assert.match(panel, /data-online-hot-item="3776"[^>]*disabled/)
+  assert.ok(panel.includes('8 家'))
+  assert.ok(panel.includes('data-online-hot-items'))
+  assert.ok(panel.includes('data-online-shop-list-summary="true"'))
+  assert.ok(panel.includes('已展示 <strong>2</strong> 家星球商店'))
+  assert.ok(panel.includes('data-online-store="SHOP1111"'))
+  assert.ok(panel.includes('data-online-store="SHOP2222"'))
+  assert.ok(panel.includes('data-online-store-code="SHOP2222"'))
+  assert.ok(panel.includes('https://xbgd.pid.im/assets/standalone/25221.png'))
+  assert.ok(panel.includes('星系 3'))
+  assert.ok(panel.includes('pp-online-seed'))
+  assert.ok(panel.includes('粉月季'))
+  assert.ok(panel.includes('data-online-shop-more="true"'))
+  assert.ok(panel.includes('还有更多'))
+
+  const stalePanel = sliceBetween(
+    markupOnly(
+      render({
+        active: true,
+        initialState: state,
+        initialShopList: {
+          status: 'stale',
+          stores: listStores,
+          page: 1,
+          hasMore: false,
+          meta: META,
+          error: { kind: 'timeout', message: '请求超时' },
+          loadedAt: 1_700_000_000_000,
+        },
+      }),
+    ),
+    'data-online-panel="shops"',
+    '</section>',
+  )
+  assert.ok(stalePanel.includes('data-online-stale="true"'))
+  assert.ok(stalePanel.includes('格连商店列表可能已过期'))
+  assert.ok(stalePanel.includes('data-online-store="SHOP1111"'))
+  assert.equal(stalePanel.includes('data-online-shop-more="true"'), false)
+
+  const emptyPanel = sliceBetween(
+    markupOnly(
+      render({
+        active: true,
+        initialState: state,
+        initialShopList: {
+          status: 'ready',
+          stores: [],
+          page: 1,
+          hasMore: false,
+          meta: META,
+          error: null,
+          loadedAt: 1_700_000_000_000,
+        },
+      }),
+    ),
+    'data-online-panel="shops"',
+    '</section>',
+  )
+  assert.ok(emptyPanel.includes('暂无格连商店记录'))
+})
+
+test('SSR 寄售：初始物品目录、最低价摘要与未映射禁用', () => {
+  const overview = {
+    ...overviewData,
+    consignItems: [
+      {
+        onlineItemId: 4564,
+        catalogId: 'xinggu:1166',
+        title: '板栗木陶瓷马桶',
+        category: '家具',
+        subcategory: '卫浴',
+        icon: 'https://xbgd.pid.im/assets/standalone/25221.png',
+        count: 5,
+        minPrice: 266,
+      },
+      {
+        onlineItemId: 3776,
+        catalogId: 'xinggu:1520',
+        title: '印花小圆凳',
+        category: '家具',
+        subcategory: '卫浴',
+        count: 2,
+        minPrice: 0,
+      },
+      {
+        onlineItemId: 5847,
+        catalogId: null,
+        title: '大花马齿苋',
+        category: '植物',
+        subcategory: '花卉',
+        count: 1,
+        minPrice: 10,
+      },
+    ],
+  }
+  const state = initialOnlineState({ section: 'consign', overview: load(overview) })
+  const panel = sliceBetween(
+    markupOnly(render({ active: true, initialState: state })),
+    'data-online-panel="consign"',
+    '</section>',
+  )
+  assert.ok(panel.includes('data-online-consign-directory="true"'))
+  assert.ok(panel.includes('data-online-consign-summary="true"'))
+  assert.ok(panel.includes('种物品在寄售'))
+  assert.ok(panel.includes('累计'))
+  assert.ok(panel.includes('266'))
+  assert.ok(panel.includes('碎钱起'))
+  assert.ok(panel.includes('按热度'))
+  assert.ok(panel.includes('按低价'))
+  assert.match(panel, /data-online-consign-sort="hot"[^>]*data-active="true"/)
+  assert.match(panel, /data-online-consign-item="xinggu:1166"/)
+  assert.match(panel, /data-online-consign-item="xinggu:1520"/)
+  assert.match(panel, /data-online-consign-item="5847"[^>]*disabled/)
+  assert.ok(panel.includes('价格未知'))
+  assert.ok(panel.includes('暂无联机数据'))
+  assert.ok(panel.includes('data-online-consign-category="all"'))
+  assert.ok(panel.includes('data-online-consign-category="卫浴"'))
+  assert.ok(panel.includes('data-online-consign-category="花卉"'))
+  assert.ok(panel.includes('大花马齿苋'))
+})
+
+// ---------------------------------------------------------------------------
 // 45s client cache with injected fake clock / fetch
 // ---------------------------------------------------------------------------
 

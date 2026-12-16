@@ -101,7 +101,54 @@ function normalizeBoot(data) {
     crops: config.market.crops.slice(),
     cropNote: config.market.note,
     activePlanets: summary.n,
+    marketSummary: normalizeCropSummary(summary.m),
+    shopCounts: normalizeItemCounts(summary.s),
+    seedCounts: normalizeItemCounts(summary.e),
+    consignCounts: normalizeConsignCounts(summary.c),
+    specialCounts: normalizeItemCounts(summary.f),
   }
+}
+
+function normalizeCropSummary(value) {
+  if (value === undefined || value === null) return {}
+  if (!isPlainObject(value)) bad()
+  const output = {}
+  for (const [crop, row] of Object.entries(value)) {
+    if (crop.trim() === '' || !Array.isArray(row) || row.length < 2) bad()
+    output[crop] = {
+      price: optionalNumber(row[0]),
+      planetCount: requireNumber(row[1]),
+      quoteCount: row.length > 2 ? requireNumber(row[2]) : 0,
+    }
+  }
+  return output
+}
+
+function normalizeItemCounts(value) {
+  if (value === undefined || value === null) return []
+  if (!Array.isArray(value) || value.length % 2 !== 0) bad()
+  const output = []
+  for (let index = 0; index < value.length; index += 2) {
+    output.push({
+      onlineItemId: requireNumber(value[index]),
+      count: requireNumber(value[index + 1]),
+    })
+  }
+  return output
+}
+
+function normalizeConsignCounts(value) {
+  if (value === undefined || value === null) return []
+  if (!Array.isArray(value) || value.length % 3 !== 0) bad()
+  const output = []
+  for (let index = 0; index < value.length; index += 3) {
+    output.push({
+      onlineItemId: requireNumber(value[index]),
+      planetCount: requireNumber(value[index + 1]),
+      minPrice: requireNumber(value[index + 2]),
+    })
+  }
+  return output
 }
 
 function buildPath(path, params = {}) {
@@ -158,20 +205,19 @@ function normalizeShops(data) {
     if (!Array.isArray(row)) bad()
     const code = requireString(row[0])
     if (!Array.isArray(row[1])) bad()
-    let second = []
+    let seeds = []
     if (row[2] !== undefined && row[2] !== null) {
       if (!Array.isArray(row[2])) bad()
-      second = row[2].filter(Number.isFinite)
+      seeds = row[2].filter(Number.isFinite)
     }
-    const first = row[1].filter(Number.isFinite)
-    const shelves = []
-    if (first.length > 0) shelves.push(first)
-    if (second.length > 0) shelves.push(second)
+    const shelves = row[1].filter(Number.isFinite)
     return {
       code,
       updatedAt: toIsoSeconds(row[3]),
       source: findLastString(row, 5),
+      galaxy: optionalNumber(row[4]),
       shelves,
+      seeds,
     }
   })
 }
@@ -366,8 +412,11 @@ function normalizeConsign(data, targetItemId) {
       if (!Array.isArray(entry)) bad()
       return {
         onlineItemId: requireNumber(entry[0]),
-        price: optionalNumber(entry[1]),
-        flags: readFlags(entry.slice(3)),
+        count: optionalNumber(entry[1]),
+        price: optionalNumber(entry[2]),
+        note: optionalString(entry[3]),
+        sold: optionalNumber(entry[4]),
+        flags: readFlags(entry.slice(5)),
       }
     })
     const ts = optionalNumber(row[2])
@@ -566,6 +615,12 @@ export function createOnlineSource({
     return finish(op, res.status, res.started, () => normalizeShops(res.data))
   }
 
+  async function fetchShopList({ page = 1, limit = 18 } = {}) {
+    const op = 'shops'
+    const res = await perform(op, buildPath(PATHS.shops, { n: limit, page }))
+    return finish(op, res.status, res.started, () => normalizeShops(res.data))
+  }
+
   async function fetchConsign(onlineItemId) {
     const op = 'consign'
     const item = normalizeItemId(onlineItemId, op)
@@ -635,6 +690,7 @@ export function createOnlineSource({
     fetchMarket,
     fetchMarketTops,
     fetchShops,
+    fetchShopList,
     fetchConsign,
     fetchBlueprints,
     fetchBlueprint,
