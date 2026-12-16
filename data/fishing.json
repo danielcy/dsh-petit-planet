@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-15T13:38:09.656Z",
+  "generatedAt": "2026-12-16T13:00:18.865Z",
   "note": "钓鱼大师攻略源数据：机制与操作来自 Ask Petit Planet / petitplanetrecipes / 雷電 / GameWith；渔场数字来自 TapTap 玩家对照实验；价格只用 petitplanetrecipes 中文站的基础价口径。",
   "sources": [
     {
@@ -142,7 +142,7 @@
       "fish": [
         {
           "name": "青鳉",
-          "water": "低地湖泊",
+          "water": "平原湖泊",
           "time": "全天",
           "season": "全年",
           "weather": "任意天气",
@@ -151,7 +151,7 @@
         },
         {
           "name": "一眉道人鱼",
-          "water": "低地湖泊",
+          "water": "平原湖泊",
           "time": "全天",
           "season": "全年",
           "weather": "任意天气",
@@ -160,7 +160,7 @@
         },
         {
           "name": "地图鱼",
-          "water": "低地湖泊",
+          "water": "平原湖泊",
           "time": "白天",
           "season": "全年",
           "weather": "任意天气",
@@ -214,7 +214,7 @@
       "fish": [
         {
           "name": "虹鳟",
-          "water": "高地湖泊",
+          "water": "山地湖泊",
           "time": "白天",
           "season": "全年",
           "weather": "任意天气",
@@ -223,7 +223,7 @@
         },
         {
           "name": "金鳟",
-          "water": "高地湖泊",
+          "water": "山地湖泊",
           "time": "全天",
           "season": "全年",
           "weather": "任意天气",
@@ -259,11 +259,11 @@
       "fish": [
         {
           "name": "黑鲔",
-          "water": "海洋",
+          "water": "近海",
           "time": "全天",
           "season": "全年",
           "weather": "任意天气",
-          "region": "沐雪季星屿特产",
+          "region": "沐雪季·禾夏H84区星屿特产",
           "quality": "金色"
         },
         {
@@ -277,7 +277,7 @@
         },
         {
           "name": "月亮鱼",
-          "water": "海洋",
+          "water": "近海",
           "time": "夜晚",
           "season": "全年",
           "weather": "任意天气",
@@ -414,15 +414,15 @@
       {
         "fish": "黑鲔",
         "price": 220,
-        "water": "海洋",
+        "water": "近海",
         "time": "全天",
         "season": "全年",
-        "region": "沐雪季星屿特产"
+        "region": "沐雪季·禾夏H84区星屿特产"
       },
       {
         "fish": "彩虹仙女龙鱼",
         "price": 206,
-        "water": "海洋",
+        "water": "近海",
         "time": "全天",
         "season": "冬季、春季",
         "region": "禾夏"
@@ -430,7 +430,7 @@
       {
         "fish": "鳇鱼",
         "price": 197,
-        "water": "低地湖泊",
+        "water": "平原湖泊",
         "time": "全天",
         "season": "冬季、春季",
         "region": "禾夏"
@@ -438,7 +438,7 @@
       {
         "fish": "青衣鱼",
         "price": 197,
-        "water": "海洋",
+        "water": "近海",
         "time": "全天",
         "season": "全年",
         "region": "全地区"
@@ -446,10 +446,10 @@
       {
         "fish": "金黄突额隆头鱼",
         "price": 192,
-        "water": "海洋",
+        "water": "近海",
         "time": "全天",
         "season": "全年",
-        "region": "沐雪季星屿特产"
+        "region": "沐雪季·禾夏H84区星屿特产"
       },
       {
         "fish": "黑斑狗鱼",
@@ -457,7 +457,7 @@
         "water": "河流",
         "time": "全天",
         "season": "全年",
-        "region": "沐雪季星屿特产"
+        "region": "沐雪季·禾夏H84区星屿特产"
       },
       {
         "fish": "红薄荷神仙鱼",
@@ -470,15 +470,15 @@
       {
         "fish": "黑斑条尾魟",
         "price": 190,
-        "water": "海洋",
+        "water": "近海",
         "time": "全天",
         "season": "全年",
-        "region": "沐雪季星屿特产"
+        "region": "沐雪季·禾夏H84区星屿特产"
       },
       {
         "fish": "月亮鱼",
         "price": 189,
-        "water": "海洋",
+        "water": "近海",
         "time": "夜晚",
         "season": "全年",
         "region": "全地区"
@@ -487,35 +487,35 @@
     "weatherFish": [
       {
         "fish": "箱鲀",
-        "water": "海洋",
+        "water": "近海",
         "time": "白天",
         "weather": "雨天",
         "season": "全年"
       },
       {
         "fish": "红钻吸鳅",
-        "water": "高地湖泊",
+        "water": "山地湖泊",
         "time": "夜晚",
         "weather": "雨天",
         "season": "全年"
       },
       {
         "fish": "鹿斑浅黄锦鲤",
-        "water": "高地湖泊",
+        "water": "山地湖泊",
         "time": "全天",
         "weather": "雨天",
         "season": "全年"
       },
       {
         "fish": "翻车鲀",
-        "water": "海洋",
+        "water": "近海",
         "time": "全天",
         "weather": "雪天",
         "season": "冬季"
       },
       {
         "fish": "鳕鱼",
-        "water": "海洋",
+        "water": "近海",
         "time": "全天",
         "weather": "雪天",
         "season": "冬季"

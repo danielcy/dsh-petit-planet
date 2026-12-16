@@ -8,7 +8,7 @@ import { log as hostLog } from './log.js'
 
 export const PLANET_WIKI_RAW_BASE = 'https://raw.githubusercontent.com/jesongit/planet_wiki/main/public/data/'
 export const PLANET_WIKI_USER_AGENT = 'dsh-petit-planet/0.1 (codex refresh)'
-const GAME_FILES = ['gardening.json', 'materials.json', 'meta.json']
+const GAME_FILES = ['gardening.json', 'materials.json', 'meta.json', 'codex.json']
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -111,8 +111,13 @@ export function createCodexGameDataSource({
   async function fetch() {
     log.info('codex.game.fetch.start', { baseUrl })
     try {
-      const [gardening, materials, meta] = await Promise.all(GAME_FILES.map((file) => requestJson(file)))
-      if (!validGardening(gardening) || typeof materials !== 'object' || materials === null || Array.isArray(materials)) {
+      const [gardening, materials, meta, codex] = await Promise.all(GAME_FILES.map((file) => requestJson(file)))
+      const validCodex = codex && typeof codex === 'object' && !Array.isArray(codex)
+      if (
+        !validGardening(gardening) ||
+        typeof materials !== 'object' || materials === null || Array.isArray(materials) ||
+        !validCodex
+      ) {
         throw new CodexGameDataSourceError('malformed', '游戏数据结构不符合预期')
       }
       const fetchedAt = new Date(now()).toISOString()
@@ -120,11 +125,13 @@ export function createCodexGameDataSource({
         crops: gardening.crops.length,
         chains: gardening.chains.length,
         materials: Object.keys(materials).length,
+        codex: Object.keys(codex).length,
       })
       return {
         gardening,
         materials,
         meta,
+        codex,
         fetchedAt,
         sourceUrl: baseUrl,
         sourceLabel: 'planet_wiki 游戏数据',

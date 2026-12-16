@@ -192,3 +192,11 @@ Feature-Slug: petit-planet-codex-completeness
 - 实现：图鉴来源解析、游戏 ID 与 fallback 解析、字段合并、三层数据存储与 ETag、BWIKI/游戏数据运行时来源、单飞刷新引擎（start/status/reset）、`planet_codex_refresh` 工具、图鉴价格与数据来源/覆盖状态展示、手动刷新脚本、全分类缺口盘点、联机物品映射重建（2843 匹配）。ADR 见 `docs/adr/0010-codex-bwiki-priority-and-local-overlay.md`。
 - 验证：`NODE_NO_WARNINGS=1 node --test test/*.test.mjs` → 587 pass / 0 fail；`node tools/build-catalog.mjs` 成功；`node tools/build-online-item-map.mjs` 成功；`node build.mjs` 成功；插件已通过与仓库 link 的方式重载。
 - 已知偏差：BWIKI `action=raw` 在本机网络会被 EdgeOne 拦截，条目原文改用 MediaWiki API 批量读取，成员清单仍从筛选页 HTML 解析；手动刷新脚本复用同一来源与合并模块，但以仓库构建输入为产物，不写用户覆盖快照。
+
+### 2026-12-16 第二批交付
+
+- 第二批通过 6 个筛选页 + `Category:杂物` 抓到 3058 个去重页，4 个页面失败；图鉴现为 3033 条（新增 651、更新 2271），分类为 家具 1030、服饰 650、妆容 33、发型 31、生物 317、植物 276、菜肴 160、露卡果实 23、杂物 24、种植材料 489、友邻 18。`露卡果实` 仍是本地 23 条（BWIKI 仅列表页）。
+- 价格覆盖：`purchasePrice` 1064 条、`sellPrice` 2805 条；`价格缺口 2129 条（购买价为主）。种子/植株/生物/菜肴没有购买价，按既定口径留空。
+- 缺口清单：全分类成员 3065、已有 2930、缺失 135；合并缺口 117 条缺失、15 条歧义、4 个抓取失败页。
+- 代码：分类映射与标题前缀、codex 分类消歧、杂物分类抓取、手动脚本重建全部派生数据；`data/catalog.json`、`data/codex-gaps.json` 与派生数据已重建；`online-item-map` 匹配 3005。
+- 验证：全量测试 587 pass / 0 fail；`node build.mjs` 重建 `lib`；分支 feat/petit-planet 提交见 git 历史。

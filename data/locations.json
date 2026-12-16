@@ -1,6 +1,6 @@
 {
  "version": 1,
- "generatedAt": "2026-12-15T13:38:09.476Z",
+ "generatedAt": "2026-12-16T13:00:18.696Z",
  "sourceNote": "星屿逐岛产出整理自社区攻略站 mumu-petitplanet（2026-12 当前版本），岛屿名称采用现行版本译名；BWIKI 星屿产出页为测试版本记录，仅作交叉校验。",
  "sources": [
   {
@@ -17,7 +17,7 @@
  "note": "分布数据来自社区整理的星屿产出快照，不是官方实时数据；版本差异以游戏内为准。",
  "conditionsNote": "岛屿稀有状态与季节限定整理自社区攻略（游侠、Ask Petit Planet、PetitPlanetCalc），与游戏内图鉴名称核对；版本差异以游戏内为准。",
  "stats": {
-  "entries": 390,
+  "entries": 396,
   "universal": 1,
   "appearance": 317,
   "conditioned": 12,
@@ -26,6 +26,7 @@
    "生物/海岸生物": 82,
    "生物/陆地生物": 96,
    "生物/水生生物": 139,
+   "植物/采摘材料": 6,
    "植物/花": 42,
    "植物/环境植物": 15,
    "植物/作物": 9,
@@ -194,6 +195,55 @@
     "badge": "仅在丰富之屿出现",
     "hint": "登岛时触发「物产丰富之屿」，落地会看到提示"
    }
+  },
+  "xinggu:30265": {
+   "regions": [
+    "塔法"
+   ],
+   "islands": [
+    {
+     "name": "港岸屿",
+     "zone": "t31",
+     "zoneName": "塔法",
+     "code": "T31"
+    },
+    {
+     "name": "夜虫屿",
+     "zone": "t31",
+     "zoneName": "塔法",
+     "code": "T31"
+    },
+    {
+     "name": "夜市屿",
+     "zone": "t31",
+     "zoneName": "塔法",
+     "code": "T31"
+    },
+    {
+     "name": "小罐屿",
+     "zone": "t31",
+     "zoneName": "塔法",
+     "code": "T31"
+    },
+    {
+     "name": "蓝洞屿",
+     "zone": "t31",
+     "zoneName": "塔法",
+     "code": "T31"
+    },
+    {
+     "name": "栅栏屿",
+     "zone": "t31",
+     "zoneName": "塔法",
+     "code": "T31"
+    },
+    {
+     "name": "陶罐之屿",
+     "zone": "t31",
+     "zoneName": "塔法",
+     "code": "T31"
+    }
+   ]
   },
   "xinggu:30031": {
    "regions": [
@@ -2764,6 +2814,37 @@
     ]
    }
   },
+  "xinggu:30266": {
+   "regions": [
+    "塔法"
+   ],
+   "islands": [
+    {
+     "name": "矿谷屿",
+     "zone": "t31",
+     "zoneName": "塔法",
+     "code": "T31"
+    },
+    {
+     "name": "夜虫屿",
+     "zone": "t31",
+     "zoneName": "塔法",
+     "code": "T31"
+    },
+    {
+     "name": "高瀑屿",
+     "zone": "t31",
+     "zoneName": "塔法",
+     "code": "T31"
+    },
+    {
+     "name": "栅栏屿",
+     "zone": "t31",
+     "zoneName": "塔法",
+     "code": "T31"
+    }
+   ]
+  },
   "xinggu:30129": {
    "regions": [
     "塔法",
@@ -3496,6 +3577,19 @@
     }
    ]
   },
+  "xinggu:30267": {
+   "regions": [
+    "塔法"
+   ],
+   "islands": [
+    {
+     "name": "掌刺屿",
+     "zone": "t31",
+     "zoneName": "塔法",
+     "code": "T31"
+    }
+   ]
+  },
   "xinggu:50193": {
    "regions": [
     "禾夏",
@@ -3703,6 +3797,86 @@
     "badge": "仅在丰饶之屿出现",
     "hint": "更罕见的「超绝好运！难得一见的物产丰饶之屿」"
    }
+  },
+  "xinggu:30161": {
+   "regions": [
+    "禾夏",
+    "沐雪季"
+   ],
+   "islands": [
+    {
+     "name": "礁石屿",
+     "zone": "h83",
+     "zoneName": "禾夏",
+     "code": "H83"
+    },
+    {
+     "name": "海滨屿",
+     "zone": "h83",
+     "zoneName": "禾夏",
+     "code": "H83"
+    },
+    {
+     "name": "水车屿",
+     "zone": "h83",
+     "zoneName": "禾夏",
+     "code": "H83"
+    },
+    {
+     "name": "湖心屿",
+     "zone": "h83",
+     "zoneName": "禾夏",
+     "code": "H83"
+    },
+    {
+     "name": "篝夜屿",
+     "zone": "h83",
+     "zoneName": "禾夏",
+     "code": "H83"
+    },
+    {
+     "name": "蒜园屿",
+     "zone": "h83",
+     "zoneName": "禾夏",
+     "code": "H83"
+    },
+    {
+     "name": "海滩屿",
+     "zone": "h84",
+     "zoneName": "沐雪季",
+     "code": "H84"
+    },
+    {
+     "name": "雪原屿",
+     "zone": "h84",
+     "zoneName": "沐雪季",
+     "code": "H84"
+    },
+    {
+     "name": "雪栈之屿",
+     "zone": "h84",
+     "zoneName": "沐雪季",
+     "code": "H84"
+    },
+    {
+     "name": "小湖屿",
+     "zone": "h84",
+     "zoneName": "沐雪季",
+     "code": "H84"
+    },
+    {
+     "name": "路之屿",
+     "zone": "h84",
+     "zoneName": "沐雪季",
+     "code": "H84"
+    },
+    {
+     "name": "龙虾屿",
+     "zone": "h84",
+     "zoneName": "沐雪季",
+     "code": "H84"
+    }
+   ]
   },
   "xinggu:43037": {
    "regions": [
@@ -5002,6 +5176,19 @@
     }
    ]
   },
+  "xinggu:30268": {
+   "regions": [
+    "禾夏"
+   ],
+   "islands": [
+    {
+     "name": "竹夜屿",
+     "zone": "h83",
+     "zoneName": "禾夏",
+     "code": "H83"
+    }
+   ]
+  },
   "xinggu:41064": {
    "regions": [
     "禾夏"
@@ -5025,6 +5212,56 @@
      "任意天气"
     ]
    }
+  },
+  "xinggu:30169": {
+   "regions": [
+    "禾夏",
+    "沐雪季"
+   ],
+   "islands": [
+    {
+     "name": "灰矿屿",
+     "zone": "h83",
+     "zoneName": "禾夏",
+     "code": "H83"
+    },
+    {
+     "name": "花园之屿",
+     "zone": "h83",
+     "zoneName": "禾夏",
+     "code": "H83"
+    },
+    {
+     "name": "双滩屿",
+     "zone": "h83",
+     "zoneName": "禾夏",
+     "code": "H83"
+    },
+    {
+     "name": "雪涛屿",
+     "zone": "h84",
+     "zoneName": "沐雪季",
+     "code": "H84"
+    },
+    {
+     "name": "路之屿",
+     "zone": "h84",
+     "zoneName": "沐雪季",
+     "code": "H84"
+    },
+    {
+     "name": "雪莓屿",
+     "zone": "h84",
+     "zoneName": "沐雪季",
+     "code": "H84"
+    },
+    {
+     "name": "田园屿",
+     "zone": "h84",
+     "zoneName": "沐雪季",
+     "code": "H84"
+    }
+   ]
   },
   "xinggu:30128": {
    "regions": [

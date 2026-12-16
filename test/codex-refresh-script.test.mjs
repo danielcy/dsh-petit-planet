@@ -35,6 +35,7 @@ const gameFiles = {
   },
   'materials.json': {},
   'meta.json': { dataVersion: { id: 'test-version' } },
+  'codex.json': {},
 }
 
 function response(status, body) {
@@ -53,6 +54,11 @@ function fakeFetch({ blocked = false } = {}) {
     calls.push(url)
     if (blocked) return response(567, '<html>请求已被拦截</html>')
     if (url.includes('api.php')) {
+      if (url.includes('list=categorymembers')) {
+        return response(200, JSON.stringify({
+          query: { categorymembers: [{ ns: 0, title: '小麦种子' }] },
+        }))
+      }
       return response(200, JSON.stringify({
         query: {
           pages: [
@@ -123,10 +129,10 @@ test('manual refresh writes source snapshots and invokes the build', async (t) =
   const inventory = JSON.parse(
     await readFile(join(paths.dir, 'bwiki', 'category-inventory.json'), 'utf8'),
   )
-  assert.equal(inventory.groups.length, 6)
+  assert.equal(inventory.groups.length, 7)
   assert.equal(inventory.groups[0].name, '种植材料')
 
-  for (const name of ['gardening.json', 'materials.json', 'meta.json', 'source.json']) {
+  for (const name of ['gardening.json', 'materials.json', 'meta.json', 'codex.json', 'source.json']) {
     const file = JSON.parse(await readFile(join(paths.gameDir, name), 'utf8'))
     assert.ok(file)
   }

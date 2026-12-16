@@ -25,20 +25,32 @@ const CATEGORY_MAP = new Map([
   ['作物', ['植物', '作物']],
   ['花', ['植物', '花']],
   ['作物果实', ['植物', '作物']],
+  ['采摘材料', ['植物', '采摘材料']],
   ['水生生物', ['生物', '水生生物']],
   ['陆地生物', ['生物', '陆地生物']],
+  ['陆生生物', ['生物', '陆地生物']],
   ['海岸生物', ['生物', '海岸生物']],
   ['鱼类', ['生物', '水生生物']],
-  ['家具', ['家具', '家具']],
-  ['服饰', ['服饰', '服饰']],
-  ['妆容', ['妆容', '妆容']],
-  ['发型', ['发型', '发型']],
+  ['功能家具', ['家具', '功能家具']],
+  ['户外布设', ['家具', '户外布设']],
+  ['绿植', ['家具', '绿植']],
+  ['起居', ['家具', '起居']],
+  ['硬装', ['家具', '硬装']],
+  ['装饰物', ['家具', '装饰物']],
+  ['饰品', ['服饰', '饰品']],
+  ['上装', ['服饰', '上装']],
+  ['下装', ['服饰', '下装']],
+  ['鞋子', ['服饰', '鞋子']],
+  ['袜子', ['服饰', '袜子']],
+  ['连体装', ['服饰', '连体装']],
   ['菜肴', ['菜肴', '菜肴']],
   ['烹饪', ['菜肴', '菜肴']],
   ['露卡果实', ['露卡果实', '露卡果实']],
-  ['杂物', ['杂物', '杂物']],
+  ['杂物', ['杂物', '材料']],
   ['采集材料', ['杂物', '材料']],
 ])
+
+const TITLE_PREFIXES = ['发型', '眉毛', '瞳型']
 
 const decodeEntities = (value) =>
   String(value ?? '')
@@ -53,6 +65,14 @@ export function normalizeTitle(value) {
   return decodeEntities(value)
     .replace(/\s+/g, ' ')
     .trim()
+}
+
+/** Split a BWIKI page title such as `发型：不羁短发` into its entity name. */
+export function splitBwikiTitle(value) {
+  const title = normalizeTitle(value)
+  const match = title.match(/^(发型|眉毛|瞳型)[：:]\s*(.+)$/)
+  if (!match) return { title, name: title, prefix: null }
+  return { title, name: match[2].trim(), prefix: match[1] }
 }
 
 export function cleanWikiValue(value) {
@@ -128,9 +148,29 @@ export function parsePrice(value) {
   return null
 }
 
-/** @returns { [category: string, subcategory: string] | null } */
-export function mapBwikiCategory(kind) {
-  return CATEGORY_MAP.get(String(kind ?? '').trim()) ?? null
+/**
+ * Map BWIKI template kinds to the local category/subcategory vocabulary.
+ * The same `类别` value can mean different things in different templates (for
+ * example `其他` only occurs under 家具), so the template name is part of the
+ * mapping whenever it is available.
+ *
+ * @returns { [category: string, subcategory: string] | null }
+ */
+export function mapBwikiCategory(kind, { template = '', titlePrefix = '', subcategory = '' } = {}) {
+  const key = String(kind ?? '').trim()
+  const sub = String(subcategory ?? '').trim()
+  if (key === '头发') return ['发型', sub === '长发' ? '长发' : '短发']
+  if (key === '眼睛') return ['妆容', '眼睛']
+  if (key === '眉毛') return ['妆容', '眉毛']
+  if (key === '工具') return ['服饰', '工具皮肤']
+  if (key === '采集物') return ['植物', '采摘材料']
+  if (titlePrefix === '发型') return ['发型', sub === '长发' ? '长发' : '短发']
+  if (titlePrefix === '眉毛') return ['妆容', '眉毛']
+  if (titlePrefix === '瞳型') return ['妆容', '眼睛']
+  if (template === '家具' && key) return ['家具', key]
+  if (template === '食物') return key === '菜肴' || key === '烹饪' ? ['菜肴', '菜肴'] : null
+  if (template === '杂物') return ['杂物', '材料']
+  return CATEGORY_MAP.get(key) ?? null
 }
 
 /** @param {string} name */
@@ -177,8 +217,11 @@ function snippet(value, length = 160) {
 export function bwikiPageToRecord(title, page, { listRow } = {}) {
   const parsed = parseWikiTemplate(page?.content)
   const icon = normalizeTitle(listRow?.icon ?? page?.icon ?? '')
+  const titleInfo = splitBwikiTitle(title)
   const base = {
-    title: normalizeTitle(title),
+    title: titleInfo.title,
+    name: titleInfo.name,
+    titlePrefix: titleInfo.prefix,
     pageid: page?.pageid ?? null,
     revision: page?.revision ?? null,
     timestamp: page?.timestamp ?? null,
@@ -191,7 +234,11 @@ export function bwikiPageToRecord(title, page, { listRow } = {}) {
   }
   const values = parsed.values
   const kind = String(values['类别'] ?? values['类型'] ?? '').trim()
-  const mapped = mapBwikiCategory(kind)
+  const mapped = mapBwikiCategory(kind, {
+    template: parsed.template,
+    titlePrefix: titleInfo.prefix,
+    subcategory: values['细分'],
+  })
   const rawFacts = []
   for (const param of parsed.params) {
     const cleaned = cleanWikiValue(param.value)
@@ -237,7 +284,13 @@ export function bwikiPageToRecord(title, page, { listRow } = {}) {
 export function normalizeBwikiSnapshot(snapshot) {
   const items = snapshot?.items && typeof snapshot.items === 'object' ? snapshot.items : {}
   const rows = Array.isArray(snapshot?.rows) ? snapshot.rows : []
+  const failedPages = Array.isArray(snapshot?.failedPages) ? snapshot.failedPages : []
   const byTitle = new Map()
+  const rawByTitle = new Map()
+  for (const [key, value] of Object.entries(items)) {
+    const title = normalizeTitle(key)
+    if (title) rawByTitle.set(title, value)
+  }
   for (const row of rows) {
     const title = normalizeTitle(row?.title)
     if (title) byTitle.set(title, row)
@@ -252,7 +305,7 @@ export function normalizeBwikiSnapshot(snapshot) {
   const pages = []
   const listRows = []
   for (const title of titles) {
-    const rawPage = Object.entries(items).find(([key]) => normalizeTitle(key) === title)?.[1]
+    const rawPage = rawByTitle.get(title)
     const row = byTitle.get(title)
     if (row) listRows.push({ ...row, title })
     if (!rawPage) continue
@@ -264,7 +317,19 @@ export function normalizeBwikiSnapshot(snapshot) {
       listRow: row,
     })
   }
-  return { pages, listRows, fetchedAt: snapshot?.fetchedAt ?? null, source: snapshot?.source ?? '' }
+  return {
+    pages,
+    failedPages: failedPages.map((page) => ({
+      ...page,
+      title: normalizeTitle(page?.title),
+      ok: false,
+      reason: page?.reason ?? 'fetch-failed',
+      listRow: page?.listRow ?? byTitle.get(normalizeTitle(page?.title)),
+    })),
+    listRows,
+    fetchedAt: snapshot?.fetchedAt ?? null,
+    source: snapshot?.source ?? '',
+  }
 }
 
 export function isBlockedBwikiPage(status, body) {

@@ -20,7 +20,7 @@ import { createCodexBwikiSource } from '../src/host/codex-bwiki-source.js'
 import { createCodexGameDataSource } from '../src/host/codex-game-data-source.js'
 
 const REPO_ROOT = fileURLToPath(new URL('..', import.meta.url))
-const BWIKI_FILE = join(REPO_ROOT, 'tools', 'sources', 'bwiki-1.0', 'planting-materials.json')
+const BWIKI_FILE = join(REPO_ROOT, 'tools', 'sources', 'bwiki-1.0', 'items.json')
 const GAME_DIR = join(REPO_ROOT, 'tools', 'sources', 'planet-wiki-1.0')
 const OUTPUT_FILES = [
   join(REPO_ROOT, 'data', 'catalog.json'),
@@ -78,8 +78,21 @@ function runCommand(command, args, { cwd }) {
 }
 
 function defaultRunBuild() {
-  return runCommand(process.execPath, ['tools/build-catalog.mjs'], { cwd: REPO_ROOT }).then(() =>
-    runCommand(process.execPath, ['tools/build-online-item-map.mjs'], { cwd: REPO_ROOT }),
+  const scripts = [
+    'tools/build-catalog.mjs',
+    'tools/build-recipes.mjs',
+    'tools/build-flowers.mjs',
+    'tools/build-locations.mjs',
+    'tools/build-growth.mjs',
+    'tools/build-fishing.mjs',
+    'tools/build-money.mjs',
+    'tools/build-online-item-map.mjs',
+  ]
+  return scripts.reduce(
+    (chain, script) => chain.then(() =>
+      runCommand(process.execPath, [script], { cwd: REPO_ROOT }),
+    ),
+    Promise.resolve(),
   )
 }
 
@@ -109,6 +122,7 @@ export async function runCodexRefresh({
     join(gameDir, 'gardening.json'),
     join(gameDir, 'materials.json'),
     join(gameDir, 'meta.json'),
+    join(gameDir, 'codex.json'),
     join(gameDir, 'source.json'),
   ]
   const protectedFiles = [...outputFiles, ...OUTPUT_FILES]
@@ -137,6 +151,7 @@ export async function runCodexRefresh({
     [join(gameDir, 'gardening.json'), `${JSON.stringify(gameData.gardening)}\n`],
     [join(gameDir, 'materials.json'), `${JSON.stringify(gameData.materials)}\n`],
     [join(gameDir, 'meta.json'), `${JSON.stringify(gameData.meta)}\n`],
+    [join(gameDir, 'codex.json'), `${JSON.stringify(gameData.codex)}\n`],
     [
       join(gameDir, 'source.json'),
       `${JSON.stringify({

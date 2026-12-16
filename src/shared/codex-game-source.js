@@ -10,6 +10,20 @@ import { normalizeTitle } from './codex-bwiki.js'
 
 export const GAME_SOURCE_LABEL = 'planet_wiki 游戏数据'
 
+const CODEX_DOMAINS_BY_CATEGORY = new Map([
+  ['家具', ['furniture']],
+  ['服饰', ['appearance']],
+  ['妆容', ['appearance']],
+  ['发型', ['appearance']],
+  ['生物', ['creatures']],
+  ['植物', ['plants']],
+  ['种植材料', ['plants']],
+  ['菜肴', ['cooking']],
+  ['杂物', ['materials']],
+])
+
+const CODEX_CATEGORIES = new Set(['furniture', 'appearance', 'materials', 'plants', 'creatures', 'cooking'])
+
 function asId(value) {
   if (value === null || value === undefined || value === '') return null
   const id = String(value)
@@ -25,15 +39,15 @@ function splitStageNames(value) {
 }
 
 /**
- * @param {{ gardening?: any, materials?: any, meta?: any }} data
+ * @param {{ gardening?: any, materials?: any, meta?: any, codex?: any }} data
  */
-export function createCodexGameSource({ gardening = {}, materials = {}, meta = null } = {}) {
+export function createCodexGameSource({ gardening = {}, materials = {}, meta = null, codex = {} } = {}) {
   /** @type {Map<string, Map<string, { id: string, name: string, basis: string }>>} */
   const byName = new Map()
   /** @type {Map<string, Map<string, string>>} */
   const fallback = new Map()
 
-  const add = (name, rawId, basis) => {
+  const add = (name, rawId, basis, extra = null) => {
     const id = asId(rawId)
     const title = normalizeTitle(name)
     if (!id || !title) return
@@ -42,7 +56,7 @@ export function createCodexGameSource({ gardening = {}, materials = {}, meta = n
       ids = new Map()
       byName.set(title, ids)
     }
-    if (!ids.has(id)) ids.set(id, { id, name: title, basis })
+    if (!ids.has(id)) ids.set(id, { id, name: title, basis, ...(extra ?? {}) })
   }
 
   const crops = Array.isArray(gardening.crops) ? gardening.crops : []
@@ -100,6 +114,18 @@ export function createCodexGameSource({ gardening = {}, materials = {}, meta = n
     }
   }
 
+  // The game codex is a fallback only: any name already known from gardening
+  // or materials keeps its existing candidates, while names that only occur in
+  // the codex (e.g. furniture, clothing, appearance items) gain their ids.
+  const knownFromGame = new Set(byName.keys())
+  const codexEntries = Array.isArray(codex) ? codex : codex && typeof codex === 'object' ? Object.values(codex) : []
+  for (const entry of codexEntries) {
+    const title = normalizeTitle(entry?.name)
+    const category = String(entry?.category ?? '').trim()
+    if (!title || !CODEX_CATEGORIES.has(category) || knownFromGame.has(title)) continue
+    add(entry.name, entry.id, `codex-${category}`, { codexCategory: category })
+  }
+
   const nameRecords = (title) => {
     const ids = byName.get(normalizeTitle(title))
     if (!ids) return []
@@ -111,10 +137,18 @@ export function createCodexGameSource({ gardening = {}, materials = {}, meta = n
     meta,
     /**
      * @param {string} title
+     * @param {{ category?: string }} [options]
      * @returns {{ status: 'found' | 'ambiguous' | 'not-found', id: string | null, ids: string[], candidates: { id: string, name: string, basis: string }[] }}
      */
-    resolve(title) {
-      const candidates = nameRecords(title)
+    resolve(title, { category } = {}) {
+      let candidates = nameRecords(title)
+      if (candidates.length > 1 && category) {
+        const domains = CODEX_DOMAINS_BY_CATEGORY.get(String(category)) ?? []
+        const preferred = candidates.filter(
+          (candidate) => candidate.codexCategory && domains.includes(candidate.codexCategory),
+        )
+        if (preferred.length > 0 && preferred.length < candidates.length) candidates = preferred
+      }
       if (candidates.length === 0) {
         return { status: 'not-found', id: null, ids: [], candidates: [] }
       }

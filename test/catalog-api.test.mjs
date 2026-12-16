@@ -86,7 +86,7 @@ test('GET /catalog 返回 200、完整快照与可缓存头', async () => {
   const body = JSON.parse(res.body)
   assert.equal(body.ok, true)
   assert.equal(body.catalog.version, 1)
-  assert.equal(body.catalog.items.length, 2871)
+  assert.equal(body.catalog.items.length, 3033)
   assert.equal(body.catalog.neighbors.length, 18)
 
   const start = collector.events.find((event) => event.event === 'catalog.load.start')
@@ -94,15 +94,15 @@ test('GET /catalog 返回 200、完整快照与可缓存头', async () => {
 
   const done = collector.events.find((event) => event.event === 'catalog.load.done')
   assert.equal(done?.fields.bytes, size)
-  assert.equal(done?.fields.items, 2871)
-  assert.equal(done?.fields.locations, 390)
+  assert.equal(done?.fields.items, 3033)
+  assert.equal(done?.fields.locations, 396)
   assert.equal(done?.fields.recipes, 160)
   assert.ok(Number.isInteger(done?.fields.ms) && done.fields.ms >= 0)
 
   const served = collector.events.find((event) => event.event === 'catalog.served')
   assert.deepEqual(served?.fields, {
     etag: `"pp-catalog-1-${size}-${locationsSize}-g${growthSize}-r${recipesSize}"`,
-    items: 2871,
+    items: 3033,
   })
 
   const flower = body.catalog.items.find((item) => item.name === '白冰凌花')
@@ -146,7 +146,7 @@ test('if-none-match 命中时返回 304 且无 body', async () => {
 
   const miss = await request(handler, { headers: { 'if-none-match': '"pp-catalog-1-0"' } })
   assert.equal(miss.statusCode, 200)
-  assert.equal(JSON.parse(miss.body).catalog.items.length, 2871)
+  assert.equal(JSON.parse(miss.body).catalog.items.length, 3033)
 })
 
 test('快照文件不存在时返回错误信封', async () => {
@@ -183,7 +183,7 @@ test('store 默认解析到包内快照，并缓存同一份数据', async () =>
   const [first, second] = await Promise.all([store.load(), store.load()])
   assert.equal(first.etag, second.etag)
   assert.equal(first.catalog, second.catalog)
-  assert.equal(first.catalog.items.length, 2871)
+  assert.equal(first.catalog.items.length, 3033)
   assert.equal(first.catalog.neighbors.length, 18)
   assert.equal(
     collector.events.filter((event) => event.event === 'catalog.load.done').length,

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-15T13:38:09.374Z",
+  "generatedAt": "2026-12-16T13:00:18.593Z",
   "sourceNote": "配方整理自社区攻略，名称以图鉴为准。",
   "families": [
     {
@@ -305,7 +305,7 @@
       "familyId": "portulaca",
       "tier": "base",
       "quality": "白色",
-      "icon": "https://xbgd.pid.im/assets/standalone/11784.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/3/3e/q46ud1y1p5ab18ssja5dzmuxdbygyhn.png/96px-%E7%99%BD%E5%A4%A7%E8%8A%B1%E9%A9%AC%E9%BD%BF%E8%8B%8B.png",
       "origin": "星屿特产"
     },
     {
@@ -314,7 +314,7 @@
       "familyId": "portulaca",
       "tier": "base",
       "quality": "白色",
-      "icon": "https://xbgd.pid.im/assets/standalone/54604.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/2/2b/68kj9dvocii39wtir9yw5v8titz66xu.png/96px-%E9%BB%84%E5%A4%A7%E8%8A%B1%E9%A9%AC%E9%BD%BF%E8%8B%8B.png",
       "origin": "星屿特产",
       "condition": {
         "kind": "island-state",
@@ -330,7 +330,7 @@
       "familyId": "portulaca",
       "tier": "base",
       "quality": "白色",
-      "icon": "https://xbgd.pid.im/assets/standalone/72274.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/5/54/2ci2cwthvorwa4760q1npys7cu3b290.png/96px-%E7%B4%AB%E5%A4%A7%E8%8A%B1%E9%A9%AC%E9%BD%BF%E8%8B%8B.png",
       "origin": "星屿特产",
       "condition": {
         "kind": "island-state",
@@ -346,7 +346,7 @@
       "familyId": "portulaca",
       "tier": "blue",
       "quality": "蓝色",
-      "icon": "https://xbgd.pid.im/assets/standalone/36826.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/a/ad/8iasd5snqqcd2xbcg518jvimxyr8zcs.png/96px-%E7%82%BD%E6%A9%99%E5%A4%A7%E8%8A%B1%E9%A9%AC%E9%BD%BF%E8%8B%8B.png",
       "origin": "星屿特产",
       "recipe": {
         "parents": [
@@ -362,7 +362,7 @@
       "familyId": "portulaca",
       "tier": "blue",
       "quality": "蓝色",
-      "icon": "https://xbgd.pid.im/assets/standalone/63725.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/2/21/pbgg6af6vuq25fg0ko4n3ooolgdsapx.png/96px-%E5%AB%A3%E7%BA%A2%E5%A4%A7%E8%8A%B1%E9%A9%AC%E9%BD%BF%E8%8B%8B.png",
       "origin": "星屿特产",
       "recipe": {
         "parents": [
@@ -378,7 +378,7 @@
       "familyId": "portulaca",
       "tier": "purple",
       "quality": "紫色",
-      "icon": "https://xbgd.pid.im/assets/standalone/61302.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/5/5a/0m2io6hgsw1ob1j8i3qc1gc6xdj713a.png/96px-%E5%A5%B6%E6%A1%83%E5%A4%A7%E8%8A%B1%E9%A9%AC%E9%BD%BF%E8%8B%8B.png",
       "origin": "星屿特产",
       "recipe": {
         "parents": [
@@ -394,7 +394,7 @@
       "familyId": "portulaca",
       "tier": "gold",
       "quality": "金色",
-      "icon": "https://xbgd.pid.im/assets/standalone/91458.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/d/d6/l745orkhvj2a6lm5r5st3710b4drpst.png/96px-%E7%BB%AE%E9%9C%9E%E5%A4%A7%E8%8A%B1%E9%A9%AC%E9%BD%BF%E8%8B%8B.png",
       "origin": "星屿特产",
       "recipe": {
         "parents": [
@@ -410,7 +410,7 @@
       "familyId": "portulaca",
       "tier": "gold",
       "quality": "金色",
-      "icon": "https://xbgd.pid.im/assets/standalone/55427.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/7/70/8leqolrm7vxeulbvapq0ni6kczcmdxd.png/96px-%E9%9C%9E%E7%B2%89%E5%A4%A7%E8%8A%B1%E9%A9%AC%E9%BD%BF%E8%8B%8B.png",
       "origin": "星屿特产",
       "recipe": {
         "parents": [
@@ -426,7 +426,7 @@
       "familyId": "stock",
       "tier": "base",
       "quality": "白色",
-      "icon": "https://xbgd.pid.im/assets/standalone/47343.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/6/6d/r43zasucqhf12k34yu65v3ffa3y5hh0.png/96px-%E7%B2%89%E7%B4%AB%E7%BD%97%E5%85%B0.png",
       "origin": "星屿特产",
       "condition": {
         "kind": "island-state",
@@ -442,7 +442,7 @@
       "familyId": "stock",
       "tier": "base",
       "quality": "白色",
-      "icon": "https://xbgd.pid.im/assets/standalone/13084.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/4/43/9n4r277kyk7dvjsp0cgm5cnzrc2jzi6.png/96px-%E9%9D%92%E7%B4%AB%E7%BD%97%E5%85%B0.png",
       "origin": "星屿特产",
       "condition": {
         "kind": "island-state",
@@ -458,7 +458,7 @@
       "familyId": "stock",
       "tier": "base",
       "quality": "白色",
-      "icon": "https://xbgd.pid.im/assets/standalone/80564.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/e/e0/rky773cwjcwtwy9xa7et9dt0pp0ko7m.png/96px-%E7%B4%AB%E7%BD%97%E5%85%B0.png",
       "origin": "星屿特产"
     },
     {
@@ -467,7 +467,7 @@
       "familyId": "stock",
       "tier": "blue",
       "quality": "蓝色",
-      "icon": "https://xbgd.pid.im/assets/standalone/3755.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/c/ce/bksouvmgp5z0xz50dovqs7tloti6viu.png/96px-%E9%B9%85%E9%BB%84%E7%B4%AB%E7%BD%97%E5%85%B0.png",
       "origin": "星屿特产",
       "recipe": {
         "parents": [
@@ -483,7 +483,7 @@
       "familyId": "stock",
       "tier": "blue",
       "quality": "蓝色",
-      "icon": "https://xbgd.pid.im/assets/standalone/94559.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/9/9a/k5xsyyciq3bul82vx0c7vejbxmadgoo.png/96px-%E5%AB%A3%E7%BA%A2%E7%B4%AB%E7%BD%97%E5%85%B0.png",
       "origin": "星屿特产",
       "recipe": {
         "parents": [
@@ -499,7 +499,7 @@
       "familyId": "stock",
       "tier": "purple",
       "quality": "紫色",
-      "icon": "https://xbgd.pid.im/assets/standalone/68472.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/8/8c/83vdrlnfvnvpc7tagfqs66ujgvs1y6c.png/96px-%E5%AB%A3%E5%A4%9C%E7%B4%AB%E7%BD%97%E5%85%B0.png",
       "origin": "星屿特产",
       "recipe": {
         "parents": [
@@ -515,7 +515,7 @@
       "familyId": "stock",
       "tier": "gold",
       "quality": "金色",
-      "icon": "https://xbgd.pid.im/assets/standalone/77283.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/a/a0/4d7dnh2t5tvn8n1bysctwvj2sc5ef1j.png/96px-%E9%9B%BE%E7%BB%92%E7%B4%AB%E7%BD%97%E5%85%B0.png",
       "origin": "星屿特产",
       "recipe": {
         "parents": [
@@ -531,7 +531,7 @@
       "familyId": "stock",
       "tier": "gold",
       "quality": "金色",
-      "icon": "https://xbgd.pid.im/assets/standalone/45621.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/1/1e/ghqgnroj3lywrh8yqkvbh8w41wqxvlk.png/96px-%E6%98%9F%E4%BB%80%E7%B4%AB%E7%BD%97%E5%85%B0.png",
       "origin": "星屿特产",
       "recipe": {
         "parents": [
@@ -547,7 +547,7 @@
       "familyId": "agapanthus",
       "tier": "base",
       "quality": "白色",
-      "icon": "https://xbgd.pid.im/assets/standalone/88337.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/0/02/onc9dw7qg13i2o45hblpn87z7aqy3ek.png/96px-%E7%99%BD%E7%99%BE%E5%AD%90%E8%8E%B2.png",
       "origin": "星屿特产",
       "condition": {
         "kind": "island-state",
@@ -563,7 +563,7 @@
       "familyId": "agapanthus",
       "tier": "base",
       "quality": "白色",
-      "icon": "https://xbgd.pid.im/assets/standalone/43702.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/7/77/12frah301ombsiw6rfg5v9t1drcq48k.png/96px-%E8%93%9D%E7%99%BE%E5%AD%90%E8%8E%B2.png",
       "origin": "星屿特产"
     },
     {
@@ -572,7 +572,7 @@
       "familyId": "agapanthus",
       "tier": "base",
       "quality": "白色",
-      "icon": "https://xbgd.pid.im/assets/standalone/38955.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/0/0d/dxg0atbqqa9rdkv9rxcia5691r5s28m.png/96px-%E7%B4%AB%E7%99%BE%E5%AD%90%E8%8E%B2.png",
       "origin": "星屿特产",
       "condition": {
         "kind": "island-state",
@@ -588,7 +588,7 @@
       "familyId": "agapanthus",
       "tier": "blue",
       "quality": "蓝色",
-      "icon": "https://xbgd.pid.im/assets/standalone/42488.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/5/52/fux4gsnxrdh00f1na6ky9abxjj06q4t.png/96px-%E8%93%9D%E7%99%BD%E7%99%BE%E5%AD%90%E8%8E%B2.png",
       "origin": "星屿特产",
       "recipe": {
         "parents": [
@@ -604,7 +604,7 @@
       "familyId": "agapanthus",
       "tier": "blue",
       "quality": "蓝色",
-      "icon": "https://xbgd.pid.im/assets/standalone/53752.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/9/92/886x49l3z793x04bgzb7vtwu9qywlmr.png/96px-%E5%A5%B6%E6%A1%83%E7%99%BE%E5%AD%90%E8%8E%B2.png",
       "origin": "星屿特产",
       "recipe": {
         "parents": [
@@ -620,7 +620,7 @@
       "familyId": "agapanthus",
       "tier": "purple",
       "quality": "紫色",
-      "icon": "https://xbgd.pid.im/assets/standalone/37098.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/2/2b/87pn62n5gthywzjco01ajfvz3eqio9u.png/96px-%E9%BB%91%E7%BB%92%E7%99%BE%E5%AD%90%E8%8E%B2.png",
       "origin": "星屿特产",
       "recipe": {
         "parents": [
@@ -636,7 +636,7 @@
       "familyId": "agapanthus",
       "tier": "purple",
       "quality": "紫色",
-      "icon": "https://xbgd.pid.im/assets/standalone/80758.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/1/10/3u8h3hf9iuth2g1gwwiem4qnw2whjhk.png/96px-%E6%91%87%E8%93%9D%E7%99%BE%E5%AD%90%E8%8E%B2.png",
       "origin": "星屿特产",
       "recipe": {
         "parents": [
@@ -652,7 +652,7 @@
       "familyId": "adonis",
       "tier": "base",
       "quality": "白色",
-      "icon": "https://xbgd.pid.im/assets/standalone/62278.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/1/19/b2747iy86upq47us3r83549e33snn04.png/96px-%E7%99%BD%E5%86%B0%E5%87%8C%E8%8A%B1.png",
       "origin": "星屿特产",
       "season": {
         "value": "沐雪季",
@@ -667,7 +667,7 @@
       "familyId": "adonis",
       "tier": "base",
       "quality": "白色",
-      "icon": "https://xbgd.pid.im/assets/standalone/85401.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/1/10/mbvme517f6tmoxzs2sb3fu25m6pbgj5.png/96px-%E6%A9%99%E5%86%B0%E5%87%8C%E8%8A%B1.png",
       "origin": "星屿特产",
       "condition": {
         "kind": "island-state",
@@ -689,7 +689,7 @@
       "familyId": "adonis",
       "tier": "base",
       "quality": "白色",
-      "icon": "https://xbgd.pid.im/assets/standalone/49289.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/b/b4/9kg0w9hj1im0i94guk11wj8daily4iz.png/96px-%E7%BA%A2%E5%86%B0%E5%87%8C%E8%8A%B1.png",
       "origin": "星屿特产",
       "condition": {
         "kind": "island-state",
@@ -711,7 +711,7 @@
       "familyId": "adonis",
       "tier": "blue",
       "quality": "蓝色",
-      "icon": "https://xbgd.pid.im/assets/standalone/41991.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/5/5a/kwhwgegflj9ttmko1jjlm7zvmd4tz6b.png/96px-%E5%A5%B6%E9%BB%84%E5%86%B0%E5%87%8C%E8%8A%B1.png",
       "origin": "星屿特产",
       "recipe": {
         "parents": [
@@ -727,7 +727,7 @@
       "familyId": "adonis",
       "tier": "blue",
       "quality": "蓝色",
-      "icon": "https://xbgd.pid.im/assets/standalone/40150.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/6/6d/l8d7t5ews8h8e0iycrp26yselet8jxk.png/96px-%E5%A5%B6%E6%A1%83%E5%86%B0%E5%87%8C%E8%8A%B1.png",
       "origin": "星屿特产",
       "recipe": {
         "parents": [
@@ -743,7 +743,7 @@
       "familyId": "adonis",
       "tier": "purple",
       "quality": "紫色",
-      "icon": "https://xbgd.pid.im/assets/standalone/12012.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/f/f9/8w2ivq1rtkyjnhzqm7q4h1jqa49dh5b.png/96px-%E6%B5%85%E8%93%9D%E5%86%B0%E5%87%8C%E8%8A%B1.png",
       "origin": "星屿特产",
       "recipe": {
         "parents": [
@@ -759,7 +759,7 @@
       "familyId": "adonis",
       "tier": "gold",
       "quality": "金色",
-      "icon": "https://xbgd.pid.im/assets/standalone/76967.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/8/84/7o96wm07m38aej75njifx8pdakm851l.png/96px-%E5%AF%92%E9%9C%9C%E5%86%B0%E5%87%8C%E8%8A%B1.png",
       "origin": "星屿特产",
       "recipe": {
         "parents": [
@@ -775,7 +775,7 @@
       "familyId": "bellflower",
       "tier": "base",
       "quality": "白色",
-      "icon": "https://xbgd.pid.im/assets/standalone/71661.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/1/10/7ikxp19n540pytzcynqv9uw4kg2t2l4.png/96px-%E7%99%BD%E9%A3%8E%E9%93%83%E8%8D%89.png",
       "origin": "星屿特产"
     },
     {
@@ -784,7 +784,7 @@
       "familyId": "bellflower",
       "tier": "base",
       "quality": "白色",
-      "icon": "https://xbgd.pid.im/assets/standalone/73984.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/5/53/2y2yamnt2t5s3vc0oxbinu7busnx4bq.png/96px-%E9%BB%84%E9%A3%8E%E9%93%83%E8%8D%89.png",
       "origin": "星屿特产",
       "condition": {
         "kind": "island-state",
@@ -800,7 +800,7 @@
       "familyId": "bellflower",
       "tier": "base",
       "quality": "白色",
-      "icon": "https://xbgd.pid.im/assets/standalone/29261.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/1/16/7u37nomcgh4b61s6kube8zanioa7ukj.png/96px-%E9%9D%92%E9%A3%8E%E9%93%83%E8%8D%89.png",
       "origin": "星屿特产"
     },
     {
@@ -809,7 +809,7 @@
       "familyId": "bellflower",
       "tier": "blue",
       "quality": "蓝色",
-      "icon": "https://xbgd.pid.im/assets/standalone/68518.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/2/2f/7vgrm7xywhdqnxigocerkd5g8wf0tti.png/96px-%E6%B7%A1%E8%93%9D%E9%A3%8E%E9%93%83%E8%8D%89.png",
       "origin": "星屿特产",
       "recipe": {
         "parents": [
@@ -825,7 +825,7 @@
       "familyId": "bellflower",
       "tier": "blue",
       "quality": "蓝色",
-      "icon": "https://xbgd.pid.im/assets/standalone/54838.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/5/5c/83ihh8n3k8p8yr5puyebssidin79ggv.png/96px-%E6%B5%85%E7%B2%89%E9%A3%8E%E9%93%83%E8%8D%89.png",
       "origin": "星屿特产",
       "recipe": {
         "parents": [
@@ -841,7 +841,7 @@
       "familyId": "bellflower",
       "tier": "purple",
       "quality": "紫色",
-      "icon": "https://xbgd.pid.im/assets/standalone/11390.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/9/9f/6z8z8mx4if4crxm45ey1qm16zn7fx6n.png/96px-%E7%BB%AF%E7%B2%89%E9%A3%8E%E9%93%83%E8%8D%89.png",
       "origin": "星屿特产",
       "recipe": {
         "parents": [
@@ -857,7 +857,7 @@
       "familyId": "bellflower",
       "tier": "gold",
       "quality": "金色",
-      "icon": "https://xbgd.pid.im/assets/standalone/71893.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/1/11/bc8iuxxkrlgll89ldnvctuzstei1q8z.png/96px-%E6%98%9F%E6%BC%AB%E9%A3%8E%E9%93%83%E8%8D%89.png",
       "origin": "星屿特产",
       "recipe": {
         "parents": [
@@ -873,7 +873,7 @@
       "familyId": "canna",
       "tier": "base",
       "quality": "白色",
-      "icon": "https://xbgd.pid.im/assets/standalone/1958.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/e/e0/qcs6zygxwmxd391w98bswvg9py03qou.png/96px-%E6%A9%99%E7%BE%8E%E4%BA%BA%E8%95%89.png",
       "origin": "塔法"
     },
     {
@@ -882,7 +882,7 @@
       "familyId": "canna",
       "tier": "base",
       "quality": "白色",
-      "icon": "https://xbgd.pid.im/assets/standalone/47721.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/a/ab/ista5m7aqdch4zs3fj79hrve7gtska2.png/96px-%E7%BA%A2%E7%BE%8E%E4%BA%BA%E8%95%89.png",
       "origin": "塔法",
       "condition": {
         "kind": "island-state",
@@ -898,7 +898,7 @@
       "familyId": "canna",
       "tier": "base",
       "quality": "白色",
-      "icon": "https://xbgd.pid.im/assets/standalone/52886.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/7/73/8h5wbf1ju4frrxee6q2jvctz58a0rn3.png/96px-%E9%BB%84%E7%BE%8E%E4%BA%BA%E8%95%89.png",
       "origin": "塔法",
       "condition": {
         "kind": "island-state",
@@ -914,7 +914,7 @@
       "familyId": "canna",
       "tier": "blue",
       "quality": "蓝色",
-      "icon": "https://xbgd.pid.im/assets/standalone/12538.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/1/13/att4w7c8xfydksidd56gdnk43jw8y76.png/96px-%E7%82%BD%E9%87%91%E7%BE%8E%E4%BA%BA%E8%95%89.png",
       "origin": "星屿特产",
       "recipe": {
         "parents": [
@@ -930,7 +930,7 @@
       "familyId": "canna",
       "tier": "blue",
       "quality": "蓝色",
-      "icon": "https://xbgd.pid.im/assets/standalone/44560.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/5/57/n70lscxkyv2046w1b0auz3jwofuf1wv.png/96px-%E5%A5%B6%E6%A1%83%E7%BE%8E%E4%BA%BA%E8%95%89.png",
       "origin": "星屿特产",
       "recipe": {
         "parents": [
@@ -946,7 +946,7 @@
       "familyId": "canna",
       "tier": "purple",
       "quality": "紫色",
-      "icon": "https://xbgd.pid.im/assets/standalone/16531.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/3/3b/sxe0y5wp3038vu2iwd1fuzsynlzeewr.png/96px-%E7%8E%89%E9%87%91%E7%BE%8E%E4%BA%BA%E8%95%89.png",
       "origin": "星屿特产",
       "recipe": {
         "parents": [
@@ -962,7 +962,7 @@
       "familyId": "canna",
       "tier": "gold",
       "quality": "金色",
-      "icon": "https://xbgd.pid.im/assets/standalone/14252.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/3/3e/siqoqe4k01jllakxqhob685wkubnbzr.png/96px-%E9%A6%99%E6%A7%9F%E7%BE%8E%E4%BA%BA%E8%95%89.png",
       "origin": "星屿特产",
       "recipe": {
         "parents": [
@@ -978,7 +978,7 @@
       "familyId": "dahlia",
       "tier": "base",
       "quality": "白色",
-      "icon": "https://xbgd.pid.im/assets/standalone/70019.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/d/d4/b1nzyn9c2vr441ounrea4lzuo10wjrb.png/96px-%E6%A9%99%E5%B0%8F%E4%B8%BD%E8%8A%B1.png",
       "origin": "星屿特产",
       "condition": {
         "kind": "island-state",
@@ -994,7 +994,7 @@
       "familyId": "dahlia",
       "tier": "base",
       "quality": "白色",
-      "icon": "https://xbgd.pid.im/assets/standalone/91178.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/a/ae/aiyjj00jd2rmpgwsgfpe8fpmtgn77xb.png/96px-%E9%BB%84%E5%B0%8F%E4%B8%BD%E8%8A%B1.png",
       "origin": "星屿特产"
     },
     {
@@ -1003,7 +1003,7 @@
       "familyId": "dahlia",
       "tier": "base",
       "quality": "白色",
-      "icon": "https://xbgd.pid.im/assets/standalone/39609.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/8/8f/efa0lmvzbztz58oohab2wurn545rcfq.png/96px-%E9%9D%92%E5%B0%8F%E4%B8%BD%E8%8A%B1.png",
       "origin": "星屿特产"
     },
     {
@@ -1012,7 +1012,7 @@
       "familyId": "dahlia",
       "tier": "blue",
       "quality": "蓝色",
-      "icon": "https://xbgd.pid.im/assets/standalone/47320.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/0/00/rn37g3t13k1ahubg8wvtmutimsu56zs.png/96px-%E6%B7%A1%E7%B2%89%E5%B0%8F%E4%B8%BD%E8%8A%B1.png",
       "origin": "星屿特产",
       "recipe": {
         "parents": [
@@ -1028,7 +1028,7 @@
       "familyId": "dahlia",
       "tier": "blue",
       "quality": "蓝色",
-      "icon": "https://xbgd.pid.im/assets/standalone/68130.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/5/54/q58clx76vwte6cogy783yn2ikmq97it.png/96px-%E5%A5%B6%E9%BB%84%E5%B0%8F%E4%B8%BD%E8%8A%B1.png",
       "origin": "星屿特产",
       "recipe": {
         "parents": [
@@ -1044,7 +1044,7 @@
       "familyId": "dahlia",
       "tier": "purple",
       "quality": "紫色",
-      "icon": "https://xbgd.pid.im/assets/standalone/25666.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/a/a6/knc8ttkxo9baotxkaftdik6btcs2rrj.png/96px-%E5%A5%B6%E6%A1%83%E5%B0%8F%E4%B8%BD%E8%8A%B1.png",
       "origin": "星屿特产",
       "recipe": {
         "parents": [
@@ -1060,7 +1060,7 @@
       "familyId": "dahlia",
       "tier": "purple",
       "quality": "紫色",
-      "icon": "https://xbgd.pid.im/assets/standalone/89973.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/1/1d/4lalhgvvg74niykzfi05hroqdic79be.png/96px-%E5%AB%A3%E7%B4%AB%E5%B0%8F%E4%B8%BD%E8%8A%B1.png",
       "origin": "星屿特产",
       "recipe": {
         "parents": [
@@ -1145,7 +1145,7 @@
       "familyId": "lily",
       "tier": "base",
       "quality": "白色",
-      "icon": "https://xbgd.pid.im/assets/standalone/93515.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/b/b8/351a6r35tx5n7l9eog7ijqhtngutd5m.png/96px-%E7%99%BD%E7%99%BE%E5%90%88.png",
       "origin": "禾夏"
     },
     {
@@ -1154,7 +1154,7 @@
       "familyId": "lily",
       "tier": "base",
       "quality": "白色",
-      "icon": "https://xbgd.pid.im/assets/standalone/11448.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/e/e4/sxx9tevg8hq75myvwd30jv9t6wwd36n.png/96px-%E9%BB%84%E7%99%BE%E5%90%88.png",
       "origin": "禾夏"
     },
     {
@@ -1163,7 +1163,7 @@
       "familyId": "lily",
       "tier": "base",
       "quality": "白色",
-      "icon": "https://xbgd.pid.im/assets/standalone/69262.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/4/42/h9ub7y54tpowjml07ktt2m2rp5ftadk.png/96px-%E9%9D%92%E7%99%BE%E5%90%88.png",
       "origin": "禾夏"
     },
     {
@@ -1172,7 +1172,7 @@
       "familyId": "lily",
       "tier": "blue",
       "quality": "蓝色",
-      "icon": "https://xbgd.pid.im/assets/standalone/30132.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/1/1d/186bsna7v6h07b1h7u7cte4v5t8k3gd.png/96px-%E7%81%BF%E9%BB%84%E7%99%BE%E5%90%88.png",
       "origin": "禾夏",
       "recipe": {
         "parents": [
@@ -1188,7 +1188,7 @@
       "familyId": "lily",
       "tier": "blue",
       "quality": "蓝色",
-      "icon": "https://xbgd.pid.im/assets/standalone/20767.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/e/e3/0nvehj2o4ftx1ytwhhg18etjwixoweq.png/96px-%E7%B4%AB%E9%9C%9E%E7%99%BE%E5%90%88.png",
       "origin": "禾夏",
       "recipe": {
         "parents": [
@@ -1204,7 +1204,7 @@
       "familyId": "lily",
       "tier": "purple",
       "quality": "紫色",
-      "icon": "https://xbgd.pid.im/assets/standalone/6925.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/5/52/j7w2n9jhe4ct89ry927khuwn5ebdklf.png/96px-%E9%BB%91%E7%BB%92%E7%99%BE%E5%90%88.png",
       "origin": "禾夏",
       "recipe": {
         "parents": [
@@ -1220,7 +1220,7 @@
       "familyId": "daisy",
       "tier": "base",
       "quality": "白色",
-      "icon": "https://xbgd.pid.im/assets/standalone/13732.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/7/7d/1r4mpp5w7q98ayss96rit76wloszlj4.png/96px-%E7%99%BD%E9%9B%8F%E8%8F%8A.png",
       "origin": "禾夏"
     },
     {
@@ -1229,7 +1229,7 @@
       "familyId": "daisy",
       "tier": "base",
       "quality": "白色",
-      "icon": "https://xbgd.pid.im/assets/standalone/86876.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/e/ed/1vumgic7raqp08rfoqe60j10yb034l4.png/96px-%E9%BB%84%E9%9B%8F%E8%8F%8A.png",
       "origin": "禾夏"
     },
     {
@@ -1238,7 +1238,7 @@
       "familyId": "daisy",
       "tier": "base",
       "quality": "白色",
-      "icon": "https://xbgd.pid.im/assets/standalone/93017.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/9/90/60666wk064uy28c7tg0qef6uo3tm6ly.png/96px-%E9%9D%92%E9%9B%8F%E8%8F%8A.png",
       "origin": "禾夏"
     },
     {
@@ -1247,7 +1247,7 @@
       "familyId": "daisy",
       "tier": "blue",
       "quality": "蓝色",
-      "icon": "https://xbgd.pid.im/assets/standalone/29048.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/4/40/nawdxb2rpavzvrdet2roonagel62lce.png/96px-%E6%B7%A1%E7%B2%89%E9%9B%8F%E8%8F%8A.png",
       "origin": "禾夏",
       "recipe": {
         "parents": [
@@ -1263,7 +1263,7 @@
       "familyId": "daisy",
       "tier": "blue",
       "quality": "蓝色",
-      "icon": "https://xbgd.pid.im/assets/standalone/7489.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/2/2d/jf8nuntdwi6z2rwy0ji8905xp4en5gk.png/96px-%E9%9D%92%E5%A4%8F%E9%9B%8F%E8%8F%8A.png",
       "origin": "禾夏",
       "recipe": {
         "parents": [
@@ -1279,7 +1279,7 @@
       "familyId": "daisy",
       "tier": "purple",
       "quality": "紫色",
-      "icon": "https://xbgd.pid.im/assets/standalone/66963.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/4/4c/0nx1acp1nua9ba84te77ubdskjrvwni.png/96px-%E5%A0%87%E7%B4%AB%E9%9B%8F%E8%8F%8A.png",
       "origin": "禾夏",
       "recipe": {
         "parents": [
@@ -1295,7 +1295,7 @@
       "familyId": "protea",
       "tier": "base",
       "quality": "白色",
-      "icon": "https://xbgd.pid.im/assets/standalone/3145.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/c/cc/iczxeroh0704cbh0wu5e6pbsiifji5x.png/96px-%E7%99%BD%E5%B8%9D%E7%8E%8B%E8%8A%B1.png",
       "origin": "塔法"
     },
     {
@@ -1304,7 +1304,7 @@
       "familyId": "protea",
       "tier": "base",
       "quality": "白色",
-      "icon": "https://xbgd.pid.im/assets/standalone/78972.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/1/19/64x0f5a2e83l1t3iv6zqty6ruofldg3.png/96px-%E7%BA%A2%E5%B8%9D%E7%8E%8B%E8%8A%B1.png",
       "origin": "塔法"
     },
     {
@@ -1313,7 +1313,7 @@
       "familyId": "protea",
       "tier": "base",
       "quality": "白色",
-      "icon": "https://xbgd.pid.im/assets/standalone/48665.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/3/3b/4i9kbban5p2p4ma0wtz2i30b3re76cs.png/96px-%E7%B4%AB%E5%B8%9D%E7%8E%8B%E8%8A%B1.png",
       "origin": "塔法"
     },
     {
@@ -1322,7 +1322,7 @@
       "familyId": "protea",
       "tier": "blue",
       "quality": "蓝色",
-      "icon": "https://xbgd.pid.im/assets/standalone/43679.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/3/39/e7643ud7m3hrhifvlwjpc6dre1kn89d.png/96px-%E7%91%B0%E8%8C%B6%E5%B8%9D%E7%8E%8B%E8%8A%B1.png",
       "origin": "塔法",
       "recipe": {
         "parents": [
@@ -1338,7 +1338,7 @@
       "familyId": "protea",
       "tier": "blue",
       "quality": "蓝色",
-      "icon": "https://xbgd.pid.im/assets/standalone/80340.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/4/44/0d8afr1lmoo2lcn4ngvaw2o9qk5gyjf.png/96px-%E5%A5%B6%E6%A1%83%E5%B8%9D%E7%8E%8B%E8%8A%B1.png",
       "origin": "塔法",
       "recipe": {
         "parents": [
@@ -1354,7 +1354,7 @@
       "familyId": "protea",
       "tier": "purple",
       "quality": "紫色",
-      "icon": "https://xbgd.pid.im/assets/standalone/29433.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/2/28/q4nrmcx5mmh938rotkhax0sxup9jur4.png/96px-%E7%82%BD%E9%9C%9E%E5%B8%9D%E7%8E%8B%E8%8A%B1.png",
       "origin": "塔法",
       "recipe": {
         "parents": [
@@ -1370,7 +1370,7 @@
       "familyId": "sunflower",
       "tier": "base",
       "quality": "白色",
-      "icon": "https://xbgd.pid.im/assets/standalone/83213.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/6/6c/6rpklq19wvmjnngd3pddge3ycgkg4aj.png/96px-%E7%BA%A2%E5%90%91%E6%97%A5%E8%91%B5.png",
       "origin": "塔法"
     },
     {
@@ -1379,7 +1379,7 @@
       "familyId": "sunflower",
       "tier": "base",
       "quality": "白色",
-      "icon": "https://xbgd.pid.im/assets/standalone/39080.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/a/a9/sv1pp4uph1eym6dok8okcfyfx0r5izt.png/96px-%E9%BB%84%E5%90%91%E6%97%A5%E8%91%B5.png",
       "origin": "塔法"
     },
     {
@@ -1388,7 +1388,7 @@
       "familyId": "sunflower",
       "tier": "base",
       "quality": "白色",
-      "icon": "https://xbgd.pid.im/assets/standalone/42668.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/c/c4/e66lo698ychomjzuvizndh4pu6x7z8f.png/96px-%E7%BB%BF%E5%90%91%E6%97%A5%E8%91%B5.png",
       "origin": "塔法"
     },
     {
@@ -1397,7 +1397,7 @@
       "familyId": "sunflower",
       "tier": "blue",
       "quality": "蓝色",
-      "icon": "https://xbgd.pid.im/assets/standalone/43536.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/3/3a/ohtbdkzvxmgo9jzzekov0m06yzrx087.png/96px-%E7%82%BD%E6%A9%99%E5%90%91%E6%97%A5%E8%91%B5.png",
       "origin": "塔法",
       "recipe": {
         "parents": [
@@ -1413,7 +1413,7 @@
       "familyId": "sunflower",
       "tier": "blue",
       "quality": "蓝色",
-      "icon": "https://xbgd.pid.im/assets/standalone/91964.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/4/46/bd9hhfeyga32n6d0l8m9gdolnnvny6i.png/96px-%E5%A5%B6%E9%BB%84%E5%90%91%E6%97%A5%E8%91%B5.png",
       "origin": "塔法",
       "recipe": {
         "parents": [
@@ -1429,7 +1429,7 @@
       "familyId": "sunflower",
       "tier": "purple",
       "quality": "紫色",
-      "icon": "https://xbgd.pid.im/assets/standalone/40615.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/0/0d/fll3e89ufidiiryjer2noguwvj1sp6o.png/96px-%E6%B7%A1%E7%B2%89%E5%90%91%E6%97%A5%E8%91%B5.png",
       "origin": "塔法",
       "recipe": {
         "parents": [
@@ -1445,7 +1445,7 @@
       "familyId": "rose",
       "tier": "base",
       "quality": "白色",
-      "icon": "https://xbgd.pid.im/assets/standalone/62139.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/c/c4/95hew0kridsxuqtvczwdqyffpqgzjxg.png/96px-%E7%B2%89%E6%9C%88%E5%AD%A3.png",
       "origin": "禾夏"
     },
     {
@@ -1454,7 +1454,7 @@
       "familyId": "rose",
       "tier": "base",
       "quality": "白色",
-      "icon": "https://xbgd.pid.im/assets/standalone/56093.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/a/ad/4ctnmjuowbi4pi7z9rw80k85ix1fc1d.png/96px-%E8%93%9D%E6%9C%88%E5%AD%A3.png",
       "origin": "禾夏"
     },
     {
@@ -1463,7 +1463,7 @@
       "familyId": "rose",
       "tier": "base",
       "quality": "白色",
-      "icon": "https://xbgd.pid.im/assets/standalone/53360.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/e/ef/ducn4yyj0x0idbx1s9hwzhhlthkf9b7.png/96px-%E9%9D%92%E6%9C%88%E5%AD%A3.png",
       "origin": "禾夏"
     },
     {
@@ -1472,7 +1472,7 @@
       "familyId": "rose",
       "tier": "blue",
       "quality": "蓝色",
-      "icon": "https://xbgd.pid.im/assets/standalone/29098.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/d/d0/e0ocimeyjr7xxsx1ujac1hvn7upm54x.png/96px-%E5%A5%B6%E9%BB%84%E6%9C%88%E5%AD%A3.png",
       "origin": "禾夏",
       "recipe": {
         "parents": [
@@ -1488,7 +1488,7 @@
       "familyId": "rose",
       "tier": "blue",
       "quality": "蓝色",
-      "icon": "https://xbgd.pid.im/assets/standalone/28525.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/f/ff/90cuj4buxa2jfpl2ysb2gf7t5s4mkq4.png/96px-%E7%B4%AB%E9%9C%9E%E6%9C%88%E5%AD%A3.png",
       "origin": "禾夏",
       "recipe": {
         "parents": [
@@ -1504,7 +1504,7 @@
       "familyId": "rose",
       "tier": "purple",
       "quality": "紫色",
-      "icon": "https://xbgd.pid.im/assets/standalone/73988.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/0/04/3d5p96r1beeoi95cb9m1dcg8ljd7q10.png/96px-%E9%BB%91%E7%BB%92%E6%9C%88%E5%AD%A3.png",
       "origin": "禾夏",
       "recipe": {
         "parents": [
@@ -1520,7 +1520,7 @@
       "familyId": "amaryllis",
       "tier": "base",
       "quality": "白色",
-      "icon": "https://xbgd.pid.im/assets/standalone/55592.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/c/cb/gg0fat9zajjqvigg42jo2irdv6bexq6.png/96px-%E7%99%BD%E6%9C%B1%E9%A1%B6%E7%BA%A2.png",
       "origin": "塔法"
     },
     {
@@ -1529,7 +1529,7 @@
       "familyId": "amaryllis",
       "tier": "base",
       "quality": "白色",
-      "icon": "https://xbgd.pid.im/assets/standalone/88561.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/8/8a/t34hhoxqv7qj1zaymaxw8r7cgi324fu.png/96px-%E7%BA%A2%E6%9C%B1%E9%A1%B6%E7%BA%A2.png",
       "origin": "塔法"
     },
     {
@@ -1538,7 +1538,7 @@
       "familyId": "amaryllis",
       "tier": "base",
       "quality": "白色",
-      "icon": "https://xbgd.pid.im/assets/standalone/72562.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/3/3f/szrpf60jkfaoibyit3qsjek0n592trx.png/96px-%E6%A9%98%E6%9C%B1%E9%A1%B6%E7%BA%A2.png",
       "origin": "塔法"
     },
     {
@@ -1547,7 +1547,7 @@
       "familyId": "amaryllis",
       "tier": "blue",
       "quality": "蓝色",
-      "icon": "https://xbgd.pid.im/assets/standalone/30337.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/5/5b/agmm4p2yqaszmr2gif5nhyf8ajtm5xg.png/96px-%E5%A5%B6%E6%A1%83%E6%9C%B1%E9%A1%B6%E7%BA%A2.png",
       "origin": "塔法",
       "recipe": {
         "parents": [
@@ -1563,7 +1563,7 @@
       "familyId": "amaryllis",
       "tier": "blue",
       "quality": "蓝色",
-      "icon": "https://xbgd.pid.im/assets/standalone/33842.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/8/8d/k1sdlkxo5hpm5fz4ungasb83a3un52d.png/96px-%E9%9B%80%E9%BB%84%E6%9C%B1%E9%A1%B6%E7%BA%A2.png",
       "origin": "塔法",
       "recipe": {
         "parents": [
@@ -1579,7 +1579,7 @@
       "familyId": "amaryllis",
       "tier": "purple",
       "quality": "紫色",
-      "icon": "https://xbgd.pid.im/assets/standalone/69688.png",
+      "icon": "https://patchwiki.biligame.com/images/xbgd/thumb/9/99/iteg7ofv62bp1b1sbl72wh7e3ngg8zu.png/96px-%E9%9D%92%E5%A4%8F%E6%9C%B1%E9%A1%B6%E7%BA%A2.png",
       "origin": "塔法",
       "recipe": {
         "parents": [

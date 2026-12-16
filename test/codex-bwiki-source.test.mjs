@@ -37,8 +37,19 @@ function createFakeFetch({ failApiOnce = false, block = false } = {}) {
     if (url.includes('api.php')) {
       apiCalls += 1
       if (failApiOnce && apiCalls === 1) throw new Error('network down')
-      return response(200, apiBody([
-        {
+      if (url.includes('list=categorymembers')) {
+        return response(200, JSON.stringify({
+          query: {
+            categorymembers: [
+              { ns: 0, title: '竹子' },
+              { ns: 0, title: '肉' },
+            ],
+          },
+        }))
+      }
+      const requested = new URL(url).searchParams.get('titles')?.split('|') ?? []
+      const pagesByTitle = {
+        '小麦种子': {
           title: '小麦种子',
           pageid: 8815,
           revisions: [{
@@ -47,11 +58,27 @@ function createFakeFetch({ failApiOnce = false, block = false } = {}) {
             slots: { main: { content: '{{植物\n|编号=\n|类别=种子\n|售卖=1\n}}' } },
           }],
         },
-        {
-          title: '番茄苗',
-          missing: true,
+        '番茄苗': { title: '番茄苗', missing: true },
+        '竹子': {
+          title: '竹子',
+          pageid: 5821,
+          revisions: [{
+            revid: 22177,
+            timestamp: '2026-12-11T03:33:31Z',
+            slots: { main: { content: '{{杂物\n|编号=8\n|类别=杂物\n|类型=木材\n|售卖=5\n}}' } },
+          }],
         },
-      ]))
+        '肉': {
+          title: '肉',
+          pageid: 5822,
+          revisions: [{
+            revid: 22178,
+            timestamp: '2026-12-11T03:33:31Z',
+            slots: { main: { content: '{{杂物\n|编号=9\n|类别=杂物\n|类型=食材\n|售卖=2\n}}' } },
+          }],
+        },
+      }
+      return response(200, apiBody(requested.map((title) => pagesByTitle[title]).filter(Boolean)))
     }
     return response(200, LIST_HTML)
   }
@@ -78,7 +105,7 @@ test('fetches the member list and batches raw pages into a snapshot plus page fa
   const snapshot = await source.fetch()
   assert.equal(snapshot.schema, 1)
   assert.equal(snapshot.fetchedAt, '2026-12-16T07:30:00.000Z')
-  assert.equal(snapshot.rows.length, 2)
+  assert.equal(snapshot.rows.length, 4)
   assert.equal(snapshot.rows[0].title, '小麦种子')
   assert.equal(snapshot.rows[0].group, '种子')
   assert.equal(snapshot.items['小麦种子'].pageid, 8815)
@@ -88,7 +115,9 @@ test('fetches the member list and batches raw pages into a snapshot plus page fa
   assert.equal(snapshot.failedPages[0].title, '番茄苗')
   assert.equal(snapshot.failedPages[0].ok, false)
   assert.equal(snapshot.pages[0].listRow.group, '种子')
-  assert.equal(snapshot.inventory.groups.length, 6)
+  assert.equal(snapshot.inventory.groups.length, 7)
+  assert.deepEqual(snapshot.inventory.groups.at(-1).titles, ['竹子', '肉'])
+  assert.equal(snapshot.items['竹子'].pageid, 5821)
   assert.deepEqual(snapshot.inventory.groups[0].titles, ['小麦种子', '番茄苗'])
   assert.ok(fake.urls.some((url) => url.includes('titles=') && url.includes(encodeURIComponent('小麦种子'))))
   assert.ok(log.events.some((event) => event.event === 'codex.bwiki.fetch.done' && event.fields.failed === 1))
@@ -105,7 +134,7 @@ test('retries a transient network failure once', async () => {
     log: createLogger(),
   })
   const snapshot = await source.fetch()
-  assert.equal(fake.apiCalls(), 2)
+  assert.equal(fake.apiCalls(), 3)
   assert.equal(snapshot.items['小麦种子'].revision, 16507)
 })
 

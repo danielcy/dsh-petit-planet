@@ -33,10 +33,10 @@ test('星屿源数据是 3 个区域各 12 座岛', () => {
   }
 })
 
-test('分布索引覆盖 390 个有落点或出现条件的条目', () => {
+test('分布索引覆盖 396 个有落点或出现条件的条目', () => {
   assert.equal(locations.version, 1)
   assert.equal(locations.stats.entries, Object.keys(locations.entries).length)
-  assert.equal(locations.stats.entries, 390)
+  assert.equal(locations.stats.entries, 396)
   assert.equal(locations.stats.universal, 1)
   assert.equal(locations.stats.appearance, 317)
   assert.equal(locations.stats.conditioned, 12)

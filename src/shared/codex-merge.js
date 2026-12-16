@@ -133,7 +133,7 @@ function makeNewItem(record, id, gameSource) {
   const { facts } = mergeCodexFacts([], record.facts, fallbackFacts)
   const item = {
     id,
-    name: record.title,
+    name: record.name ?? record.title,
     category: record.category,
     subcategory: record.subcategory,
     quality: '',
@@ -152,7 +152,7 @@ function enrichmentFacts(record, id, gameSource) {
 }
 
 function cleanOverlayPatch(record, id, gameSource) {
-  const patch = { name: record.title }
+  const patch = { name: record.name ?? record.title }
   if (nonEmpty(record.description)) patch.description = record.description
   if (nonEmpty(record.icon)) patch.icon = record.icon
   if (record.purchasePrice) patch.purchasePrice = record.purchasePrice
@@ -207,7 +207,7 @@ export function mergeCodexItems({
     generatedAt: source?.fetchedAt ?? null,
     source: source?.label ?? '',
     batch: {
-      name: PLANTING_CATEGORY,
+      name: '全分类图鉴',
       totalRows: parsed.length,
       importedNew: 0,
       updatedExisting: 0,
@@ -260,12 +260,15 @@ export function mergeCodexItems({
       continue
     }
     priceGapsFor(record, record.category, record.title)
-    const existing = findExisting(record.title)
+    const recordName = record.name ?? record.title
+    const existing = findExisting(recordName)
     if (existing) {
       prepared.push({ record, existing, gameId: null, id: existing.id, target: 'existing' })
       continue
     }
-    const resolution = gameSource?.resolve ? gameSource.resolve(record.title) : { status: 'not-found', ids: [], candidates: [] }
+    const resolution = gameSource?.resolve
+      ? gameSource.resolve(recordName, { category: record.category })
+      : { status: 'not-found', ids: [], candidates: [] }
     if (resolution.status === 'not-found') {
       gaps.missingItems.push({ title: record.title, category: record.category ?? null, group: record.listGroup ?? '' })
       continue
@@ -443,6 +446,7 @@ export function mergeCodexItems({
     items,
     baseCategories,
     gaps,
+    records,
   })
   return { items, records, gaps, parsed }
 }
@@ -460,7 +464,7 @@ function provenanceOf(record, source = {}) {
 
 const BWIKI_SOURCE_LABEL_FOR_RECORDS = 'BWIKI 星布谷地图鉴'
 
-function summarizeGapCategories({ items, baseCategories, gaps }) {
+function summarizeGapCategories({ items, baseCategories, gaps, records = [] }) {
   const order =
     Array.isArray(baseCategories) && baseCategories.length > 0
       ? baseCategories.map((category) => category.id)
@@ -483,23 +487,38 @@ function summarizeGapCategories({ items, baseCategories, gaps }) {
   const failed = summarize('failedPages')
   const priceMissing = summarize('priceMissing')
   const priceUnparsed = summarize('priceUnparsed')
+  const importedByCategory = new Map()
+  const processedCategories = new Set()
+  for (const record of records) {
+    const category = record?.item?.category ?? items.find((item) => item.id === record?.id)?.category ?? null
+    if (!category) continue
+    processedCategories.add(category)
+    if (record.kind === 'new') {
+      importedByCategory.set(category, (importedByCategory.get(category) ?? 0) + 1)
+    }
+  }
   return order
     .filter((id) => id !== NEIGHBOR_CATEGORY)
-    .map((id) => ({
-      id,
-      name: id,
-      count: counts.get(id) ?? 0,
-      status: id === PLANTING_CATEGORY ? 'complete' : 'pending',
-      importedNew: id === PLANTING_CATEGORY ? gaps.batch.importedNew : 0,
-      updatedExisting: gaps.batch.existingUpdates?.[id] ?? 0,
-      missingItems: missing[id] ?? 0,
-      ambiguousItems: ambiguous[id] ?? 0,
-      idConflicts: conflicts[id] ?? 0,
-      unclassified: unclassified[id] ?? 0,
-      priceMissing: priceMissing[id] ?? 0,
-      priceUnparsed: priceUnparsed[id] ?? 0,
-      failedPages: failed[id] ?? 0,
-    }))
+    .map((id) => {
+      const pending =
+        (missing[id] ?? 0) + (ambiguous[id] ?? 0) + (conflicts[id] ?? 0) +
+        (unclassified[id] ?? 0) + (failed[id] ?? 0)
+      return {
+        id,
+        name: id,
+        count: counts.get(id) ?? 0,
+        status: processedCategories.has(id) && pending === 0 ? 'complete' : 'pending',
+        importedNew: importedByCategory.get(id) ?? 0,
+        updatedExisting: gaps.batch.existingUpdates?.[id] ?? 0,
+        missingItems: missing[id] ?? 0,
+        ambiguousItems: ambiguous[id] ?? 0,
+        idConflicts: conflicts[id] ?? 0,
+        unclassified: unclassified[id] ?? 0,
+        priceMissing: priceMissing[id] ?? 0,
+        priceUnparsed: priceUnparsed[id] ?? 0,
+        failedPages: failed[id] ?? 0,
+      }
+    })
 }
 
 /**

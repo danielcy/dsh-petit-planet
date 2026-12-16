@@ -119,7 +119,7 @@ test('entry appends 分布 with 稀有状态 when the snapshot carries it', asyn
 })
 
 test('ambiguous and missing names stay actionable', async () => {
-  const partial = resolveEntry(catalog, '苹果')
+  const partial = resolveEntry(catalog, '花')
   assert.equal(partial.entry, null)
   assert.ok(partial.ambiguous.length > 0)
 

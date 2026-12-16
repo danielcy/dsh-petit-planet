@@ -20,6 +20,7 @@ function jsonResponse(value, status = 200) {
 const GARDENING = { crops: [], chains: [], flowers: [], fertilizers: [], gathering: [] }
 const MATERIALS = { 30031: { name: '树胶' } }
 const META = { dataVersion: 'test' }
+const CODEX = { 0: { id: 30215, name: '小麦', category: 'plants' } }
 
 function createFakeFetch({ fail = null, failTimes = 0, onRequest } = {}) {
   let failures = 0
@@ -32,11 +33,12 @@ function createFakeFetch({ fail = null, failTimes = 0, onRequest } = {}) {
     if (url.endsWith('gardening.json')) return jsonResponse(GARDENING)
     if (url.endsWith('materials.json')) return jsonResponse(MATERIALS)
     if (url.endsWith('meta.json')) return jsonResponse(META)
+    if (url.endsWith('codex.json')) return jsonResponse(CODEX)
     return jsonResponse({}, 404)
   }
 }
 
-test('fetches gardening, materials, and meta from the planet_wiki raw base', async () => {
+test('fetches gardening, materials, meta, and codex from the planet_wiki raw base', async () => {
   const requests = []
   const source = createCodexGameDataSource({
     fetchImpl: createFakeFetch({ onRequest: (url) => requests.push(url) }),
@@ -48,8 +50,9 @@ test('fetches gardening, materials, and meta from the planet_wiki raw base', asy
   assert.deepEqual(data.gardening, GARDENING)
   assert.deepEqual(data.materials, MATERIALS)
   assert.equal(data.meta.dataVersion, 'test')
+  assert.deepEqual(data.codex, CODEX)
   assert.equal(data.fetchedAt, '2026-12-16T08:00:00.000Z')
-  assert.equal(requests.length, 3)
+  assert.equal(requests.length, 4)
   assert.ok(requests.every((url) => url.startsWith(PLANET_WIKI_RAW_BASE)))
 })
 
@@ -64,6 +67,7 @@ test('retries a transient network failure', async () => {
       }
       if (url.endsWith('gardening.json')) return jsonResponse(GARDENING)
       if (url.endsWith('materials.json')) return jsonResponse(MATERIALS)
+      if (url.endsWith('codex.json')) return jsonResponse(CODEX)
       return jsonResponse(META)
     },
     retryDelayMs: 0,
@@ -78,6 +82,7 @@ test('reports upstream and malformed responses', async () => {
     fetchImpl: async (url) => {
       if (url.endsWith('meta.json')) return jsonResponse({ error: 'nope' }, 503)
       if (url.endsWith('gardening.json')) return jsonResponse(GARDENING)
+      if (url.endsWith('codex.json')) return jsonResponse(CODEX)
       return jsonResponse(MATERIALS)
     },
     retries: 0,
@@ -93,6 +98,7 @@ test('reports upstream and malformed responses', async () => {
     fetchImpl: async (url) => {
       if (url.endsWith('gardening.json')) return { ok: true, status: 200, async text() { return 'not-json' } }
       if (url.endsWith('materials.json')) return jsonResponse(MATERIALS)
+      if (url.endsWith('codex.json')) return jsonResponse(CODEX)
       return jsonResponse(META)
     },
     log: { info() {}, warn() {}, error() {} },
@@ -108,6 +114,7 @@ test('rejects malformed gardening structure', async () => {
     fetchImpl: async (url) => {
       if (url.endsWith('gardening.json')) return jsonResponse({ crops: 'wrong' })
       if (url.endsWith('materials.json')) return jsonResponse(MATERIALS)
+      if (url.endsWith('codex.json')) return jsonResponse(CODEX)
       return jsonResponse(META)
     },
     log: { info() {}, warn() {}, error() {} },

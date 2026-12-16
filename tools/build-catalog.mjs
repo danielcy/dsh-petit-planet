@@ -22,14 +22,14 @@ import { buildInventoryGaps, normalizeInventorySnapshot } from '../src/shared/co
 import { mergeCodexItems, PLANTING_CATEGORY, PLANTING_SUBCATEGORIES } from '../src/shared/codex-merge.js'
 
 const DEFAULT_SOURCE = fileURLToPath(new URL('./sources/planet-1.0', import.meta.url))
-const DEFAULT_BWIKI_SOURCE = fileURLToPath(new URL('./sources/bwiki-1.0/planting-materials.json', import.meta.url))
+const DEFAULT_BWIKI_SOURCE = fileURLToPath(new URL('./sources/bwiki-1.0/items.json', import.meta.url))
 const DEFAULT_INVENTORY_SOURCE = fileURLToPath(new URL('./sources/bwiki-1.0/category-inventory.json', import.meta.url))
 const DEFAULT_GAME_SOURCE = fileURLToPath(new URL('./sources/planet-wiki-1.0', import.meta.url))
 const OUTPUT_REL = 'data/catalog.json'
 const GAPS_OUTPUT_REL = 'data/codex-gaps.json'
 
 const BASE_EXPECTED_ITEMS = 2382
-const EXPECTED_ITEMS = 2871
+const EXPECTED_ITEMS = 3033
 const EXPECTED_NEIGHBORS = 18
 
 // Fixed display order: the test suite pins this, and items follow it too.
@@ -48,7 +48,18 @@ const BASE_EXPECTED_COUNTS = new Map([
   ['露卡果实', 23],
   ['杂物', 16],
 ])
-const EXPECTED_COUNTS = new Map([...BASE_EXPECTED_COUNTS, [PLANTING_CATEGORY, 489]])
+const EXPECTED_COUNTS = new Map([
+  ['家具', 1030],
+  ['服饰', 650],
+  ['妆容', 33],
+  ['生物', 317],
+  ['植物', 276],
+  ['菜肴', 160],
+  ['发型', 31],
+  ['露卡果实', 23],
+  ['杂物', 24],
+  [PLANTING_CATEGORY, 489],
+])
 
 // The 18 shipped neighbors get readable, stable slugs. Unknown names fall back
 // to a deterministic hash suffix so the rule never depends on a pinyin library.
@@ -453,7 +464,7 @@ const main = async () => {
 
   const catalogPath = path.join(sourceDir, 'catalog.json')
   const neighborsPath = path.join(sourceDir, 'neighbors.json')
-  const gamePaths = ['gardening.json', 'materials.json', 'meta.json'].map((name) =>
+  const gamePaths = ['gardening.json', 'materials.json', 'meta.json', 'codex.json'].map((name) =>
     path.join(gameSource, name),
   )
   const missing = [catalogPath, neighborsPath, bwikiSource, inventorySource, ...gamePaths].filter(
@@ -463,14 +474,15 @@ const main = async () => {
     fail('source-not-found', { path: missing.join('|') })
   }
 
-  const [rawCatalog, rawNeighborsFile, rawBwiki, rawInventory, gardening, materials, meta] = await Promise.all([
+  const [rawCatalog, rawNeighborsFile, rawBwiki, rawInventory, gardening, materials, meta, codex] = await Promise.all([
     readJson(catalogPath, 'catalog.json'),
     readJson(neighborsPath, 'neighbors.json'),
-    readJson(bwikiSource, 'planting-materials.json'),
+    readJson(bwikiSource, 'items.json'),
     readJson(inventorySource, 'category-inventory.json'),
     readJson(gamePaths[0], 'gardening.json'),
     readJson(gamePaths[1], 'materials.json'),
     readJson(gamePaths[2], 'meta.json'),
+    readJson(gamePaths[3], 'codex.json'),
   ])
   const gameSourcePath = path.join(gameSource, 'source.json')
   const gameSnapshot = existsSync(gameSourcePath)
@@ -523,11 +535,11 @@ const main = async () => {
   } catch (error) {
     fail('source-shape-invalid', { file: 'category-inventory.json', detail: error?.message ?? error })
   }
-  const resolvedGame = createCodexGameSource({ gardening, materials, meta })
+  const resolvedGame = createCodexGameSource({ gardening, materials, meta, codex })
   const merged = mergeCodexItems({
     baseItems: items,
     baseCategories,
-    bwikiPages: bwikiSnapshot.pages,
+    bwikiPages: [...bwikiSnapshot.pages, ...bwikiSnapshot.failedPages],
     gameSource: resolvedGame,
     source: {
       label: bwikiSnapshot.source || 'BWIKI 星布谷地图鉴',

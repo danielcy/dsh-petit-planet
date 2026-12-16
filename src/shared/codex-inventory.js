@@ -1,4 +1,4 @@
-import { normalizeTitle } from './codex-bwiki.js'
+import { normalizeTitle, splitBwikiTitle } from './codex-bwiki.js'
 
 export const INVENTORY_SOURCE_LABEL =
   'BWIKI 星布谷地图鉴分类筛选页成员清单（缺口盘点）'
@@ -89,7 +89,9 @@ export function buildInventoryGaps({ inventory, items = [], neighbors = [] }) {
     const missing = []
     let found = 0
     for (const title of group.titles) {
-      if (known.has(normalizeTitle(title))) found += 1
+      const split = splitBwikiTitle(title)
+      const matches = known.has(normalizeTitle(title)) || known.has(split.name)
+      if (matches) found += 1
       else missing.push(title)
     }
     return {

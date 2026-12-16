@@ -13,15 +13,15 @@ const gaps = JSON.parse(
 )
 
 const EXPECTED_CATEGORIES = [
-  ['家具', 972],
-  ['服饰', 628],
+  ['家具', 1030],
+  ['服饰', 650],
   ['妆容', 33],
   ['发型', 31],
   ['生物', 317],
-  ['植物', 202],
+  ['植物', 276],
   ['菜肴', 160],
   ['露卡果实', 23],
-  ['杂物', 16],
+  ['杂物', 24],
   ['种植材料', 489],
   ['友邻', 18],
 ]
@@ -47,8 +47,8 @@ test('十一个分类按固定顺序排列，且计数正确', () => {
   }
 })
 
-test('items 共 2871 条且 id 全局唯一', () => {
-  assert.equal(catalog.items.length, 2871)
+test('items 共 3033 条且 id 全局唯一', () => {
+  assert.equal(catalog.items.length, 3033)
 
   const seen = new Set()
   for (const item of catalog.items) {
@@ -192,18 +192,19 @@ test('别名不会与仍在使用的条目名称重复', () => {
 })
 
 test('缺口清单按实际筛选页成员统计全分类覆盖情况', () => {
-  assert.equal(gaps.inventoryGaps.totals.total, 3036)
-  assert.equal(gaps.inventoryGaps.totals.found, 2699)
-  assert.equal(gaps.inventoryGaps.totals.missing, 337)
+  assert.equal(gaps.inventoryGaps.totals.total, 3065)
+  assert.equal(gaps.inventoryGaps.totals.found, 2930)
+  assert.equal(gaps.inventoryGaps.totals.missing, 135)
   assert.deepEqual(
     gaps.inventoryGaps.groups.map((group) => [group.name, group.total, group.found, group.missingCount]),
     [
       ['种植材料', 574, 495, 79],
-      ['植物', 265, 196, 69],
+      ['植物', 265, 265, 0],
       ['生物', 268, 268, 0],
-      ['菜肴', 165, 156, 9],
-      ['家具', 1026, 953, 73],
-      ['服饰', 738, 631, 107],
+      ['菜肴', 165, 161, 4],
+      ['家具', 1026, 1011, 15],
+      ['服饰', 738, 706, 32],
+      ['杂物', 29, 24, 5],
     ],
   )
   assert.ok(gaps.inventoryGaps.groups.every((group) => group.missing.length === group.missingCount))
@@ -220,7 +221,7 @@ test('新增妆容分类、工具皮肤子类和新友邻', () => {
   assert.equal(
     catalog.items.filter((item) => item.category === '服饰' && item.subcategory === '工具皮肤')
       .length,
-    8,
+    10,
   )
 
   const newNeighbors = ['图塔', '墨尔斯', '格连', '艾莎莎尼', '莫白', '鹊可']

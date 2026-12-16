@@ -1,7 +1,7 @@
 /**
- * Network side of the BWIKI 种植材料 source.
+ * Network side of the BWIKI 图鉴 source.
  *
- * Listing rows come from the rendered 筛选 page; raw item parameters come from
+ * Membership comes from the rendered 筛选 pages; raw item parameters come from
  * the MediaWiki API in bounded title batches. Parsing itself stays in
  * `shared/codex-bwiki.js` so the manual snapshot and the runtime refresh share
  * one deterministic contract. This module only fetches bytes and reports
@@ -21,6 +21,8 @@ export const BWIKI_LIST_URL = 'https://wiki.biligame.com/xbgd/%E7%A7%8D%E6%A4%8D
 export const BWIKI_API_URL = 'https://wiki.biligame.com/xbgd/api.php'
 export const BWIKI_INDEX_URL = 'https://wiki.biligame.com/xbgd/%E6%9D%A1%E7%9B%AE%E7%B4%A2%E5%BC%95'
 export const BWIKI_USER_AGENT = 'dsh-petit-planet/0.1 (codex refresh)'
+export const BWIKI_MISC_CATEGORY = 'Category:杂物'
+export const BWIKI_MISC_URL = 'https://wiki.biligame.com/xbgd/Category:%E6%9D%82%E7%89%A9'
 
 const bw = (pageTitle) => `https://wiki.biligame.com/xbgd/${encodeURIComponent(pageTitle)}`
 
@@ -80,6 +82,7 @@ function revisionContent(revision) {
  * @param {number} [options.batchSize]
  * @param {string} [options.listUrl]
  * @param {string} [options.apiUrl]
+ * @param {string|null} [options.miscCategory] Category containing the 杂物 pages
  */
 export function createCodexBwikiSource({
   fetchImpl = globalThis.fetch,
@@ -92,6 +95,7 @@ export function createCodexBwikiSource({
   listUrl = BWIKI_LIST_URL,
   apiUrl = BWIKI_API_URL,
   inventoryPages = BWIKI_INVENTORY_PAGES,
+  miscCategory = BWIKI_MISC_CATEGORY,
   log = hostLog,
 } = {}) {
   if (typeof fetchImpl !== 'function') {
@@ -196,12 +200,100 @@ export function createCodexBwikiSource({
     }
   }
 
+  async function fetchCategoryMembers(categoryTitle) {
+    const params = new URLSearchParams({
+      action: 'query',
+      list: 'categorymembers',
+      cmtitle: categoryTitle,
+      cmnamespace: '0',
+      cmlimit: '500',
+      format: 'json',
+      formatversion: '2',
+    })
+    const text = await requestText(`${apiUrl}?${params.toString()}`)
+    let payload
+    try {
+      payload = JSON.parse(text)
+    } catch (error) {
+      throw new CodexBwikiSourceError('malformed', 'BWIKI 分类成员返回的不是 JSON', { cause: error })
+    }
+    const members = payload?.query?.categorymembers
+    if (!Array.isArray(members)) {
+      throw new CodexBwikiSourceError('malformed', 'BWIKI 分类成员返回格式不符合预期')
+    }
+    return [...new Set(
+      members
+        .filter((member) => member?.ns === 0 && typeof member.title === 'string')
+        .map((member) => normalizeTitle(member.title))
+        .filter(Boolean),
+    )]
+  }
+
   async function fetch({ onList, onBatch, onInventory } = {}) {
     log.info('codex.bwiki.fetch.start', { listUrl })
     const listHtml = await requestText(listUrl)
-    const rows = extractBwikiListRows(listHtml)
-    if (rows.length === 0) {
+    const primaryRows = extractBwikiListRows(listHtml)
+    if (primaryRows.length === 0) {
       throw new CodexBwikiSourceError('empty-list', 'BWIKI 种植材料列表为空，已保留旧数据')
+    }
+    const inventoryGroups = [
+      {
+        name: '种植材料',
+        pageTitle: '种植材料筛选',
+        url: listUrl,
+        titles: primaryRows.map((row) => row.title),
+      },
+    ]
+    const memberRows = []
+    for (const [index, page] of inventoryPages.entries()) {
+      if (index > 0 && delayMs > 0) await sleep(delayMs)
+      const html = await requestText(page.url)
+      const pageRows = extractBwikiListRows(html)
+      if (pageRows.length === 0) {
+        throw new CodexBwikiSourceError('empty-list', `BWIKI ${page.name}筛选页成员为空，已保留旧数据`)
+      }
+      inventoryGroups.push({
+        name: page.name,
+        pageTitle: page.pageTitle,
+        url: page.url,
+        titles: pageRows.map((row) => row.title),
+      })
+      memberRows.push(...pageRows)
+      onInventory?.({
+        page: index + 2,
+        total: inventoryPages.length + 1,
+        name: page.name,
+        titles: pageRows.length,
+      })
+    }
+
+    if (miscCategory) {
+      const miscTitles = await fetchCategoryMembers(miscCategory)
+      if (miscTitles.length === 0) {
+        throw new CodexBwikiSourceError('empty-list', 'BWIKI 杂物分类成员为空，已保留旧数据')
+      }
+      inventoryGroups.push({
+        name: '杂物',
+        pageTitle: miscCategory,
+        url: BWIKI_MISC_URL,
+        titles: miscTitles,
+      })
+      memberRows.push(...miscTitles.map((title) => ({ title, group: '杂物', icon: '' })))
+      onInventory?.({
+        page: inventoryPages.length + 2,
+        total: inventoryPages.length + 2,
+        name: '杂物',
+        titles: miscTitles.length,
+      })
+    }
+
+    const rows = []
+    const seenTitles = new Set()
+    for (const row of [...primaryRows, ...memberRows]) {
+      const key = normalizeTitle(row.title)
+      if (!key || seenTitles.has(key)) continue
+      seenTitles.add(key)
+      rows.push({ ...row, title: key })
     }
     const rowsByTitle = new Map(rows.map((row) => [normalizeTitle(row.title), row]))
     const titles = rows.map((row) => normalizeTitle(row.title))
@@ -244,34 +336,6 @@ export function createCodexBwikiSource({
       rows: rows.map((row) => ({ title: row.title, group: row.group, icon: row.icon })),
       items,
       failedPages,
-    }
-    const inventoryGroups = [
-      {
-        name: '种植材料',
-        pageTitle: '种植材料筛选',
-        url: listUrl,
-        titles: rows.map((row) => row.title),
-      },
-    ]
-    for (const [index, page] of inventoryPages.entries()) {
-      if (index > 0 && delayMs > 0) await sleep(delayMs)
-      const html = await requestText(page.url)
-      const memberRows = extractBwikiListRows(html)
-      if (memberRows.length === 0) {
-        throw new CodexBwikiSourceError('empty-list', `BWIKI ${page.name}筛选页成员为空，已保留旧数据`)
-      }
-      inventoryGroups.push({
-        name: page.name,
-        pageTitle: page.pageTitle,
-        url: page.url,
-        titles: memberRows.map((row) => row.title),
-      })
-      onInventory?.({
-        page: index + 2,
-        total: inventoryPages.length + 1,
-        name: page.name,
-        titles: memberRows.length,
-      })
     }
     const inventory = {
       schema: 1,
