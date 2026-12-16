@@ -305,6 +305,14 @@ function storeRefLabel(ref: { title?: string | null; onlineItemId?: number | nul
   return '未知物品'
 }
 
+function shelfPriceText(
+  price: { amount?: unknown; currency?: unknown } | null | undefined,
+): string | null {
+  if (!price || typeof price.amount !== 'number' || typeof price.currency !== 'string') return null
+  if (price.currency === '碎钱') return `￥${price.amount}`
+  return `${price.amount} ${price.currency}`
+}
+
 // ---------------------------------------------------------------------------
 // Styles (scoped to .pp-online-root; rendering twice is harmless)
 // ---------------------------------------------------------------------------
@@ -1577,16 +1585,17 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
                   <ul className="pp-online-shelves">
                     {shelves.map((shelf, shelfIndex) => {
                       const label = storeRefLabel(shelf)
+                      const purchasePrice = shelfPriceText(shelf.purchasePrice)
                       return (
                         <li className="pp-online-shelf" key={shelfIndex}>
                           {renderIcon(label, shelf.icon, 'lg')}
                           <span className="pp-online-shelf-name">{label}</span>
-                          {shelf.purchasePrice ? (
+                          {purchasePrice ? (
                             <span
                               className="pp-online-shelf-price"
                               data-online-shelf-price="purchase"
                             >
-                              购买价 {shelf.purchasePrice.amount} {shelf.purchasePrice.currency}
+                              {purchasePrice}
                             </span>
                           ) : null}
                         </li>

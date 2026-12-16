@@ -1155,7 +1155,7 @@ test('SSR 格连商店：物品搜索、货架名称与数字编号回退、空/
   assert.equal(countMatches(panel, /class="pp-online-shelf"/g), 2)
   assert.match(
     panel,
-    /class="pp-online-shelf"><span class="pp-online-icon pp-online-icon-lg pp-online-icon-fallback" aria-hidden="true">板<\/span><span class="pp-online-shelf-name">板栗木陶瓷马桶<\/span><span class="pp-online-shelf-price" data-online-shelf-price="purchase">购买价 240 碎钱<\/span><\/li>/,
+    /class="pp-online-shelf"><span class="pp-online-icon pp-online-icon-lg pp-online-icon-fallback" aria-hidden="true">板<\/span><span class="pp-online-shelf-name">板栗木陶瓷马桶<\/span><span class="pp-online-shelf-price" data-online-shelf-price="purchase">￥240<\/span><\/li>/,
   )
   assert.match(
     panel,
