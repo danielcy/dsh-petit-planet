@@ -244,3 +244,66 @@ None — 本轮对照校验未发现 P0/P1。
 - 全量 `npm test`：**339 pass / 0 fail**（`test/recipes-*.test.mjs` 新增 22 条，`test/catalog-api.test.mjs` 更新 ETag 断言）。
 - `node build.mjs`：`lib/host.js` 150835 B、`lib/client.js` 324357 B、`lib/client.cjs.js` 324179 B。
 - 部署：profile 副本已 rsync（`data/recipes.json`、`catalog.json` 字节一致），`include:petit-planet` disable → enable 均 `application: applied`。
+
+---
+
+# Code Review Report
+
+- **Branch:** `feat/petit-planet`
+- **Review range:** `527d131..8c89308`
+- **Reviewer model:** `deepseek-v4.1-flash-1214`
+- **Generated at:** 2026-12-16 01:57:56 UTC
+- **Final test suite:** 534 pass / 0 fail — `NODE_NO_WARNINGS=1 node --test test/*.test.mjs`
+
+## Summary
+
+第七轮对应 PRD `.scratch/petit-planet-online/PRD.md`，交付只读、仅国服的「联机」页签与 `planet_online_codes` 工具，覆盖星海菜市、格连商店、寄售、星蓝图、心愿蹲货和星球详情，复用 45 秒内存缓存与旧数据兜底。实现由 7 个子任务、4 批 sdd-parallel 流程完成，经逐任务审阅、全局合并和最终全分支审阅。
+
+最终审阅提出 1 个 P0、2 个 P1、7 个 P2。P0 与 P1 全部在 `8c89308` 修复并通过复审；7 个 P2 均记录为 Deferred（不阻塞）。复审结论：**Approved**，无 P0/P1 遗留、无回归。最终修复子代理遭遇 429 限流，未完成的改动由 lead 核对、补全、重建并验证后提交，修复记录见 `.git/sdd-parallel/final-fix-report.md`。
+
+## P0 Issues (Critical — Must Fix)
+
+### P0-1: 星球详情与宿主联机数据契约不匹配
+- **Status:** Resolved
+- **Severity:** P0
+- **File:line:** `src/client/views/OnlineView.tsx:168-258`、`:1664-1720`
+- **Description:** 视图把 `prices` 当作对象、把 shelves/consign 当作字符串数组渲染，但宿主将 `prices` 归一化为 `[{crop,price,updatedAt,source}]`，物品条目为 `{onlineItemId,catalogId,title,category,...}` 对象（未映射时 `title:null`）。结果所有作物价格显示 `—`，未映射物品被 `JSON.stringify` 输出；旧 fixture 伪造了宿主不会产出的形状，测试未发现漂移。
+- **Resolution:** `planetPriceEntries` 读取真实价格数组，渲染作物、价格、更新时间、来源（空值保留 `—`）；`itemEntryLabel` 依次显示 `title`、数字 `onlineItemId`、`—`，不再序列化对象；星球详情补充 `spec` 与寄售条目对象渲染。fixture 改为真实宿主形状，并新增经真实 `createOnlineGateway` 的端到端契约测试（`test/online-view.test.mjs:1641`）。提交 `8c89308`。
+
+## P1 Issues (Important — Should Fix)
+
+### P1-1: 寄售「同店其它寄售」可能重复列出目标物品
+- **Status:** Resolved
+- **Severity:** P1
+- **File:line:** `src/client/views/OnlineView.tsx:1268-1278`
+- **Description:** 过滤同店其它寄售时只比较 `entry.catalogId !== item.catalogId`。真实重复映射组 `xinggu:50270` / `xinggu:30109` 均映射到在线编号 `5821`（反向代表为 `xinggu:30109`），从 `50270` 进入时目标条目会在其它寄售中再次出现。
+- **Resolution:** 双方都有 `onlineItemId` 时按在线编号比较，缺失时才回退到 `catalogId`，与宿主工具 `online-tool.js:99-103` 的判定一致；新增重复映射回归测试（`test/online-view.test.mjs:1214`）。提交 `8c89308`。
+
+### P1-2: 格连商店/寄售板块缺少心愿单入口
+- **Status:** Resolved
+- **Severity:** P1
+- **File:line:** `src/client/views/OnlineView.tsx:932-947`、`:1133`、`:1231`
+- **Description:** 此前只有物品搜索结果能加入心愿单，格连商店与寄售结果没有入口，违反 PRD 故事 45 的三入口要求。
+- **Resolution:** 抽公共 `renderWishlistToggle`，在两个板块的物品标题区显示加入/已在心愿单状态，仅 mapped+available 物品可加入；新增 SSR 回归测试覆盖两板块、未映射不可加、添加与移除后的状态（`test/online-view.test.mjs:1258`）。提交 `8c89308`。
+
+## P2 Issues (Minor — Nice to Have)
+
+- **P2-1** — `tools/build-online-item-map.mjs` 使用当前时间作为 `generatedAt`，每次重跑会弄脏工作区：Deferred。
+- **P2-2** — 地图构建 CLI stdout 只输出计数，未列出 unmatched/ambiguous 清单（报告 JSON 中有明细）：Deferred。
+- **P2-3** — `src/host/online-tool.js` 全部 section 失败时仍逐条记录 `online.tool.section.fail`：Deferred。
+- **P2-4** — 菜市 tops 截断文案与其它板块的「共 N 条」不统一：Deferred。
+- **P2-5** — `test/assistant-wiring.test.mjs:196` 与 `test/online-wiring.test.mjs:106` 仍有固定等待：Deferred。
+- **P2-6** — `online-item-map` 的打包路径候选只有运行时回退，无专门测试：Deferred。
+- **P2-7** — gateway 与客户端 API 的内存缓存 Map 不清理过期键，长会话可能缓慢增长：Deferred。
+
+## Fix Commits
+
+- `8c89308` — `fix(online): align planet detail data, dedupe consign target, expose wishlist toggles`
+
+## Re-Review Result
+
+**Approved** (no P0/P1 remaining)。复审检查了 `3dbb98f..8c89308` 的修复并回归检查全分支；P0-1、P1-1、P1-2 均为 Resolved，新增测试使用了真实宿主/gateway 形状并覆盖重复映射、两个心愿单入口和移除后状态，不是空洞断言。复审运行全量测试 **534 pass / 0 fail**，确认 `lib/client.js` 与 `lib/client.cjs.js` 已包含修复，工作树干净。7 个 P2 仍为 Deferred，无新增回归。
+
+## Acknowledged Findings Justification
+
+None — 所有 P0/P1 均以修复方式关闭，无 Acknowledged P0/P1。P2 的 Deferred 说明见上。

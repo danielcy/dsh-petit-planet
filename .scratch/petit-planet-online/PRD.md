@@ -1,6 +1,6 @@
 # PRD：联机
 
-Status: needs-triage
+Status: complete
 Feature-Slug: petit-planet-online
 
 ## Problem Statement
@@ -220,3 +220,13 @@ Feature-Slug: petit-planet-online
 - 心愿单是设备本地数据，清除浏览器站点数据会丢失；这是「只存本机、不同步」的直接结果，界面应给出简短说明。
 - 建议在实现前补 ADR-0009，记录：依赖未公开第三方只读接口、只读边界、仅国服、短缓存与旧数据回退、本地心愿单、构建期映射与来源标注。ADR-0002 仍只约束图鉴静态快照，不被本 PRD 推翻；如果后续接入官方接口，应另立 ADR 替换本决策，而不是悄悄改写这一份。
 - 本 PRD 的模块划分已按推荐直接确定，不再单独评审。测试范围覆盖全部新增模块面；实现时如果发现某个模块可在不改 PRD 目标的前提下进一步合并，以保持公开接口简单为准。
+
+## Comments
+
+### 2026-12-16 完成记录
+
+- 实施闭环：7 个子任务、4 批（t1 数据源、t2 物品映射、t4 客户端 API/本地心愿单、t3 定位/网关、t5 联机视图、t6 host API/工具、t7 装配/面板/说明/ADR/构建），全部评审并合并。
+- 最终提交：`8c89308`（`feat/petit-planet`）；ADR 见 `docs/adr/0009-online-readonly-upstream.md`。
+- 最终评审：1 个 P0、2 个 P1 已全部 Resolved，7 个 P2 Deferred；复审 Approved。报告见 `local_docs/feat/petit-planet/code_review.md` 第七轮。
+- 验证：`NODE_NO_WARNINGS=1 node --test test/*.test.mjs` → 534 pass / 0 fail；`node build.mjs` 重建 `lib/host.js`、`lib/client.js`、`lib/client.cjs.js`；`git worktree list` 仅主工作树，无残留 `sdd-parallel/*` 分支。
+- 运营跟进（非开发阻塞）：按 Further Notes 联系星布终端作者说明只读、限频、缓存与来源标注；若作者反对，只停用联机数据源。
