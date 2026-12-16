@@ -126,8 +126,9 @@ test('apply wires the online router, registers planet_online_codes and logs onli
   }
 
   const names = tools.map((tool) => tool.name)
-  assert.equal(names.length, 8, '注册 7 个既有工具与 1 个联机工具')
+  assert.equal(names.length, 9, '注册 7 个既有工具、1 个图鉴刷新工具与 1 个联机工具')
   assert.ok(names.includes('planet_online_codes'))
+  assert.ok(names.includes('planet_codex_refresh'))
   for (const name of EXISTING_TOOLS) assert.ok(names.includes(name), `应保留工具 ${name}`)
   assert.ok(
     effects.some((effect) => effect.label === 'petit-planet: online tools'),

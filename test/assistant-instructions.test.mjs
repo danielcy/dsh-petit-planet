@@ -15,6 +15,7 @@ const TOOL_NAMES = [
   'planet_codex_search',
   'planet_codex_entry',
   'planet_codex_catalog',
+  'planet_codex_refresh',
   'planet_fishing_guide',
   'planet_flower_guide',
   'planet_flower_rules',
@@ -38,13 +39,13 @@ test('文件不存在时创建完整托管区块', () => {
   assert.equal(blockOf(result.content), blockOf(mergeAssistantInstructions(null).content))
 })
 
-test('托管区块覆盖 8 条规则（保留原 7 条）并逐一列出 8 个工具名（含联机工具）', () => {
+test('托管区块覆盖 9 条规则并逐一列出 9 个工具名（含联机与图鉴刷新工具）', () => {
   const { content } = mergeAssistantInstructions(null)
   const block = blockOf(content)
   for (const name of TOOL_NAMES) {
     assert.ok(block.includes(name), `托管区块应包含工具名 ${name}`)
   }
-  assert.equal(block.match(/^\d+\. /gm)?.length, 8)
+  assert.equal(block.match(/^\d+\. /gm)?.length, 9)
   assert.match(block, /通用 agent/)
   assert.match(block, /图鉴/)
   assert.match(block, /个人档案/)
@@ -60,6 +61,8 @@ test('托管区块覆盖 8 条规则（保留原 7 条）并逐一列出 8 个�
   assert.match(block, /非官方/)
   assert.match(block, /星空码可能已被关闭/)
   assert.match(block, /无需绑定/)
+  assert.match(block, /planet_codex_refresh/)
+  assert.match(block, /不要重复/)
 })
 
 test('完整标记对只替换托管内容并逐字节保留外部中文文本', () => {

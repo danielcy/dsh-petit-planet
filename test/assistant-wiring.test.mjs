@@ -176,6 +176,7 @@ test('apply registers the online tool and every existing tool, and instructions 
     'planet_codex_search',
     'planet_codex_entry',
     'planet_codex_catalog',
+    'planet_codex_refresh',
     'planet_fishing_guide',
     'planet_flower_guide',
     'planet_flower_rules',

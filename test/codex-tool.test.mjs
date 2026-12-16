@@ -13,7 +13,7 @@ const tools = Object.fromEntries(createCodexTools({ store, log: silent }).map((t
 test('search ranks name hits and returns compact text', async () => {
   const text = await tools.planet_codex_search.execute({ query: '苹果', limit: 5 })
   assert.match(text, /图鉴命中 \d+ 条/)
-  assert.match(text, /竹香苹果冰/)
+  assert.match(text, /苹果树/)
   assert.match(text, /planet_codex_entry/)
 })
 
@@ -130,7 +130,7 @@ test('ambiguous and missing names stay actionable', async () => {
 test('catalog tool lists every category with counts', async () => {
   const text = await tools.planet_codex_catalog.execute({})
   const summary = categorySummary(catalog)
-  assert.equal(summary.length, 10)
+  assert.equal(summary.length, 11)
   for (const category of summary) assert.match(text, new RegExp(category.name))
   assert.match(text, /社区整理/)
   assert.match(text, /功能家具/)
@@ -139,6 +139,65 @@ test('catalog tool lists every category with counts', async () => {
 
 test('search without arguments points at categories', async () => {
   const text = await tools.planet_codex_search.execute({})
-  assert.match(text, /10 个分类|个分类/)
+  assert.match(text, /11 个分类|个分类/)
   assert.match(text, /关键词或分类/)
+})
+
+test('refresh tool starts, reports status and resets through the injected refresher', async () => {
+  const calls = []
+  const done = {
+    running: false,
+    stage: 'done',
+    stageLabel: '已完成',
+    processed: 10,
+    total: 10,
+    failed: 0,
+    result: 'success',
+    message: '刷新完成',
+    warnings: [],
+    lastSuccessAt: '2026-12-16T08:00:00.000Z',
+    overlay: {
+      enabled: true,
+      state: 'applied',
+      added: 2,
+      updated: 1,
+      generatedAt: '2026-12-16T08:00:00.000Z',
+      snapshotFetchedAt: '2026-12-16T07:59:00.000Z',
+    },
+  }
+  const refresher = {
+    async start() {
+      calls.push('start')
+      return { started: true, task: { ...done, running: true, stage: 'list', stageLabel: '抓取分类清单' } }
+    },
+    async status() {
+      calls.push('status')
+      return done
+    },
+    async reset() {
+      calls.push('reset')
+      return { removed: true, task: { ...done, stage: 'idle', result: null, overlay: { enabled: false, state: 'none' } } }
+    },
+  }
+  const local = Object.fromEntries(
+    createCodexTools({ store, refresher, log: silent }).map((tool) => [tool.name, tool]),
+  )
+  const tool = local.planet_codex_refresh
+  assert.ok(tool)
+
+  const started = await tool.execute({ action: 'start' })
+  assert.match(started, /已开始图鉴刷新/)
+  assert.match(started, /刷新进行中：抓取分类清单/)
+
+  const status = await tool.execute({ action: 'status' })
+  assert.match(status, /上次刷新：成功/)
+  assert.match(status, /本地覆盖快照：生效中/)
+  assert.match(status, /新增 2 条/)
+
+  const reset = await tool.execute({ action: 'reset' })
+  assert.match(reset, /已删除本地覆盖快照/)
+  assert.match(reset, /本地覆盖快照：未启用/)
+
+  assert.match(await tool.execute({ action: 'oops' }), /用法：planet_codex_refresh/)
+  assert.deepEqual(calls, ['start', 'status', 'reset'])
 })

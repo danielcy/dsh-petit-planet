@@ -37,7 +37,7 @@ const codex = await import(pathToFileURL(join(tmpDir, 'CodexView.mjs')).href)
 const { CodexView, QUALITY_COLORS, SEARCH_DEBOUNCE_MS, formatQuality } = codex
 
 // ---------------------------------------------------------------------------
-// Fixture: nine categories, one large category (家具, 130 items) to exercise
+// Fixture: eleven categories, one large category (家具, 130 items) to exercise
 // the 60-per-batch grid, two searchable names, and one neighbour entry.
 // ---------------------------------------------------------------------------
 
@@ -63,12 +63,14 @@ function makeItem(category, index, subcategory) {
 const categorySpecs = [
   { id: '家具', count: 130, subcategories: ['功能家具', '装饰物'], items: 130 },
   { id: '服饰', count: 590, subcategories: ['上装', '饰品'], items: 3 },
+  { id: '妆容', count: 33, subcategories: ['眼睛', '眉毛', '面妆'], items: 2 },
+  { id: '发型', count: 30, subcategories: ['短发'], items: 2 },
   { id: '生物', count: 317, subcategories: ['走兽'], items: 2 },
   { id: '植物', count: 202, subcategories: ['树木'], items: 2 },
   { id: '菜肴', count: 121, subcategories: ['主食'], items: 2 },
-  { id: '发型', count: 30, subcategories: ['短发'], items: 2 },
   { id: '露卡果实', count: 23, subcategories: ['普通'], items: 2 },
   { id: '杂物', count: 16, subcategories: ['杂项'], items: 2 },
+  { id: '种植材料', count: 489, subcategories: ['种子', '植株', '肥料'], items: 3 },
   { id: '友邻', count: 12, subcategories: [], items: 0 },
 ]
 
@@ -95,6 +97,8 @@ appleLamp.name = '稀有苹果灯'
 appleLamp.quality = '紫色'
 const appleCape = items.find(item => item.id === 'fixture:服饰:1')
 appleCape.name = '苹果披风'
+appleCape.purchasePrice = { amount: 30, currency: '万象礼券' }
+appleCape.sellPrice = { amount: 48, currency: '碎钱' }
 
 const neighbors = [
   {
@@ -135,6 +139,11 @@ const catalog = {
   version: 'test',
   generatedAt: '2026-12-13T00:00:00.000Z',
   source: 'fixture',
+  dataSources: [
+    { id: 'planet_wiki', label: 'planet_wiki 1.0 公测图鉴', fetchedAt: '2026-12-13T00:00:00.000Z' },
+    { id: 'bwiki', label: 'BWIKI 星布谷地图鉴', fetchedAt: '2026-12-16T07:30:39.219Z', scope: '种植材料' },
+    { id: 'game', label: 'planet_wiki 游戏数据', fetchedAt: '2026-12-16T08:11:53.000Z' },
+  ],
   categories,
   items,
   neighbors,
@@ -171,7 +180,7 @@ test('品质色映射：幻彩/金/紫/蓝/绿/白', () => {
   assert.equal(SEARCH_DEBOUNCE_MS, 200)
 })
 
-test('index 渲染九个分类名与各自数量', () => {
+test('index 渲染十一个分类名与各自数量', () => {
   const markup = render({ catalog })
 
   for (const spec of categorySpecs) {
@@ -184,12 +193,57 @@ test('index 渲染九个分类名与各自数量', () => {
 
   // Category names are visible labels, not just ids in data attributes.
   assert.match(markup, />图鉴</)
-  for (const name of ['家具', '服饰', '生物', '植物', '菜肴', '发型', '露卡果实', '杂物', '友邻']) {
+  for (const name of ['家具', '服饰', '妆容', '发型', '生物', '植物', '菜肴', '露卡果实', '杂物', '种植材料', '友邻']) {
     assert.ok(markup.includes(`>${name}<`), `缺少分类名文本：${name}`)
   }
-  assert.equal(countMatches(markup, /data-codex-category="/g), 9)
+  assert.equal(countMatches(markup, /data-codex-category="/g), 11)
   assert.ok(markup.includes('loading="lazy"'))
   assert.match(markup, /referrerpolicy="no-referrer"/i)
+})
+
+test('条目详情展示结构化购买价与售价，缺失价格不显示价格区', () => {
+  const cape = render({ catalog, initial: { view: 'entry', entryId: appleCape.id } })
+  assert.ok(cape.includes('data-codex-prices="item"'))
+  assert.ok(cape.includes('data-codex-price="purchase"'))
+  assert.ok(cape.includes('data-codex-price="sell"'))
+  assert.match(cape, /购买价/)
+  assert.match(cape, /30 万象礼券/)
+  assert.match(cape, /售价/)
+  assert.match(cape, /48 碎钱/)
+
+  const unpriced = items.find(item => item.id === 'fixture:菜肴:1')
+  const plain = render({ catalog, initial: { view: 'entry', entryId: unpriced.id } })
+  assert.ok(!plain.includes('data-codex-prices="item"'))
+})
+
+test('图鉴显示数据来源时间与本地覆盖状态', () => {
+  const withOverlay = {
+    ...catalog,
+    overlay: {
+      applied: true,
+      state: 'applied',
+      added: 2,
+      updated: 1,
+      generatedAt: '2026-12-16T08:00:00.000Z',
+      snapshotFetchedAt: '2026-12-16T07:59:00.000Z',
+      lastSuccessAt: '2026-12-16T08:00:00.000Z',
+    },
+  }
+  const markup = render({ catalog: withOverlay })
+  assert.ok(markup.includes('data-codex-data-status="view"'))
+  assert.ok(markup.includes('data-codex-overlay-state="applied"'))
+  assert.match(markup, /数据来源时间：2026-12-16T07:59:00.000Z/)
+  assert.match(markup, /本地覆盖快照：生效中/)
+  assert.match(markup, /新增 2 条/)
+  assert.match(markup, /更新 1 条/)
+  assert.match(markup, /上次成功 2026-12-16T08:00:00.000Z/)
+  assert.match(markup, /数据来源：planet_wiki 1.0 公测图鉴；BWIKI 星布谷地图鉴；planet_wiki 游戏数据。/)
+
+  const base = render({ catalog })
+  assert.ok(base.includes('data-codex-overlay-state="none"'))
+  assert.match(base, /本地覆盖快照：未启用/)
+  assert.match(base, /数据来源时间：2026-12-13T00:00:00.000Z/)
+  assert.match(base, /数据来源：planet_wiki 1\.0 公测图鉴/)
 })
 
 test('progress 存在时出现角标，未传时不出现', () => {

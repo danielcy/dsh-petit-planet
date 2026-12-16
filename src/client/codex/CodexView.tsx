@@ -79,6 +79,11 @@ export interface CatalogRecipe {
   slots: CatalogRecipeSlot[]
 }
 
+export interface CatalogPrice {
+  amount: number
+  currency: string
+}
+
 export interface CatalogItem {
   id: string
   name: string
@@ -87,10 +92,12 @@ export interface CatalogItem {
   category: string
   subcategory: string
   quality: string
-  qualityLevel: number
+  qualityLevel: number | null
   icon: string
   description: string
   facts: CatalogFact[]
+  purchasePrice?: CatalogPrice | null
+  sellPrice?: CatalogPrice | null
   locations?: CatalogLocations
   growth?: FlowerGrowth
   recipe?: CatalogRecipe
@@ -134,9 +141,34 @@ export interface Catalog {
   version?: string
   generatedAt?: string
   source?: string
+  dataSources?: CatalogDataSource[]
+  overlay?: CatalogOverlay
   categories: CatalogCategory[]
   items: CatalogItem[]
   neighbors: CatalogNeighbor[]
+}
+
+export interface CatalogDataSource {
+  id: string
+  label: string
+  fetchedAt?: string
+  scope?: string
+}
+
+export interface CatalogOverlay {
+  applied: boolean
+  state: string
+  generatedAt?: string | null
+  snapshotFetchedAt?: string | null
+  lastSuccessAt?: string | null
+  refreshResult?: string | null
+  source?: string | null
+  warning?: string
+  reason?: string
+  warnings?: string[]
+  added?: number
+  updated?: number
+  skipped?: number
 }
 
 /** Displayed progress of one category, e.g. `{ cur: 12, total: 887 }`. */
@@ -273,6 +305,67 @@ function countText(category: CatalogCategory, catalog: Catalog): string {
 function totalText(catalog: Catalog): string {
   const total = catalog.items.length + catalog.neighbors.length
   return `${total} 条收藏`
+}
+
+function priceText(price: CatalogPrice | null | undefined): string | null {
+  if (price === null || price === undefined) return null
+  if (!Number.isFinite(price.amount) || typeof price.currency !== 'string' || price.currency.trim() === '') return null
+  return `${price.amount} ${price.currency}`
+}
+
+function dataSourceTime(catalog: Catalog): string | null {
+  return catalog.overlay?.snapshotFetchedAt
+    ?? catalog.overlay?.generatedAt
+    ?? catalog.generatedAt
+    ?? null
+}
+
+function dataSourceText(catalog: Catalog): string | null {
+  const sources = Array.isArray(catalog.dataSources)
+    ? catalog.dataSources
+        .map(source => (source && typeof source.label === 'string' ? source.label.trim() : ''))
+        .filter(Boolean)
+    : []
+  if (sources.length > 0) return `数据来源：${sources.join('；')}。`
+  return typeof catalog.source === 'string' && catalog.source.trim() !== ''
+    ? `数据来源：${catalog.source.trim()}。`
+    : null
+}
+
+function dataStatusText(catalog: Catalog): string {
+  const overlay = catalog.overlay
+  if (overlay?.state === 'invalid') {
+    const reason = overlay.reason || overlay.warning
+    return `本地覆盖快照无效，已回退随包基线${reason ? `（${reason}）` : ''}。`
+  }
+  if (overlay?.applied === true) {
+    const added = Number.isFinite(overlay.added) ? `新增 ${overlay.added} 条` : ''
+    const updated = Number.isFinite(overlay.updated) ? `更新 ${overlay.updated} 条` : ''
+    const parts = [added, updated].filter(Boolean).join('，')
+    const last = overlay.lastSuccessAt ? `，上次成功 ${overlay.lastSuccessAt}` : ''
+    return `本地覆盖快照：生效中${parts ? `（${parts}）` : ''}${last}。`
+  }
+  return '本地覆盖快照：未启用（当前使用随包基线）。'
+}
+
+function DataStatus(props: { catalog: Catalog }): ReactNode {
+  const { catalog } = props
+  const sourceTime = dataSourceTime(catalog)
+  const sourceText = dataSourceText(catalog)
+  const overlay = catalog.overlay
+  const state = overlay?.applied === true ? 'applied' : (overlay?.state ?? 'none')
+  return (
+    <p
+      className="pp-codex-datastatus"
+      data-codex-data-status="view"
+      data-codex-overlay-state={state}
+      data-codex-source-time={sourceTime ?? undefined}
+    >
+      {sourceText === null ? null : `${sourceText}`}
+      {sourceTime === null ? null : `数据来源时间：${sourceTime}。`}
+      {dataStatusText(catalog)}
+    </p>
+  )
 }
 
 function categoryIcon(
@@ -579,6 +672,10 @@ function ItemEntry(props: { item: CatalogItem }): ReactNode {
   const facts = hasAppearance
     ? item.facts.filter((fact) => !APPEARANCE_FACT_LABELS.has(fact.label))
     : item.facts
+  const prices = [
+    { key: 'purchase', label: '购买价', value: priceText(item.purchasePrice) },
+    { key: 'sell', label: '售价', value: priceText(item.sellPrice) },
+  ].filter((entry): entry is { key: string; label: string; value: string } => entry.value !== null)
 
   return (
     <article className="pp-codex-entry" data-codex-entry={item.id}>
@@ -605,6 +702,20 @@ function ItemEntry(props: { item: CatalogItem }): ReactNode {
       </div>
 
       {description === '' ? null : <p className="pp-codex-desc">{description}</p>}
+
+      {prices.length === 0 ? null : (
+        <>
+          <h3 className="pp-codex-sec">价格</h3>
+          <dl className="pp-codex-prices" data-codex-prices="item">
+            {prices.map((price) => (
+              <div className="pp-codex-price" key={price.key} data-codex-price={price.key}>
+                <dt>{price.label}</dt>
+                <dd>{price.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </>
+      )}
 
       {facts.length === 0 ? null : (
         <>
@@ -1110,6 +1221,7 @@ export function CodexView(props: CodexViewProps): ReactNode {
 
       <div className="pp-codex-scroll" ref={scrollRef}>
         {searchActive ? renderSearchResults() : view === 'index' ? renderIndex() : view === 'category' ? renderCategory() : renderEntry()}
+        <DataStatus catalog={catalog} />
       </div>
     </div>
   )
@@ -1334,6 +1446,16 @@ const CODEX_CSS = `
 .pp-codex-likename{font-size:11.5px;font-weight:800;color:#3A2E22;line-height:1.4;}
 .pp-codex-likedetail{margin:2px 0 0;font-size:10px;line-height:1.55;color:#7A6550;white-space:pre-wrap;word-break:break-word;}
 .pp-codex-note{margin:0 3px;font-size:11px;line-height:1.6;color:#7A6550;}
+.pp-codex-prices{display:flex;flex-direction:column;margin:0;padding:2px 13px;border-radius:16px;
+  background:linear-gradient(150deg,rgba(245,200,75,.16),rgba(255,253,246,.8));
+  border:1px solid rgba(211,188,142,.72);}
+.pp-codex-price{display:grid;grid-template-columns:68px minmax(0,1fr);gap:10px;padding:8px 0;font-size:11.5px;
+  border-bottom:1px dashed rgba(211,188,142,.7);}
+.pp-codex-price:last-child{border-bottom:0;}
+.pp-codex-price dt{color:#7A6550;letter-spacing:.02em;}
+.pp-codex-price dd{margin:0;color:#3A2E22;font-weight:800;word-break:break-word;}
+.pp-codex-datastatus{margin:12px 3px 2px;padding:8px 11px;border-radius:12px;font-size:9.5px;line-height:1.65;
+  color:#7A6550;background:rgba(255,253,246,.55);border:1px dashed rgba(211,188,142,.7);word-break:break-word;}
 
 .pp-codex-img{display:block;}
 .pp-codex-imgfb{display:grid;place-items:center;color:#FFFDF6;font-size:16px;font-weight:800;

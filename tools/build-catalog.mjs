@@ -16,17 +16,28 @@ import path from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 
-const DEFAULT_SOURCE = fileURLToPath(new URL('./sources/planet-1.0', import.meta.url))
-const OUTPUT_REL = 'data/catalog.json'
+import { normalizeBwikiSnapshot } from '../src/shared/codex-bwiki.js'
+import { createCodexGameSource } from '../src/shared/codex-game-source.js'
+import { buildInventoryGaps, normalizeInventorySnapshot } from '../src/shared/codex-inventory.js'
+import { mergeCodexItems, PLANTING_CATEGORY, PLANTING_SUBCATEGORIES } from '../src/shared/codex-merge.js'
 
-const EXPECTED_ITEMS = 2382
+const DEFAULT_SOURCE = fileURLToPath(new URL('./sources/planet-1.0', import.meta.url))
+const DEFAULT_BWIKI_SOURCE = fileURLToPath(new URL('./sources/bwiki-1.0/planting-materials.json', import.meta.url))
+const DEFAULT_INVENTORY_SOURCE = fileURLToPath(new URL('./sources/bwiki-1.0/category-inventory.json', import.meta.url))
+const DEFAULT_GAME_SOURCE = fileURLToPath(new URL('./sources/planet-wiki-1.0', import.meta.url))
+const OUTPUT_REL = 'data/catalog.json'
+const GAPS_OUTPUT_REL = 'data/codex-gaps.json'
+
+const BASE_EXPECTED_ITEMS = 2382
+const EXPECTED_ITEMS = 2871
 const EXPECTED_NEIGHBORS = 18
 
 // Fixed display order: the test suite pins this, and items follow it too.
-const CATEGORY_ORDER = ['家具', '服饰', '妆容', '发型', '生物', '植物', '菜肴', '露卡果实', '杂物']
+const BASE_CATEGORY_ORDER = ['家具', '服饰', '妆容', '发型', '生物', '植物', '菜肴', '露卡果实', '杂物']
+const CATEGORY_ORDER = [...BASE_CATEGORY_ORDER, PLANTING_CATEGORY]
 const NEIGHBOR_CATEGORY = '友邻'
 
-const EXPECTED_COUNTS = new Map([
+const BASE_EXPECTED_COUNTS = new Map([
   ['家具', 972],
   ['服饰', 628],
   ['妆容', 33],
@@ -37,6 +48,7 @@ const EXPECTED_COUNTS = new Map([
   ['露卡果实', 23],
   ['杂物', 16],
 ])
+const EXPECTED_COUNTS = new Map([...BASE_EXPECTED_COUNTS, [PLANTING_CATEGORY, 489]])
 
 // The 18 shipped neighbors get readable, stable slugs. Unknown names fall back
 // to a deterministic hash suffix so the rule never depends on a pinyin library.
@@ -62,7 +74,6 @@ const NEIGHBOR_SLUGS = new Map([
 ])
 
 const zhCollator = new Intl.Collator('zh-Hans-CN')
-const CATEGORY_INDEX = new Map(CATEGORY_ORDER.map((id, index) => [id, index]))
 const REPO_ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url)))
 
 class BuildError extends Error {
@@ -102,10 +113,15 @@ const subKey = (category, subcategory) => `${category}\u0000${subcategory}`
 
 const parseArgs = (argv) => {
   let source = DEFAULT_SOURCE
+  let bwikiSource = DEFAULT_BWIKI_SOURCE
+  let inventorySource = DEFAULT_INVENTORY_SOURCE
+  let gameSource = DEFAULT_GAME_SOURCE
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index]
     if (arg === '--help' || arg === '-h') {
-      console.log('Usage: node tools/build-catalog.mjs [--source <dir>]')
+      console.log(
+        'Usage: node tools/build-catalog.mjs [--source <dir>] [--bwiki-source <file>] [--inventory-source <file>] [--game-source <dir>]',
+      )
       process.exit(0)
     } else if (arg === '--source') {
       source = argv[index + 1]
@@ -114,11 +130,37 @@ const parseArgs = (argv) => {
     } else if (arg.startsWith('--source=')) {
       source = arg.slice('--source='.length)
       if (!source) fail('missing-source-value', {})
+    } else if (arg === '--bwiki-source') {
+      bwikiSource = argv[index + 1]
+      index += 1
+      if (!bwikiSource) fail('missing-bwiki-source-value', {})
+    } else if (arg.startsWith('--bwiki-source=')) {
+      bwikiSource = arg.slice('--bwiki-source='.length)
+      if (!bwikiSource) fail('missing-bwiki-source-value', {})
+    } else if (arg === '--inventory-source') {
+      inventorySource = argv[index + 1]
+      index += 1
+      if (!inventorySource) fail('missing-inventory-source-value', {})
+    } else if (arg.startsWith('--inventory-source=')) {
+      inventorySource = arg.slice('--inventory-source='.length)
+      if (!inventorySource) fail('missing-inventory-source-value', {})
+    } else if (arg === '--game-source') {
+      gameSource = argv[index + 1]
+      index += 1
+      if (!gameSource) fail('missing-game-source-value', {})
+    } else if (arg.startsWith('--game-source=')) {
+      gameSource = arg.slice('--game-source='.length)
+      if (!gameSource) fail('missing-game-source-value', {})
     } else {
       fail('unknown-argument', { arg })
     }
   }
-  return path.resolve(source)
+  return {
+    source: path.resolve(source),
+    bwikiSource: path.resolve(bwikiSource),
+    inventorySource: path.resolve(inventorySource),
+    gameSource: path.resolve(gameSource),
+  }
 }
 
 const readJson = async (filePath, label) => {
@@ -203,11 +245,12 @@ const normalizeItems = (rawItems) => {
   return { items, dropped }
 }
 
-const sortItems = (items) => {
+const sortItems = (items, categoryOrder = CATEGORY_ORDER) => {
+  const categoryIndex = new Map(categoryOrder.map((id, index) => [id, index]))
   items.sort(
     (left, right) =>
-      (CATEGORY_INDEX.get(left.category) ?? CATEGORY_ORDER.length) -
-        (CATEGORY_INDEX.get(right.category) ?? CATEGORY_ORDER.length) ||
+      (categoryIndex.get(left.category) ?? categoryOrder.length) -
+        (categoryIndex.get(right.category) ?? categoryOrder.length) ||
       compareText(left.subcategory, right.subcategory) ||
       compareText(left.name, right.name) ||
       compareText(left.id, right.id),
@@ -269,7 +312,16 @@ const normalizeNeighbors = (rawNeighbors) => {
   return neighbors
 }
 
-const validate = ({ rawCatalog, rawNeighbors, items, neighbors }) => {
+const validate = ({
+  rawCatalog,
+  rawNeighbors,
+  items,
+  neighbors,
+  expectedItems = EXPECTED_ITEMS,
+  expectedCounts = EXPECTED_COUNTS,
+  categoryOrder = CATEGORY_ORDER,
+  checkDeclared = false,
+}) => {
   if (!Array.isArray(rawNeighbors)) fail('source-shape-invalid', { file: 'neighbors.items' })
   if (!Array.isArray(rawCatalog.items)) fail('source-shape-invalid', { file: 'catalog.items' })
 
@@ -280,22 +332,23 @@ const validate = ({ rawCatalog, rawNeighbors, items, neighbors }) => {
     })
   }
 
-  if (items.length !== EXPECTED_ITEMS) {
-    fail('items-total-mismatch', { expected: EXPECTED_ITEMS, actual: items.length })
+  if (items.length !== expectedItems) {
+    fail('items-total-mismatch', { expected: expectedItems, actual: items.length })
   }
 
   const itemIds = new Set()
+  const categorySet = new Set(categoryOrder)
   for (const item of items) {
     if (itemIds.has(item.id)) fail('duplicate-item-id', { id: item.id })
     itemIds.add(item.id)
 
     if (!item.name) fail('empty-item-name', { id: item.id })
-    if (!CATEGORY_INDEX.has(item.category)) {
+    if (!categorySet.has(item.category)) {
       fail('unknown-item-category', { id: item.id, category: item.category })
     }
   }
 
-  const counts = new Map(CATEGORY_ORDER.map((id) => [id, 0]))
+  const counts = new Map(categoryOrder.map((id) => [id, 0]))
   const subCounts = new Map()
   for (const item of items) {
     counts.set(item.category, (counts.get(item.category) ?? 0) + 1)
@@ -303,30 +356,32 @@ const validate = ({ rawCatalog, rawNeighbors, items, neighbors }) => {
     subCounts.set(key, (subCounts.get(key) ?? 0) + 1)
   }
 
-  // Cross-check the snapshot's own declared counts before trusting our output.
-  for (const declared of rawCatalog.categories ?? []) {
-    const actual = counts.get(declared.id)
-    if (actual === undefined) fail('source-unknown-category', { kind: declared.id })
-    if (declared.count !== actual) {
-      fail('source-category-count-mismatch', {
-        kind: declared.id,
-        declared: declared.count,
-        actual,
-      })
-    }
-    for (const sub of declared.subcategories ?? []) {
-      const subActual = subCounts.get(subKey(declared.id, sub.id)) ?? 0
-      if (sub.count !== subActual) {
-        fail('source-subcategory-count-mismatch', {
-          kind: `${declared.id}/${sub.id}`,
-          declared: sub.count,
-          actual: subActual,
+  if (checkDeclared) {
+    // Cross-check the snapshot's own declared counts before trusting our output.
+    for (const declared of rawCatalog.categories ?? []) {
+      const actual = counts.get(declared.id)
+      if (actual === undefined) fail('source-unknown-category', { kind: declared.id })
+      if (declared.count !== actual) {
+        fail('source-category-count-mismatch', {
+          kind: declared.id,
+          declared: declared.count,
+          actual,
         })
+      }
+      for (const sub of declared.subcategories ?? []) {
+        const subActual = subCounts.get(subKey(declared.id, sub.id)) ?? 0
+        if (sub.count !== subActual) {
+          fail('source-subcategory-count-mismatch', {
+            kind: `${declared.id}/${sub.id}`,
+            declared: sub.count,
+            actual: subActual,
+          })
+        }
       }
     }
   }
 
-  for (const [kind, expected] of EXPECTED_COUNTS) {
+  for (const [kind, expected] of expectedCounts) {
     const actual = counts.get(kind)
     if (actual !== expected) {
       fail('category-count-mismatch', { kind, expected, actual })
@@ -348,7 +403,12 @@ const validate = ({ rawCatalog, rawNeighbors, items, neighbors }) => {
   return { counts, subCounts }
 }
 
-const buildCategories = ({ counts, subCounts, neighborCount }) => {
+const buildCategories = ({
+  counts,
+  subCounts,
+  neighborCount,
+  categoryOrder = CATEGORY_ORDER,
+}) => {
   const subcategoriesFor = (categoryId) => {
     const subcategories = []
     for (const [key, count] of subCounts) {
@@ -356,11 +416,21 @@ const buildCategories = ({ counts, subCounts, neighborCount }) => {
       if (category !== categoryId || count === 0) continue
       subcategories.push({ id: subcategory, name: subcategory, count })
     }
-    subcategories.sort((left, right) => compareText(left.name, right.name))
+    if (categoryId === PLANTING_CATEGORY) {
+      const order = new Map(PLANTING_SUBCATEGORIES.map((id, index) => [id, index]))
+      subcategories.sort(
+        (left, right) =>
+          (order.get(left.id) ?? PLANTING_SUBCATEGORIES.length) -
+            (order.get(right.id) ?? PLANTING_SUBCATEGORIES.length) ||
+          compareText(left.name, right.name),
+      )
+    } else {
+      subcategories.sort((left, right) => compareText(left.name, right.name))
+    }
     return subcategories
   }
 
-  const categories = CATEGORY_ORDER.map((id) => ({
+  const categories = categoryOrder.map((id) => ({
     id,
     name: id,
     count: counts.get(id),
@@ -378,20 +448,34 @@ const buildCategories = ({ counts, subCounts, neighborCount }) => {
 }
 
 const main = async () => {
-  const sourceDir = parseArgs(process.argv.slice(2))
-  log(`build.start source=${sourceDir}`)
+  const { source: sourceDir, bwikiSource, inventorySource, gameSource } = parseArgs(process.argv.slice(2))
+  log(`build.start source=${sourceDir} bwiki=${bwikiSource} inventory=${inventorySource} game=${gameSource}`)
 
   const catalogPath = path.join(sourceDir, 'catalog.json')
   const neighborsPath = path.join(sourceDir, 'neighbors.json')
-  const missing = [catalogPath, neighborsPath].filter((filePath) => !existsSync(filePath))
+  const gamePaths = ['gardening.json', 'materials.json', 'meta.json'].map((name) =>
+    path.join(gameSource, name),
+  )
+  const missing = [catalogPath, neighborsPath, bwikiSource, inventorySource, ...gamePaths].filter(
+    (filePath) => !existsSync(filePath),
+  )
   if (missing.length > 0) {
     fail('source-not-found', { path: missing.join('|') })
   }
 
-  const [rawCatalog, rawNeighborsFile] = await Promise.all([
+  const [rawCatalog, rawNeighborsFile, rawBwiki, rawInventory, gardening, materials, meta] = await Promise.all([
     readJson(catalogPath, 'catalog.json'),
     readJson(neighborsPath, 'neighbors.json'),
+    readJson(bwikiSource, 'planting-materials.json'),
+    readJson(inventorySource, 'category-inventory.json'),
+    readJson(gamePaths[0], 'gardening.json'),
+    readJson(gamePaths[1], 'materials.json'),
+    readJson(gamePaths[2], 'meta.json'),
   ])
+  const gameSourcePath = path.join(gameSource, 'source.json')
+  const gameSnapshot = existsSync(gameSourcePath)
+    ? await readJson(gameSourcePath, 'source.json')
+    : null
 
   if (!rawCatalog || typeof rawCatalog !== 'object' || !Array.isArray(rawCatalog.items)) {
     fail('source-shape-invalid', { file: 'catalog.json' })
@@ -412,41 +496,146 @@ const main = async () => {
     fail('items-dropped', { count: dropped.length })
   }
 
-  sortItems(items)
+  sortItems(items, BASE_CATEGORY_ORDER)
   const neighbors = normalizeNeighbors(rawNeighbors)
-  const { counts, subCounts } = validate({
+  const baseValidation = validate({
     rawCatalog,
     rawNeighbors,
     items,
     neighbors,
+    expectedItems: BASE_EXPECTED_ITEMS,
+    expectedCounts: BASE_EXPECTED_COUNTS,
+    categoryOrder: BASE_CATEGORY_ORDER,
+    checkDeclared: true,
   })
 
-  const categories = buildCategories({
-    counts,
-    subCounts,
+  const baseCategories = buildCategories({
+    counts: baseValidation.counts,
+    subCounts: baseValidation.subCounts,
     neighborCount: neighbors.length,
+    categoryOrder: BASE_CATEGORY_ORDER,
+  })
+
+  const bwikiSnapshot = normalizeBwikiSnapshot(rawBwiki)
+  let inventory
+  try {
+    inventory = normalizeInventorySnapshot(rawInventory)
+  } catch (error) {
+    fail('source-shape-invalid', { file: 'category-inventory.json', detail: error?.message ?? error })
+  }
+  const resolvedGame = createCodexGameSource({ gardening, materials, meta })
+  const merged = mergeCodexItems({
+    baseItems: items,
+    baseCategories,
+    bwikiPages: bwikiSnapshot.pages,
+    gameSource: resolvedGame,
+    source: {
+      label: bwikiSnapshot.source || 'BWIKI 星布谷地图鉴',
+      fetchedAt: bwikiSnapshot.fetchedAt,
+    },
+  })
+
+  const finalItems = sortItems(merged.items)
+  const finalValidation = validate({
+    rawCatalog,
+    rawNeighbors,
+    items: finalItems,
+    neighbors,
+    expectedItems: EXPECTED_ITEMS,
+    expectedCounts: EXPECTED_COUNTS,
+    categoryOrder: CATEGORY_ORDER,
+    checkDeclared: false,
+  })
+  const categories = buildCategories({
+    counts: finalValidation.counts,
+    subCounts: finalValidation.subCounts,
+    neighborCount: neighbors.length,
+    categoryOrder: CATEGORY_ORDER,
   })
   for (const category of categories) {
     log(`build.category kind=${token(category.id)} items=${category.count}`)
   }
 
+  const snapshotTimes = [rawCatalog.fetchedAt, bwikiSnapshot.fetchedAt, inventory.fetchedAt]
+    .map((value) => (value ? new Date(value) : null))
+    .filter((date) => date && !Number.isNaN(date.getTime()))
+  if (snapshotTimes.length === 0) fail('source-missing-timestamp', {})
+  const generatedAt = new Date(
+    Math.max(...snapshotTimes.map((date) => date.getTime())),
+  ).toISOString()
+
+  const dataSources = [
+    {
+      id: 'planet_wiki',
+      label: asString(rawCatalog.source) || 'planet_wiki 1.0 公测图鉴（图鉴首页口径）',
+      fetchedAt: rawCatalog.fetchedAt ?? null,
+    },
+    {
+      id: 'bwiki',
+      label: bwikiSnapshot.source || 'BWIKI 星布谷地图鉴',
+      fetchedAt: bwikiSnapshot.fetchedAt ?? null,
+      scope: PLANTING_CATEGORY,
+    },
+    {
+      id: 'bwiki-inventory',
+      label: inventory.source,
+      fetchedAt: inventory.fetchedAt,
+      scope: '全分类缺口盘点',
+    },
+    {
+      id: 'game',
+      label: resolvedGame.sourceLabel,
+      fetchedAt: asString(gameSnapshot?.fetchedAt) || meta?.dataVersion?.generatedAt || null,
+      scope: '物品 ID 与非价格空字段补缺',
+    },
+  ]
+
   const output = {
     version: 1,
-    generatedAt: new Date().toISOString(),
+    generatedAt,
     source: asString(rawCatalog.source) || 'planet_wiki 1.0 公测图鉴（图鉴首页口径）',
+    dataSources,
     categories,
-    items,
+    items: finalItems,
     neighbors,
   }
 
-  log(`build.validated items=${items.length} neighbors=${neighbors.length}`)
+  log(
+    `build.merged new=${merged.gaps.batch.importedNew} updated=${merged.gaps.batch.updatedExisting} ` +
+      `missing=${merged.gaps.missingItems.length} ambiguous=${merged.gaps.ambiguousItems.length} ` +
+      `conflicts=${merged.gaps.idConflicts.length} failed=${merged.gaps.failedPages.length}`,
+  )
+  log(`build.validated items=${finalItems.length} neighbors=${neighbors.length}`)
 
   const json = `${JSON.stringify(output)}\n`
   const outputPath = path.join(REPO_ROOT, OUTPUT_REL)
   await mkdir(path.dirname(outputPath), { recursive: true })
   await writeFile(outputPath, json, 'utf8')
 
+  const inventoryGaps = buildInventoryGaps({
+    inventory,
+    items: finalItems,
+    neighbors,
+  })
+  log(
+    `build.inventory groups=${inventoryGaps.groups.length} total=${inventoryGaps.totals.total} ` +
+      `found=${inventoryGaps.totals.found} missing=${inventoryGaps.totals.missing}`,
+  )
+
+  const gapsOutput = {
+    ...merged.gaps,
+    schema: 1,
+    generatedAt,
+    snapshotFetchedAt: bwikiSnapshot.fetchedAt ?? null,
+    finalItems: finalItems.length,
+    inventoryGaps,
+  }
+  const gapsPath = path.join(REPO_ROOT, GAPS_OUTPUT_REL)
+  await mkdir(path.dirname(gapsPath), { recursive: true })
+  await writeFile(gapsPath, `${JSON.stringify(gapsOutput)}\n`, 'utf8')
+
   log(`build.written bytes=${Buffer.byteLength(json, 'utf8')} path=${OUTPUT_REL}`)
+  log(`build.gaps path=${GAPS_OUTPUT_REL}`)
 }
 
 try {

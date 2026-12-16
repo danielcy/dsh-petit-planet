@@ -1,6 +1,6 @@
 # PRD：图鉴补齐与本地更新
 
-Status: needs-triage
+Status: complete
 Feature-Slug: petit-planet-codex-completeness
 
 ## Problem Statement
@@ -182,3 +182,13 @@ Feature-Slug: petit-planet-codex-completeness
 - 联机页的种子卡片问题需在本功能完成后一起验证：重新生成联机物品映射后，种子/植株条目应能复用图鉴图标与名称，避免仍只显示首字占位。
 - 图标使用 BWIKI 图片地址时依赖第三方图床；如果图片失效，界面沿用首字占位，不阻塞数据加载。正式发布前核对 BWIKI 和图鉴数据仓库的署名/许可要求，并在说明中保留来源。
 - 首次落地先产出缺口清单和计划中的模块划分；分批发版时每批都应更新数据构造、视图与工具测试，不能留下部分分类已经实现而其它分类仍被旧硬编码计数阻断的状态。
+
+## Comments
+
+### 2026-12-16 第一批交付
+
+- 第一批数据：新增一级分类「种植材料」489 条（种子 74、植株 412、肥料 3），图鉴由 2382 条增至 2871 条；6 个既有环境植物条目合并 BWIKI 字段，64 个缺失与 15 个歧义条目进入缺口清单。
+- 全分类缺口盘点：实际成员 3036 个、已有 2699 个、缺失 337 个（种植材料 79、植物 69、菜肴 9、家具 73、服饰 107；生物全部覆盖，杂物筛选无成员），结果写入数据产物 `data/codex-gaps.json`。
+- 实现：图鉴来源解析、游戏 ID 与 fallback 解析、字段合并、三层数据存储与 ETag、BWIKI/游戏数据运行时来源、单飞刷新引擎（start/status/reset）、`planet_codex_refresh` 工具、图鉴价格与数据来源/覆盖状态展示、手动刷新脚本、全分类缺口盘点、联机物品映射重建（2843 匹配）。ADR 见 `docs/adr/0010-codex-bwiki-priority-and-local-overlay.md`。
+- 验证：`NODE_NO_WARNINGS=1 node --test test/*.test.mjs` → 587 pass / 0 fail；`node tools/build-catalog.mjs` 成功；`node tools/build-online-item-map.mjs` 成功；`node build.mjs` 成功；插件已通过与仓库 link 的方式重载。
+- 已知偏差：BWIKI `action=raw` 在本机网络会被 EdgeOne 拦截，条目原文改用 MediaWiki API 批量读取，成员清单仍从筛选页 HTML 解析；手动刷新脚本复用同一来源与合并模块，但以仓库构建输入为产物，不写用户覆盖快照。

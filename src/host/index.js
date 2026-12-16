@@ -5,6 +5,10 @@ import { randomUUID } from 'node:crypto'
 import { createAssistantWorkspace } from './assistant-workspace.js'
 import { ASSET_PREFIX, PLUGIN_ID, ROUTE_PREFIX } from './constants.js'
 import { createCatalogStore } from './catalog.js'
+import { createCodexBwikiSource } from './codex-bwiki-source.js'
+import { createCodexDataStore, resolveCodexOverlayPath } from './codex-data-store.js'
+import { createCodexGameDataSource } from './codex-game-data-source.js'
+import { createCodexRefreshEngine } from './codex-refresh-engine.js'
 import { registerCodexTools } from './codex-tool.js'
 import { countEntries, createFishingStore } from './fishing-store.js'
 import { registerFishingTools } from './fishing-tool.js'
@@ -60,7 +64,23 @@ export function scheduleAssistantEnsure(workspace, logger = log) {
  */
 export function apply(ctx) {
   const deviceId = randomUUID()
-  const catalogStore = createCatalogStore({ log })
+  const baseCatalogStore = createCatalogStore({ log })
+  const codexOverlayPath = resolveCodexOverlayPath()
+  const catalogStore = createCodexDataStore({
+    baseStore: baseCatalogStore,
+    overlayFile: codexOverlayPath,
+    log,
+  })
+  const codexBwikiSource = createCodexBwikiSource({ log })
+  const codexGameDataSource = createCodexGameDataSource({ log })
+  const codexRefreshEngine = createCodexRefreshEngine({
+    baseStore: baseCatalogStore,
+    dataStore: catalogStore,
+    overlayFile: codexOverlayPath,
+    bwikiSource: codexBwikiSource,
+    gameDataLoader: codexGameDataSource,
+    log,
+  })
   const flowerStore = createFlowerStore({ log })
   const fishingStore = createFishingStore({ log })
   const moneyStore = createMoneyStore({ log })
@@ -101,7 +121,10 @@ export function apply(ctx) {
     'petit-planet: static assets',
   )
 
-  ctx.effect(() => registerCodexTools(ctx, { store: catalogStore }), 'petit-planet: codex tools')
+  ctx.effect(
+    () => registerCodexTools(ctx, { store: catalogStore, refresher: codexRefreshEngine, log }),
+    'petit-planet: codex tools',
+  )
   ctx.effect(() => registerFlowerTools(ctx, { store: flowerStore }), 'petit-planet: flower tools')
   ctx.effect(() => registerFishingTools(ctx, { store: fishingStore }), 'petit-planet: fishing tools')
   ctx.effect(() => registerMoneyTools(ctx, { store: moneyStore }), 'petit-planet: money tools')
@@ -129,6 +152,11 @@ export function apply(ctx) {
     tool: 'planet_online_codes',
     region: 'cn',
     readOnly: true,
+  })
+  log.info('codex.wiring', {
+    overlay: true,
+    refreshTool: 'planet_codex_refresh',
+    refresher: Boolean(codexRefreshEngine),
   })
   log.info('plugin.ready', { route: ROUTE_PREFIX, assets: ASSET_PREFIX, online: true })
   log.info('plugin.log.mode', { mode: log.mode() })
