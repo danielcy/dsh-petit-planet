@@ -311,7 +311,12 @@ function storeRefLabel(ref: { title?: string | null; onlineItemId?: number | nul
 
 function OnlineStyles(): ReactNode {
   const css = `
-.pp-online-root{display:flex;flex-direction:column;gap:10px;color:${C.cream};}
+.pp-online-root{flex:1 1 auto;min-height:0;height:auto;overflow-y:auto;overflow-x:hidden;padding:4px 14px 22px;
+  display:flex;flex-direction:column;gap:10px;color:${C.cream};scrollbar-width:thin;
+  scrollbar-color:rgba(211,188,142,.4) transparent;}
+.pp-online-root::-webkit-scrollbar{width:6px;}
+.pp-online-root::-webkit-scrollbar-thumb{background:rgba(211,188,142,.35);border-radius:99px;}
+.pp-online-root>*{flex:0 0 auto;}
 .pp-online-root *{box-sizing:border-box;}
 .pp-online-overview,.pp-online-panel,.pp-online-search-results{background:linear-gradient(180deg,${C.paper} 0%,${C.cream} 100%);
   color:${C.ink};border-radius:18px;border:1px solid rgba(211,188,142,.9);padding:14px;box-shadow:0 8px 22px rgba(6,12,24,.28);}

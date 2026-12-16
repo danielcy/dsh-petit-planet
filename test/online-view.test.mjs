@@ -2317,6 +2317,17 @@ test('SSR 寄售：初始物品目录、最低价摘要与未映射禁用', () =
   assert.ok(panel.includes('大花马齿苋'))
 })
 
+test('联机列表在受限侧栏内拥有独立纵向滚动区', () => {
+  const html = render({ active: true })
+  const rootRule = html.match(/\.pp-online-root\{([^}]*)\}/)?.[1] ?? ''
+  assert.match(rootRule, /flex:1 1 auto/)
+  assert.match(rootRule, /min-height:0/)
+  assert.match(rootRule, /overflow-y:auto/)
+  assert.match(rootRule, /overflow-x:hidden/)
+  // 滚动容器的直接子项不能收缩，否则带 overflow:hidden 的面板会被裁掉列表内容。
+  assert.match(html, /\.pp-online-root>\*\{flex:0 0 auto;\}/)
+})
+
 // ---------------------------------------------------------------------------
 // 45s client cache with injected fake clock / fetch
 // ---------------------------------------------------------------------------
