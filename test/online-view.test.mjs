@@ -124,7 +124,13 @@ const shopsData = {
       updatedAt: '2026-12-15T13:00:00.000Z',
       source: '格连商店',
       shelves: [
-        { onlineItemId: 4564, catalogId: 'xinggu:1166', title: '板栗木陶瓷马桶', category: '家具' },
+        {
+          onlineItemId: 4564,
+          catalogId: 'xinggu:1166',
+          title: '板栗木陶瓷马桶',
+          category: '家具',
+          purchasePrice: { amount: 240, currency: '碎钱' },
+        },
         { onlineItemId: 3776, catalogId: null, title: null, category: null },
       ],
     },
@@ -1149,7 +1155,7 @@ test('SSR 格连商店：物品搜索、货架名称与数字编号回退、空/
   assert.equal(countMatches(panel, /class="pp-online-shelf"/g), 2)
   assert.match(
     panel,
-    /class="pp-online-shelf"><span class="pp-online-icon pp-online-icon-lg pp-online-icon-fallback" aria-hidden="true">板<\/span><span class="pp-online-shelf-name">板栗木陶瓷马桶<\/span><\/li>/,
+    /class="pp-online-shelf"><span class="pp-online-icon pp-online-icon-lg pp-online-icon-fallback" aria-hidden="true">板<\/span><span class="pp-online-shelf-name">板栗木陶瓷马桶<\/span><span class="pp-online-shelf-price" data-online-shelf-price="purchase">购买价 240 碎钱<\/span><\/li>/,
   )
   assert.match(
     panel,
@@ -1162,6 +1168,7 @@ test('SSR 格连商店：物品搜索、货架名称与数字编号回退、空/
     styledMarkup,
     /\.pp-online-store \.pp-online-shelf \.pp-online-icon[^{]*\{[^}]*width:56px;height:56px/,
   )
+  assert.match(styledMarkup, /\.pp-online-shelf-price\{display:block;[^}]*color:/)
 
   const empty = initialOnlineState({
     section: 'shops',

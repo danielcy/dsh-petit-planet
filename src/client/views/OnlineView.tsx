@@ -523,6 +523,8 @@ div.pp-online-search .pp-online-input:focus{background:rgba(255,253,246,.16);
 .pp-online-store .pp-online-shelf .pp-online-icon,.pp-online-store .pp-online-seed .pp-online-icon{width:56px;height:56px;
   font-size:22px;border-radius:16px;box-shadow:0 3px 8px rgba(80,50,20,.12);}
 .pp-online-shelf-name{display:block;width:100%;min-height:2.6em;overflow-wrap:anywhere;color:inherit;}
+.pp-online-shelf-price{display:block;width:100%;margin-top:-3px;font-size:10px;font-weight:700;
+  line-height:1.25;color:${C.brown};white-space:nowrap;}
 .pp-online-directory-summary{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:2px 0 10px;
   padding:9px 12px;border-radius:14px;
   background:linear-gradient(90deg,rgba(143,211,232,.18),rgba(245,200,75,.14));font-size:11.5px;color:${C.ink};}
@@ -1579,6 +1581,14 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
                         <li className="pp-online-shelf" key={shelfIndex}>
                           {renderIcon(label, shelf.icon, 'lg')}
                           <span className="pp-online-shelf-name">{label}</span>
+                          {shelf.purchasePrice ? (
+                            <span
+                              className="pp-online-shelf-price"
+                              data-online-shelf-price="purchase"
+                            >
+                              购买价 {shelf.purchasePrice.amount} {shelf.purchasePrice.currency}
+                            </span>
+                          ) : null}
                         </li>
                       )
                     })}

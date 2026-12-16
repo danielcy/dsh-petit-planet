@@ -852,6 +852,28 @@ test('shops 发送对应数字 id 并反查货架物品名称，保留未映射�
   assert.deepEqual(source.calls[1], { method: 'fetchShops', args: [5882] })
 })
 
+test('shops 为可定位到图鉴的货架物品透传购买价', async () => {
+  const handlers = {
+    fetchShops: async () => [
+      {
+        code: 'S3CODE03',
+        updatedAt: null,
+        source: null,
+        galaxy: null,
+        shelves: [4564, 5882],
+        seeds: [],
+      },
+    ],
+  }
+  const { gateway } = setup({ handlers })
+  const result = await gateway.shops('xinggu:1')
+  assert.deepEqual(result.data.stores[0].shelves[0].purchasePrice, {
+    amount: 240,
+    currency: '碎钱',
+  })
+  assert.equal(Object.hasOwn(result.data.stores[0].shelves[1], 'purchasePrice'), false)
+})
+
 test('shops 不同物品缓存隔离，失败不借用其它物品缓存', async () => {
   const handlers = {
     fetchShops: async (id) => {

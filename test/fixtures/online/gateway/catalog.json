@@ -41,7 +41,8 @@
       "category": "家具",
       "subcategory": "功能家具",
       "aliases": ["陶瓷马桶"],
-      "description": "能为你提供一个绝佳的独处空间。"
+      "description": "能为你提供一个绝佳的独处空间。",
+      "purchasePrice": { "amount": 240, "currency": "碎钱" }
     },
     {
       "id": "xinggu:2",

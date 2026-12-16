@@ -30,6 +30,11 @@ export interface OnlineApiError {
   status?: number
 }
 
+export interface OnlinePrice {
+  amount: number
+  currency: string
+}
+
 export interface Overview {
   gameDay: string
   crops: string[]
@@ -82,6 +87,7 @@ export interface ShopShelf {
   category: string | null
   subcategory?: string | null
   icon?: string | null
+  purchasePrice?: OnlinePrice | null
 }
 
 export interface ShopStore {

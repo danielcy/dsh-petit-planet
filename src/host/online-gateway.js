@@ -383,6 +383,19 @@ export function createOnlineGateway({
     }
   }
 
+  function mapShelfRef(onlineItemId, catalog) {
+    const ref = mapItemRef(onlineItemId, catalog)
+    const entry = ref.catalogId === null ? null : findEntry(catalog, ref.catalogId)
+    const price = entry?.purchasePrice
+    if (!price || typeof price.amount !== 'number' || typeof price.currency !== 'string') {
+      return ref
+    }
+    return {
+      ...ref,
+      purchasePrice: { amount: price.amount, currency: price.currency },
+    }
+  }
+
   function mapStore(store, catalog) {
     return {
       code: typeof store?.code === 'string' ? store.code : '',
@@ -390,9 +403,9 @@ export function createOnlineGateway({
       source: store?.source ?? null,
       galaxy: store?.galaxy ?? null,
       shelves: flattenIds(store?.shelves).map((onlineItemId) =>
-        mapItemRef(onlineItemId, catalog),
+        mapShelfRef(onlineItemId, catalog),
       ),
-      seeds: flattenIds(store?.seeds).map((onlineItemId) => mapItemRef(onlineItemId, catalog)),
+      seeds: flattenIds(store?.seeds).map((onlineItemId) => mapShelfRef(onlineItemId, catalog)),
     }
   }
 
