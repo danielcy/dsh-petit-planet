@@ -628,14 +628,29 @@ export function buildStarseaData(input, { log: logEvent = () => {} } = {}) {
       const bounty = new Map()
       const layers = { rich, bounty }
 
-      const addToLayer = (map, resolved, layer, where) => {
-        const stateName = stateColorInfo.get(resolved.name)
-        if (stateName && stateName.state !== layer) {
-          fail(
-            'states',
-            `状态归属矛盾：${resolved.name} 为 ${stateName.state} 限定，不能放在 ${layer} 层（${where}）`,
-          )
+      const validateLayerPlacement = (name, layer, where) => {
+        const stateInfo = stateColorInfo.get(name)
+        if (stateInfo) {
+          if (stateInfo.state !== layer) {
+            fail(
+              'states',
+              `状态归属矛盾：${name} 为 ${stateInfo.state} 限定，不能放在 ${layer} 层（${where}）`,
+            )
+          }
+          if (!stateInfo.islandIds.has(rawIsland.id)) {
+            fail(
+              'states',
+              `状态归属矛盾：状态花色「${name}」（${stateInfo.state}）不能进入 ${rawIsland.id} 的 ${layer} 追加层，locations 条件岛未包含该岛`,
+            )
+          }
         }
+        if (commonSet.has(name)) {
+          fail('states', `通用产出「${name}」不能出现在 ${rawIsland.id} 的 ${layer} 追加层（${where}）`)
+        }
+      }
+
+      const addToLayer = (map, resolved, layer, where) => {
+        validateLayerPlacement(resolved.name, layer, where)
         if (map.has(resolved.name)) return
         const item = { name: resolved.name, category: resolved.category }
         if (resolved.catalogId) item.catalogId = resolved.catalogId
@@ -689,6 +704,13 @@ export function buildStarseaData(input, { log: logEvent = () => {} } = {}) {
           for (const item of resolved) {
             addToLayer(layers[layerKey], item, layerKey, rawIsland.id)
           }
+        }
+      }
+
+      // 追加层也要重新校验，防止绕过 addToLayer 的入口留下错误归属。
+      for (const layerKey of LAYER_KEYS) {
+        for (const name of layers[layerKey].keys()) {
+          validateLayerPlacement(name, layerKey, `${rawIsland.id}.additions.${layerKey}`)
         }
       }
 

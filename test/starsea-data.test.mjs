@@ -532,6 +532,27 @@ test('构建失败：物品同时出现在 base 与 additions 时抛错', () => 
   assertBuildFails(input, 'states', ['火龙果', 'base', 'additions'])
 })
 
+test('构建失败：追加层里的状态花色必须位于 locations 条件岛与对应状态层', () => {
+  const wrongIsland = freshInputs()
+  const orchard = wrongIsland.islands.zones[0].islands.find((island) => island.id === 't31-2')
+  orchard.additions = { rich: ['紫百子莲'], bounty: [] }
+  assertBuildFails(wrongIsland, 'states', ['紫百子莲', 't31-2', 'locations'])
+
+  const wrongLayer = freshInputs()
+  const harbor = wrongLayer.islands.zones[0].islands.find((island) => island.id === 't31-1')
+  harbor.additions = { rich: [], bounty: ['紫百子莲'] }
+  assertBuildFails(wrongLayer, 'states', ['紫百子莲', 'bounty'])
+})
+
+test('构建失败：区域通用产出不能出现在 rich / bounty 追加层', () => {
+  for (const layer of ['rich', 'bounty']) {
+    const input = freshInputs()
+    const orchard = input.islands.zones[0].islands.find((island) => island.id === 't31-2')
+    orchard.additions = layer === 'rich' ? { rich: ['树胶'], bounty: [] } : { rich: [], bounty: ['树胶'] }
+    assertBuildFails(input, 'states', ['树胶', layer, '通用产出'])
+  }
+})
+
 test('构建失败：状态花色出现在 locations 条件岛之外时抛错', () => {
   const input = freshInputs()
   const entry = input.locations.entries['xinggu:52049']

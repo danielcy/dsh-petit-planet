@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-17T03:05:57.598Z",
+  "generatedAt": "2026-12-17T03:12:01.588Z",
   "sourceNote": "星海旅行规则、概率与调查边界整理自 GameWith、TapTap、木木星布谷地与 GamesDB 等社区来源（2026-12）。星屿产出在构建期合并现有 islands、catalog、flowers、flower-conditions 与 locations 快照；未查到的机制明确标注，概率与冲突以游戏内为准。",
   "sources": [
     {
