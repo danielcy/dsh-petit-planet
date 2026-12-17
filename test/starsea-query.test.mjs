@@ -707,3 +707,56 @@ test('functions do not mutate the snapshot, selection or patch', () => {
   assert.equal(JSON.stringify(snapshot), before)
   assert.equal(JSON.stringify(selection), JSON.stringify({ zoneId: 't31', islandId: 't31-1', stateId: 'rich' }))
 })
+
+test('state mechanism text passes through for all three states, buildZoneView is read-only, and incomplete state entries stay safe', () => {
+  const snapshot = deepFreeze(makeFixture())
+
+  const normal = buildIslandView(snapshot, { zoneId: 't31', islandId: 't31-1', stateId: 'normal' })
+  const rich = buildIslandView(snapshot, { zoneId: 't31', islandId: 't31-1', stateId: 'rich' })
+  const bounty = buildIslandView(snapshot, { zoneId: 't31', islandId: 't31-1', stateId: 'bounty' })
+  assert.deepEqual(normal.state.mechanism, [])
+  assert.equal(rich.state.mechanism[0].text, '岛上资源数量更多，具体多哪些、多多少未查到')
+  assert.equal(rich.state.mechanism[0].source, 'TapTap')
+  assert.equal(bounty.state.mechanism[0].text, '会出现蓝黄色稀有箱子，具体内容未查到')
+
+  const three = buildThreeStateView(snapshot, { zoneId: 't31', islandId: 't31-1' })
+  assert.deepEqual(three.normal.state.mechanism, [])
+  assert.equal(three.rich.state.mechanism[0].text, '岛上资源数量更多，具体多哪些、多多少未查到')
+  assert.equal(three.bounty.state.mechanism[0].text, '会出现蓝黄色稀有箱子，具体内容未查到')
+
+  const before = JSON.stringify(snapshot)
+  const zoneView = buildZoneView(snapshot, 'h84')
+  assert.equal(JSON.stringify(snapshot), before)
+  assert.equal(zoneView.zone, snapshot.zones[2])
+
+  // Incomplete snapshots must still expose a usable mechanism array and label.
+  const partial = {
+    states: {
+      normal: { label: '普通' },
+      rich: { label: '丰富' },
+      bounty: { label: '丰饶', mechanism: [{ text: '自定义机制' }] },
+    },
+    zones: [
+      {
+        id: 'z',
+        name: 'Z',
+        code: 'Z',
+        islands: [
+          {
+            id: 'i',
+            name: 'I',
+            base: [item('果', '果实与作物')],
+            additions: { rich: [], bounty: [] },
+          },
+        ],
+      },
+    ],
+  }
+  const partialRich = buildIslandView(partial, { zoneId: 'z', islandId: 'i', stateId: 'rich' })
+  assert.deepEqual(partialRich.state.mechanism, [])
+  assert.equal(partialRich.state.label, '丰富')
+  const partialThree = buildThreeStateView(partial, { zoneId: 'z', islandId: 'i' })
+  assert.deepEqual(partialThree.normal.state.mechanism, [])
+  assert.equal(partialThree.normal.state.label, '普通')
+  assert.equal(partialThree.bounty.state.mechanism[0].text, '自定义机制')
+})

@@ -125,6 +125,27 @@ function normalizeState(snapshot, value) {
 }
 
 /**
+ * Keep complete state entries verbatim (callers may rely on identity), but
+ * guarantee the label and mechanism array callers read even when a fixture or
+ * partial snapshot omits them.
+ *
+ * @param {unknown} rawState
+ * @param {StateId} stateId
+ * @returns {StarseaState}
+ */
+function normalizeStateEntry(rawState, stateId) {
+  if (!isObject(rawState)) return { label: STATE_LABELS[stateId], mechanism: [] }
+  const label = normalize(rawState.label)
+  const mechanism = Array.isArray(rawState.mechanism) ? rawState.mechanism : []
+  if (label !== '' && mechanism === rawState.mechanism) return rawState
+  return {
+    ...rawState,
+    label: label !== '' ? rawState.label : STATE_LABELS[stateId],
+    mechanism,
+  }
+}
+
+/**
  * Resolve a zone by id, code (case-insensitive) or trimmed Chinese name.
  *
  * @param {StarseaSnapshot | null | undefined} snapshot
@@ -321,9 +342,7 @@ export function buildIslandView(snapshot, selection = {}) {
 
   const stateId = normalizeState(snapshot, rawStateId) ?? 'normal'
   const rawState = isObject(snapshot?.states) ? snapshot.states[stateId] : undefined
-  const state = isObject(rawState)
-    ? rawState
-    : { label: STATE_LABELS[stateId], mechanism: [] }
+  const state = normalizeStateEntry(rawState, stateId)
 
   const baseRaw = Array.isArray(island.base) ? island.base : []
   const additions = isObject(island.additions) ? island.additions : {}
