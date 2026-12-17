@@ -32,6 +32,8 @@ test.after(() => rmSync(dir, { recursive: true, force: true }))
 // 赚大钱快照直接取仓库里的真数据：宁可跟着数据一起长，也不手写一份会腐烂的
 // fixture。MoneyGuide 只消费字段形状，这里不需要额外的装配。
 const moneySnapshot = JSON.parse(readFileSync(new URL('../data/money.json', import.meta.url), 'utf8'))
+// 星海旅行同理，直接读仓库里的真快照验证查询区与分区骨架。
+const starseaSnapshot = JSON.parse(readFileSync(new URL('../data/starsea.json', import.meta.url), 'utf8'))
 
 test('渲染四个 tab，默认选中档案，顺序为档案/图鉴/攻略/联机', () => {
   const html = renderToStaticMarkup(createElement(Panel, {}))
@@ -366,7 +368,7 @@ test('money 接口失败时返回信封错误而不是抛错', async () => {
   assert.equal(result.error.status, 500)
 })
 
-test('攻略首页渲染鲜花杂交、钓鱼大师与赚大钱三张卡', async () => {
+test('攻略首页渲染鲜花杂交、钓鱼大师、赚大钱与星海旅行四张卡', async () => {
   const guideFile = join(dir, 'guide-two-modules.mjs')
   buildSync({
     entryPoints: ['src/client/views/GuideFlow.tsx'],
@@ -388,17 +390,25 @@ test('攻略首页渲染鲜花杂交、钓鱼大师与赚大钱三张卡', async
   assert.match(html, /data-guide-module="fishing"/)
   assert.match(html, /data-guide-module="money"/)
   assert.match(html, /data-money-module="money"/)
+  assert.match(html, /data-guide-module="starsea"/)
+  assert.match(html, /data-starsea-module="starsea"/)
   assert.match(html, /鲜花杂交/)
   assert.match(html, /钓鱼大师/)
   assert.match(html, /钓点、渔场与收益，一页读完/)
   assert.match(html, /赚大钱/)
   assert.match(html, /碎钱怎么来、今天先做哪件/)
-  // 首页只是卡片架：钓鱼与赚大钱的正文、加载态都不该在这里出现。
+  assert.match(html, /星海旅行/)
+  assert.match(html, /登岛状态、三档产出与出行清单/)
+  // 首页只是卡片架：钓鱼、赚大钱与星海旅行的正文、加载态都不该在这里出现。
   assert.doesNotMatch(html, /pp-fishing-root/)
   assert.doesNotMatch(html, /正在取钓鱼笔记/)
   assert.doesNotMatch(html, /data-money-root/)
   assert.doesNotMatch(html, /data-money-section/)
   assert.doesNotMatch(html, /正在取赚大钱攻略/)
+  assert.doesNotMatch(html, /data-starsea-root/)
+  assert.doesNotMatch(html, /data-starsea-section/)
+  assert.doesNotMatch(html, /data-starsea-busy/)
+  assert.doesNotMatch(html, /正在整理星海旅行/)
 })
 
 test('攻略首页只保留一个 data-flower-module 钩子，鲜花计数不变', async () => {
@@ -421,6 +431,9 @@ test('攻略首页只保留一个 data-flower-module 钩子，鲜花计数不变
   assert.ok(html.includes('data-guide-module="money"'))
   assert.ok(html.includes('data-money-module="money"'))
   assert.equal((html.match(/data-money-module="/g) ?? []).length, 1)
+  assert.ok(html.includes('data-guide-module="starsea"'))
+  assert.ok(html.includes('data-starsea-module="starsea"'))
+  assert.equal((html.match(/data-starsea-module="/g) ?? []).length, 1)
 })
 
 test('面板初始不请求 /fishing，也不渲染钓鱼详情', () => {
@@ -628,4 +641,214 @@ test('快照就绪后进入赚大钱：五个锚点与分区齐全，不再显�
   // 攻略首页的卡片架不在了：进入模块后只保留模块自己的返回按钮。
   assert.doesNotMatch(html, /data-guide-module="fishing"/)
   assert.doesNotMatch(html, /data-guide-module="money"/)
+})
+
+test('starsea 请求带 If-None-Match，304 时复用缓存', async () => {
+  const apiFile = join(dir, 'api-starsea.mjs')
+  buildSync({
+    entryPoints: ['src/client/api.ts'],
+    bundle: true,
+    format: 'esm',
+    platform: 'node',
+    external: ['react', 'react-dom', 'react/jsx-runtime'],
+    outfile: apiFile,
+    logLevel: 'silent',
+  })
+  const { api } = await import(pathToFileURL(apiFile).href)
+  const calls = []
+  const snapshot = {
+    version: 1,
+    generatedAt: '',
+    sourceNote: '',
+    sources: [],
+    guide: { sections: [], checklist: { daily: [], trip: [] } },
+    states: {},
+    rates: [],
+    conflicts: [],
+    zones: [],
+  }
+  const bodies = [
+    new Response(JSON.stringify({ ok: true, starsea: snapshot }), { status: 200, headers: { etag: '"s1"' } }),
+    new Response(null, { status: 304 }),
+  ]
+  globalThis.fetch = async (url, init) => {
+    calls.push({ url: String(url), headers: init?.headers ?? {}, cache: init?.cache })
+    return bodies.shift()
+  }
+
+  assert.equal(typeof api.starsea, 'function')
+  const first = await api.starsea()
+  const second = await api.starsea()
+  assert.equal(first.ok, true)
+  assert.equal(second.ok, true)
+  assert.equal(second.starsea, first.starsea)
+  assert.equal(second.starsea.version, 1)
+  assert.match(calls[0].url, /\/petit-planet\/api\/starsea$/)
+  assert.equal(calls[0].cache, 'default')
+  assert.equal(calls[0].headers['if-none-match'], undefined)
+  assert.equal(calls[1].headers['if-none-match'], '"s1"')
+  assert.equal(calls[1].cache, 'default')
+})
+
+test('starsea force 刷新跳过缓存并带 no-store', async () => {
+  const apiFile = join(dir, 'api-starsea-force.mjs')
+  buildSync({
+    entryPoints: ['src/client/api.ts'],
+    bundle: true,
+    format: 'esm',
+    platform: 'node',
+    external: ['react', 'react-dom', 'react/jsx-runtime'],
+    outfile: apiFile,
+    logLevel: 'silent',
+  })
+  const { api } = await import(pathToFileURL(apiFile).href)
+  const seen = []
+  globalThis.fetch = async (url, init) => {
+    seen.push({ url: String(url), cache: init?.cache, headers: init?.headers ?? {} })
+    return new Response(
+      JSON.stringify({
+        ok: true,
+        starsea: {
+          version: 2,
+          generatedAt: '',
+          sourceNote: '',
+          sources: [],
+          guide: { sections: [], checklist: { daily: [], trip: [] } },
+          states: {},
+          rates: [],
+          conflicts: [],
+          zones: [],
+        },
+      }),
+      { status: 200, headers: { etag: '"s2"' } },
+    )
+  }
+
+  assert.equal(typeof api.starsea, 'function')
+  const result = await api.starsea(true)
+  assert.equal(result.ok, true)
+  assert.equal(result.starsea.version, 2)
+  assert.equal(seen[0].cache, 'no-store')
+  assert.equal(seen[0].headers['if-none-match'], undefined)
+})
+
+test('starsea 接口响应格式异常时返回信封错误而不是抛错', async () => {
+  const apiFile = join(dir, 'api-starsea-malformed.mjs')
+  buildSync({
+    entryPoints: ['src/client/api.ts'],
+    bundle: true,
+    format: 'esm',
+    platform: 'node',
+    external: ['react', 'react-dom', 'react/jsx-runtime'],
+    outfile: apiFile,
+    logLevel: 'silent',
+  })
+  const { api } = await import(pathToFileURL(apiFile).href)
+  globalThis.fetch = async () => new Response(JSON.stringify({ ok: true }), { status: 200 })
+  assert.equal(typeof api.starsea, 'function')
+  const result = await api.starsea()
+  assert.equal(result.ok, false)
+  assert.equal(result.error.kind, 'server')
+  assert.equal(result.error.message, '星海旅行数据格式异常')
+})
+
+test('面板初始不请求 /starsea，也不渲染星海旅行内容', () => {
+  const original = globalThis.fetch
+  const calls = []
+  globalThis.fetch = async url => {
+    calls.push(String(url))
+    throw new Error('渲染期不应发起请求')
+  }
+  try {
+    const html = renderToStaticMarkup(createElement(Panel, {}))
+    assert.deepEqual(calls, [])
+    assert.equal(calls.filter(url => /\/petit-planet\/api\/starsea$/.test(url)).length, 0)
+    assert.doesNotMatch(html, /data-starsea-root/)
+    assert.doesNotMatch(html, /data-starsea-busy/)
+    assert.doesNotMatch(html, /正在整理星海旅行/)
+  } finally {
+    globalThis.fetch = original
+  }
+})
+
+test('星海旅行失败时渲染错误文案与「重试」，不渲染正文', async () => {
+  const guideFile = join(dir, 'guide-starsea-error.mjs')
+  buildSync({
+    entryPoints: ['src/client/views/GuideFlow.tsx'],
+    bundle: true,
+    format: 'esm',
+    platform: 'node',
+    jsx: 'automatic',
+    external: ['react', 'react-dom', 'react/jsx-runtime'],
+    outfile: guideFile,
+    logLevel: 'silent',
+  })
+  const { GuideFlow } = await import(pathToFileURL(guideFile).href)
+  let retried = 0
+  const html = renderToStaticMarkup(
+    createElement(GuideFlow, {
+      flowers: null,
+      starsea: null,
+      starseaBusy: false,
+      starseaError: '网络开小差了',
+      initialStage: 'starsea',
+      onRetryStarsea: () => {
+        retried += 1
+      },
+    }),
+  )
+  assert.match(html, /星海旅行数据取不回来/)
+  assert.match(html, /网络开小差了/)
+  assert.match(html, /data-starsea-error="true"/)
+  assert.match(html, /data-starsea-retry="true"/)
+  assert.match(html, />重试</)
+  assert.match(html, /data-starsea-back="true"/)
+  assert.doesNotMatch(html, /data-starsea-section/)
+  assert.doesNotMatch(html, /正在整理星海旅行/)
+  assert.equal(retried, 0)
+})
+
+test('快照就绪后进入星海旅行：锚点、六段规则、清单与查询区齐全，不再显示占位卡', async () => {
+  const guideFile = join(dir, 'guide-starsea-ready.mjs')
+  buildSync({
+    entryPoints: ['src/client/views/GuideFlow.tsx'],
+    bundle: true,
+    format: 'esm',
+    platform: 'node',
+    jsx: 'automatic',
+    external: ['react', 'react-dom', 'react/jsx-runtime'],
+    outfile: guideFile,
+    logLevel: 'silent',
+  })
+  const { GuideFlow } = await import(pathToFileURL(guideFile).href)
+  const html = renderToStaticMarkup(
+    createElement(GuideFlow, {
+      flowers: null,
+      starsea: starseaSnapshot,
+      starseaBusy: false,
+      starseaError: '',
+      initialStage: 'starsea',
+    }),
+  )
+  assert.match(html, /class="pp-flower-root pp-guide-root"/)
+  assert.match(html, /\.pp-guide-root\{[^}]*flex-direction:column/)
+  assert.match(html, /data-starsea-root="true"/)
+  assert.match(html, /data-starsea-back="true"/)
+  for (const id of ['unlock', 'states', 'vitality', 'drift', 'companions', 'gates', 'islands']) {
+    assert.match(html, new RegExp(`data-starsea-anchor="${id}"`))
+  }
+  for (const id of ['unlock', 'states', 'vitality', 'drift', 'companions', 'gates', 'checklist', 'islands']) {
+    assert.match(html, new RegExp(`data-starsea-section="${id}"`))
+  }
+  assert.match(html, /区域通用产出/)
+  assert.match(html, /data-starsea-zone="t31"/)
+  assert.match(html, /data-starsea-island="t31-1"/)
+  assert.match(html, /data-starsea-result="true"/)
+  assert.match(html, /星海旅行/)
+  assert.doesNotMatch(html, /data-starsea-busy/)
+  assert.doesNotMatch(html, /data-starsea-error/)
+  assert.doesNotMatch(html, /正在整理星海旅行/)
+  assert.doesNotMatch(html, /data-guide-module="fishing"/)
+  assert.doesNotMatch(html, /data-guide-module="money"/)
+  assert.doesNotMatch(html, /data-guide-module="starsea"/)
 })
