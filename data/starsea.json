@@ -1,0 +1,5034 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-17T03:02:56.186Z",
+  "sourceNote": "星海旅行规则、概率与调查边界整理自 GameWith、TapTap、木木星布谷地与 GamesDB 等社区来源（2026-12）。星屿产出在构建期合并现有 islands、catalog、flowers、flower-conditions 与 locations 快照；未查到的机制明确标注，概率与冲突以游戏内为准。",
+  "sources": [
+    {
+      "label": "GameWith · 星海旅行完整指南",
+      "url": "https://gamewith.ai/petitplanet/zh-hans/articles/starsea-voyage-guide",
+      "date": "2026-12-10"
+    },
+    {
+      "label": "TapTap · 星海旅行所有岛屿资源合集及注意事项",
+      "url": "https://www.taptap.cn/moment/877264152710614469",
+      "date": "2026-12-02"
+    },
+    {
+      "label": "木木星布谷地 · 星海地图",
+      "url": "https://mumu-petitplanet.com/zh-cn/islands/",
+      "date": "2026-12-13"
+    },
+    {
+      "label": "木木星布谷地 · 沐雪季星海",
+      "url": "https://mumu-petitplanet.com/zh-cn/season/sea/",
+      "date": "2026-12-11"
+    },
+    {
+      "label": "木木星布谷地 · 百子莲",
+      "url": "https://mumu-petitplanet.com/zh-cn/planting/flowers/f5849/",
+      "date": "2026-12"
+    },
+    {
+      "label": "GamesDB · 星屿",
+      "url": "https://gamesdb.gg/petit-planet/zh/islets",
+      "date": "2026-12"
+    },
+    {
+      "label": "BWIKI · 星海旅行",
+      "url": "https://wiki.biligame.com/xbgd/%E6%98%9F%E6%B5%B7%E6%97%85%E8%A1%8C",
+      "date": "2026-12"
+    }
+  ],
+  "stats": {
+    "zones": 3,
+    "islands": 36,
+    "rawYields": 869,
+    "baseItems": 758,
+    "stateRich": 5,
+    "stateBounty": 7,
+    "stateColors": 12,
+    "sections": 6
+  },
+  "guide": {
+    "sections": [
+      {
+        "id": "unlock",
+        "title": "准备与解锁",
+        "summary": "先推进主线「旅行的准备」，准备好星锚，再从码头出发。",
+        "points": [
+          {
+            "text": "推进主线备忘录「旅行的准备」，把粉红工具箱交给艾莎莎尼，即可解锁星海旅行。",
+            "source": "GameWith"
+          },
+          {
+            "text": "粉红工具箱在手工图桌用碎木×5 制作；解锁当天可用 0 足迹兑换最初的 2 个星锚。",
+            "source": "GameWith",
+            "measured": true
+          },
+          {
+            "text": "每次登岛消耗 1 个星锚；星锚在络米电视购的旅行用品处购买，每日限购 3 个，当天第 1 个 100 足迹、第 2 和第 3 个各 200 足迹。",
+            "source": "GameWith",
+            "measured": true
+          },
+          {
+            "text": "解锁当天免费 2 个星锚加每日限购 3 个，一天最多可登岛 5 次。",
+            "source": "GameWith",
+            "measured": true
+          },
+          {
+            "text": "在自星球码头与艾莎莎尼对话出发；同行友邻最多 2 位，出发前确认其技能。",
+            "source": "GameWith"
+          }
+        ]
+      },
+      {
+        "id": "states",
+        "title": "岛屿状态",
+        "summary": "每次登岛随机出现普通、丰富或丰饶，概率因区域而异。",
+        "points": [
+          {
+            "text": "每次登岛随机出现普通、物产丰富之屿或物产丰饶之屿；每次上岛刷新。",
+            "source": "TapTap"
+          },
+          {
+            "text": "常规区域（塔法 T31 / 禾夏 H83）概率为普通 55% / 丰富 35% / 丰饶 10%，每 7 次登陆保底一次物产丰饶之屿。",
+            "source": "木木星海地图",
+            "measured": true
+          },
+          {
+            "text": "沐雪季 H84 记录为普通 55% / 丰富 35% / 丰饶 8%，另有更稀有的第 4 级 2%；本期只做前三档，第 4 级未收录。",
+            "source": "木木沐雪季星海",
+            "measured": true
+          },
+          {
+            "text": "丰富之屿的资源数量更多，具体哪些资源更多、多多少未查到。",
+            "source": "TapTap"
+          },
+          {
+            "text": "丰饶之屿会出现一个更稀有的蓝黄色稀有箱子，具体内容未查到。",
+            "source": "TapTap"
+          }
+        ]
+      },
+      {
+        "id": "vitality",
+        "title": "生息值",
+        "summary": "挖植物会消耗生息值，枯竭后无法采集也无法离岛，需要本岛植物恢复。",
+        "points": [
+          {
+            "text": "生息值分四阶段：繁茂中、成长中、休养中、已枯竭；前三阶段可采集也可离岛，已枯竭不能采集也不能离岛。",
+            "source": "GameWith"
+          },
+          {
+            "text": "在星屿用铲子挖掘植物会降低生息值；通常挖 2～3 棵树就容易枯竭。",
+            "source": "GameWith",
+            "measured": true
+          },
+          {
+            "text": "枯竭后需重新种植本岛挖出的植物来恢复生息值；种下其他区域或自星球的植物不能恢复。",
+            "source": "GameWith"
+          },
+          {
+            "text": "在「休养中」带收获回船，再次登录同一座岛时生态会恢复并回到繁茂中。",
+            "source": "GameWith"
+          },
+          {
+            "text": "挖到「休养中」就收手并回船重置，避免挖到已枯竭后无法离岛。",
+            "source": "GameWith"
+          }
+        ]
+      },
+      {
+        "id": "drift",
+        "title": "收集与收获",
+        "summary": "每座星屿都有旅行漂流星和惊喜箱，离岛时漂流星自动折算为露芽。",
+        "points": [
+          {
+            "text": "每座星屿的旅行漂流星在离岛时每个转化为 30 个露芽。",
+            "source": "GameWith",
+            "measured": true
+          },
+          {
+            "text": "每个区域共 14 个旅行漂流星，通常每座岛 1 颗；沐雪季 H84 的 6 号岛（雪栈之屿）有 3 颗。",
+            "source": "木木沐雪季星海",
+            "measured": true
+          },
+          {
+            "text": "普通旅行惊喜箱会直接放在星屿区域里；登岛探索时留意收集。",
+            "source": "GameWith"
+          },
+          {
+            "text": "丰饶之屿的蓝黄色稀有箱子与普通旅行惊喜箱不同，只有丰饶状态才出现；具体内容未查到。",
+            "source": "TapTap"
+          },
+          {
+            "text": "开启塔法星海旅行惊喜箱可能获得百子莲花种；其他花种与惊喜箱的对应关系未查到。",
+            "source": "木木百子莲"
+          },
+          {
+            "text": "结束旅行时在「本次旅行的收获」统一结算；首次登上的岛会记入「新登陆的星屿」。",
+            "source": "GameWith"
+          }
+        ]
+      },
+      {
+        "id": "companions",
+        "title": "同行友邻",
+        "summary": "最多带 2 位友邻，技能分三档，可下达同行、待命、自由行动与采集指令。",
+        "points": [
+          {
+            "text": "出发时最多带 2 位友邻同行；同行中可下达「同行」「原地待命」「自由行动」「采集中」等指令。",
+            "source": "GameWith"
+          },
+          {
+            "text": "友邻技能分三档：高手（最擅长）、爱好者（比较擅长）、不擅长（完全不会进行对应行动）。",
+            "source": "GameWith"
+          },
+          {
+            "text": "让擅长对应场景的友邻同行，能更好地完成采集。",
+            "source": "GameWith"
+          },
+          {
+            "text": "每个区域初次可偶遇的友邻受区域限制，再次相遇为随机。",
+            "source": "TapTap"
+          },
+          {
+            "text": "与已认识的友邻再次相遇时改为获得旅行漂流星 2 个；连续 3 次未遇到后必定邂逅（GamesDB 记录）。",
+            "source": "GamesDB",
+            "measured": true
+          },
+          {
+            "text": "友邻邂逅概率从 40% 起，每次未遇增加 20%（GamesDB 记录）；具体以游戏内为准。",
+            "source": "GamesDB",
+            "measured": true
+          }
+        ]
+      },
+      {
+        "id": "gates",
+        "title": "星门与区域",
+        "summary": "初始星系决定首个区域；塔法与禾夏经星际之门互通，沐雪季从禾夏的沐雪星门进入。",
+        "points": [
+          {
+            "text": "初始星系决定首次旅行目的地：选禾夏去禾夏 H83 区，选塔法去塔法 T31 区；初始开放的星海不同。",
+            "source": "GameWith"
+          },
+          {
+            "text": "塔法 T31 与禾夏 H83 通过星际之门双向往返；在星海地图可传送至已进入的区域。",
+            "source": "GameWith"
+          },
+          {
+            "text": "沐雪季 H84 从禾夏 H83 星海的「沐雪星门」进入；沐雪季星海于 2026/12/11 06:00 开放。",
+            "source": "木木沐雪季星海",
+            "measured": true
+          },
+          {
+            "text": "沐雪季 H84 的 3、4、6、12 号岛需要先到访 8 座不同星屿后才会出现。",
+            "source": "木木沐雪季星海",
+            "measured": true
+          },
+          {
+            "text": "禾夏 H83 的花园之屿需要先到访 8 座不同星屿后解锁。",
+            "source": "木木星海地图",
+            "measured": true
+          },
+          {
+            "text": "季节结束时沐雪季星海仍可前往，但区域限定物品在其他区域找不到。",
+            "source": "木木沐雪季星海"
+          }
+        ]
+      }
+    ],
+    "checklist": {
+      "daily": [
+        "查看络米电视购的星锚库存（每日限购 3 个：100 / 200 / 200 足迹），按当天计划购买。",
+        "确认当天要去的区域与星锚余量（每次登岛消耗 1 个）。",
+        "留意各区域旅行漂流星的收集进度（每区共 14 个）。"
+      ],
+      "trip": [
+        "出发前确认星锚数量、目标区域和同行友邻（最多 2 位）。",
+        "先收集区域通用产出露芽、树胶、漂流星，再上目标星屿。",
+        "登岛后确认岛屿状态（普通 / 丰富 / 丰饶），丰富或丰饶时优先找状态限定花色与箱子。",
+        "用铲子挖植物时留意生息值，挖到「休养中」就收手；若已枯竭，先种回本岛植物恢复。",
+        "每座岛离开前确认旅行漂流星是否收集，离岛会自动转化为露芽。",
+        "结束旅行前在「本次旅行的收获」统一结算并领取奖励。"
+      ]
+    }
+  },
+  "states": {
+    "normal": {
+      "label": "普通",
+      "hint": "默认状态：按岛屿的普通产出清单出现。",
+      "mechanism": [
+        {
+          "text": "普通状态不附加丰富 / 丰饶限定的花色与物品。",
+          "source": "木木星海地图"
+        }
+      ]
+    },
+    "rich": {
+      "label": "丰富",
+      "fullLabel": "物产丰富之屿",
+      "badge": "仅在丰富之屿出现",
+      "hint": "登岛时触发「物产丰富之屿」，落地会看到提示",
+      "mechanism": [
+        {
+          "text": "岛上的资源数量更多；具体哪些资源更多、多多少未查到。",
+          "source": "TapTap"
+        },
+        {
+          "text": "只在丰富之屿出现的锁定花色进入 rich 追加层，与丰饶追加层互不叠加。",
+          "source": "木木星海地图"
+        }
+      ]
+    },
+    "bounty": {
+      "label": "丰饶",
+      "fullLabel": "物产丰饶之屿",
+      "badge": "仅在丰饶之屿出现",
+      "hint": "更罕见的「超绝好运！难得一见的物产丰饶之屿」",
+      "mechanism": [
+        {
+          "text": "岛上会出现一个更稀有的蓝黄色稀有箱子；箱子具体内容未查到。",
+          "source": "TapTap"
+        },
+        {
+          "text": "只在丰饶之屿出现的锁定花色进入 bounty 追加层，与丰富追加层互不叠加。",
+          "source": "木木星海地图"
+        }
+      ]
+    }
+  },
+  "rates": [
+    {
+      "id": "t31",
+      "scope": "塔法 T31",
+      "zones": [
+        "t31"
+      ],
+      "grades": [
+        {
+          "key": "normal",
+          "label": "普通",
+          "percent": 55,
+          "included": true
+        },
+        {
+          "key": "rich",
+          "label": "丰富",
+          "percent": 35,
+          "included": true
+        },
+        {
+          "key": "bounty",
+          "label": "丰饶",
+          "percent": 10,
+          "included": true
+        }
+      ],
+      "pity": "每 7 次登陆保底一次物产丰饶之屿",
+      "note": "概率与保底按木木配置表整理。"
+    },
+    {
+      "id": "h83",
+      "scope": "禾夏 H83",
+      "zones": [
+        "h83"
+      ],
+      "grades": [
+        {
+          "key": "normal",
+          "label": "普通",
+          "percent": 55,
+          "included": true
+        },
+        {
+          "key": "rich",
+          "label": "丰富",
+          "percent": 35,
+          "included": true
+        },
+        {
+          "key": "bounty",
+          "label": "丰饶",
+          "percent": 10,
+          "included": true
+        }
+      ],
+      "pity": "每 7 次登陆保底一次物产丰饶之屿",
+      "note": "概率与保底按木木配置表整理。"
+    },
+    {
+      "id": "h84",
+      "scope": "沐雪季 H84",
+      "zones": [
+        "h84"
+      ],
+      "grades": [
+        {
+          "key": "normal",
+          "label": "普通",
+          "percent": 55,
+          "included": true
+        },
+        {
+          "key": "rich",
+          "label": "丰富",
+          "percent": 35,
+          "included": true
+        },
+        {
+          "key": "bounty",
+          "label": "丰饶",
+          "percent": 8,
+          "included": true
+        },
+        {
+          "key": "fourth",
+          "label": "第 4 级",
+          "percent": 2,
+          "included": false,
+          "note": "本期未收录；木木记录为更稀有的第 4 级，第 4 级每 21 次登陆保底一次，且不产生物品层。"
+        }
+      ],
+      "pity": "每 7 次登陆保底一次物产丰饶之屿；第 4 级每 21 次登陆保底一次（未收录）",
+      "note": "第 4 级本期不制作物品层、概率查询与保底详情；概率与保底按木木配置表整理。"
+    }
+  ],
+  "conflicts": [
+    {
+      "id": "h84-rates",
+      "topic": "H84 星屿等级概率与保底",
+      "primary": {
+        "label": "木木配置表",
+        "detail": "普通 55% / 丰富 35% / 丰饶 8% / 第 4 级 2%；丰饶 7 次登陆保底，第 4 级 21 次登陆保底。"
+      },
+      "other": {
+        "label": "GamesDB",
+        "detail": "普通 55% / 丰富 35% / 丰饶 10%，每 7 次登陆保底一次第 3 级。"
+      },
+      "resolution": "本页以木木配置表为主；两份记录不一致，最终以游戏内为准。"
+    }
+  ],
+  "zones": [
+    {
+      "id": "t31",
+      "name": "塔法",
+      "code": "T31",
+      "common": [
+        "露芽",
+        "树胶",
+        "漂流星"
+      ],
+      "commonNote": "区域通用产出：露芽、树胶、漂流星；漂流星每区 14 个（每岛 1 颗），离岛时每个换 30 露芽。",
+      "unlockNote": "初始星系选择塔法时首次可前往；禾夏 H83 与塔法 T31 经星际之门互通。",
+      "islands": [
+        {
+          "id": "t31-1",
+          "no": 1,
+          "name": "港岸屿",
+          "base": [
+            {
+              "name": "牛油果树",
+              "category": "树",
+              "catalogId": "xinggu:50353"
+            },
+            {
+              "name": "蓝百子莲",
+              "category": "花",
+              "catalogId": "xinggu:52046"
+            },
+            {
+              "name": "牛油果",
+              "category": "果实与作物",
+              "catalogId": "xinggu:30265"
+            },
+            {
+              "name": "花尾燕魟",
+              "category": "鱼",
+              "catalogId": "xinggu:41255"
+            },
+            {
+              "name": "蓝唐王鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41256"
+            },
+            {
+              "name": "大黄鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41262"
+            },
+            {
+              "name": "蓝刺尾鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41276"
+            },
+            {
+              "name": "四线拉隆鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41281"
+            },
+            {
+              "name": "黄鳍金枪鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41282"
+            },
+            {
+              "name": "虹彩鹦嘴鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41283"
+            },
+            {
+              "name": "鞭尾魟",
+              "category": "鱼",
+              "catalogId": "xinggu:41284"
+            },
+            {
+              "name": "小丑鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41287"
+            },
+            {
+              "name": "双带狐狸鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41288"
+            }
+          ],
+          "additions": {
+            "rich": [
+              {
+                "name": "紫百子莲",
+                "category": "花",
+                "catalogId": "xinggu:52049",
+                "state": "rich"
+              }
+            ],
+            "bounty": [
+              {
+                "name": "白百子莲",
+                "category": "花",
+                "catalogId": "xinggu:52052",
+                "state": "bounty"
+              }
+            ]
+          }
+        },
+        {
+          "id": "t31-2",
+          "no": 2,
+          "name": "果园屿",
+          "base": [
+            {
+              "name": "牛油果树",
+              "category": "树",
+              "catalogId": "xinggu:50353"
+            },
+            {
+              "name": "芒果树",
+              "category": "树",
+              "catalogId": "xinggu:50349"
+            },
+            {
+              "name": "沙漠玫瑰丛",
+              "category": "树",
+              "catalogId": "xinggu:51006"
+            },
+            {
+              "name": "火龙果",
+              "category": "果实与作物",
+              "catalogId": "xinggu:120180"
+            },
+            {
+              "name": "绿植",
+              "category": "其他"
+            },
+            {
+              "name": "太阳鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41011"
+            },
+            {
+              "name": "青鳉",
+              "category": "鱼",
+              "catalogId": "xinggu:41013"
+            },
+            {
+              "name": "红鲑",
+              "category": "鱼",
+              "catalogId": "xinggu:41018"
+            },
+            {
+              "name": "黑珍珠鱂",
+              "category": "鱼",
+              "catalogId": "xinggu:41052"
+            },
+            {
+              "name": "帝王三间鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41053"
+            },
+            {
+              "name": "蓝翼蓝珍珠",
+              "category": "鱼",
+              "catalogId": "xinggu:41055"
+            },
+            {
+              "name": "暴君银板",
+              "category": "鱼",
+              "catalogId": "xinggu:41056"
+            },
+            {
+              "name": "红纹鳜",
+              "category": "鱼",
+              "catalogId": "xinggu:41069"
+            },
+            {
+              "name": "七彩水晶旗",
+              "category": "鱼",
+              "catalogId": "xinggu:41072"
+            },
+            {
+              "name": "电光毒药灯",
+              "category": "鱼",
+              "catalogId": "xinggu:41073"
+            },
+            {
+              "name": "独角仙",
+              "category": "昆虫",
+              "catalogId": "xinggu:44052"
+            },
+            {
+              "name": "琉璃小灰蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44066"
+            },
+            {
+              "name": "青带凤蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44069"
+            },
+            {
+              "name": "疆星步甲",
+              "category": "昆虫",
+              "catalogId": "xinggu:44073"
+            },
+            {
+              "name": "帝王彩吉丁",
+              "category": "昆虫",
+              "catalogId": "xinggu:44088"
+            },
+            {
+              "name": "红裙伪珍蛱蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44090"
+            },
+            {
+              "name": "大王花金龟",
+              "category": "昆虫",
+              "catalogId": "xinggu:44091"
+            },
+            {
+              "name": "甘薯龟花金虫",
+              "category": "昆虫",
+              "catalogId": "xinggu:44096"
+            },
+            {
+              "name": "气步甲",
+              "category": "昆虫",
+              "catalogId": "xinggu:44108"
+            },
+            {
+              "name": "蓝大角花金龟",
+              "category": "昆虫",
+              "catalogId": "xinggu:44116"
+            },
+            {
+              "name": "奇异火龙果",
+              "category": "果实与作物",
+              "catalogId": "xinggu:120181"
+            },
+            {
+              "name": "丰硕火龙果",
+              "category": "果实与作物",
+              "catalogId": "xinggu:120182"
+            }
+          ],
+          "additions": {
+            "rich": [],
+            "bounty": []
+          }
+        },
+        {
+          "id": "t31-3",
+          "no": 3,
+          "name": "夜岸屿",
+          "base": [
+            {
+              "name": "龙血树",
+              "category": "树",
+              "catalogId": "xinggu:50345"
+            },
+            {
+              "name": "白大花马齿苋",
+              "category": "花",
+              "catalogId": "xinggu:52037"
+            },
+            {
+              "name": "青鳉",
+              "category": "鱼",
+              "catalogId": "xinggu:41013"
+            },
+            {
+              "name": "阴影钝鲈",
+              "category": "鱼",
+              "catalogId": "xinggu:41014"
+            },
+            {
+              "name": "黑珍珠鱂",
+              "category": "鱼",
+              "catalogId": "xinggu:41052"
+            },
+            {
+              "name": "帝王三间鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41053"
+            },
+            {
+              "name": "草绳恐龙鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41054"
+            },
+            {
+              "name": "蓝翼蓝珍珠",
+              "category": "鱼",
+              "catalogId": "xinggu:41055"
+            },
+            {
+              "name": "暴君银板",
+              "category": "鱼",
+              "catalogId": "xinggu:41056"
+            },
+            {
+              "name": "红纹鳜",
+              "category": "鱼",
+              "catalogId": "xinggu:41069"
+            },
+            {
+              "name": "花鳅",
+              "category": "鱼",
+              "catalogId": "xinggu:41070"
+            },
+            {
+              "name": "电光毒药灯",
+              "category": "鱼",
+              "catalogId": "xinggu:41073"
+            },
+            {
+              "name": "独角仙",
+              "category": "昆虫",
+              "catalogId": "xinggu:44052"
+            },
+            {
+              "name": "琉璃小灰蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44066"
+            },
+            {
+              "name": "青带凤蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44069"
+            },
+            {
+              "name": "疆星步甲",
+              "category": "昆虫",
+              "catalogId": "xinggu:44073"
+            },
+            {
+              "name": "帝王彩吉丁",
+              "category": "昆虫",
+              "catalogId": "xinggu:44088"
+            },
+            {
+              "name": "红裙伪珍蛱蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44090"
+            },
+            {
+              "name": "大王花金龟",
+              "category": "昆虫",
+              "catalogId": "xinggu:44091"
+            },
+            {
+              "name": "猫头鹰环蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44092"
+            },
+            {
+              "name": "甘薯龟花金虫",
+              "category": "昆虫",
+              "catalogId": "xinggu:44096"
+            },
+            {
+              "name": "气步甲",
+              "category": "昆虫",
+              "catalogId": "xinggu:44108"
+            },
+            {
+              "name": "蓝大角花金龟",
+              "category": "昆虫",
+              "catalogId": "xinggu:44116"
+            },
+            {
+              "name": "幽灵蛾",
+              "category": "昆虫",
+              "catalogId": "xinggu:44117"
+            }
+          ],
+          "additions": {
+            "rich": [
+              {
+                "name": "紫大花马齿苋",
+                "category": "花",
+                "catalogId": "xinggu:52040",
+                "state": "rich"
+              }
+            ],
+            "bounty": [
+              {
+                "name": "黄大花马齿苋",
+                "category": "花",
+                "catalogId": "xinggu:52043",
+                "state": "bounty"
+              }
+            ]
+          }
+        },
+        {
+          "id": "t31-4",
+          "no": 4,
+          "name": "矿谷屿",
+          "base": [
+            {
+              "name": "芒果树",
+              "category": "树",
+              "catalogId": "xinggu:50349"
+            },
+            {
+              "name": "白大花马齿苋",
+              "category": "花",
+              "catalogId": "xinggu:52037"
+            },
+            {
+              "name": "芒果",
+              "category": "果实与作物",
+              "catalogId": "xinggu:30266"
+            },
+            {
+              "name": "石英",
+              "category": "矿石与材料",
+              "catalogId": "xinggu:30129"
+            },
+            {
+              "name": "铁矿石",
+              "category": "矿石与材料",
+              "catalogId": "xinggu:30130"
+            },
+            {
+              "name": "流金石",
+              "category": "矿石与材料",
+              "catalogId": "xinggu:30131"
+            },
+            {
+              "name": "独角仙",
+              "category": "昆虫",
+              "catalogId": "xinggu:44052"
+            },
+            {
+              "name": "琉璃小灰蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44066"
+            },
+            {
+              "name": "青带凤蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44069"
+            },
+            {
+              "name": "疆星步甲",
+              "category": "昆虫",
+              "catalogId": "xinggu:44073"
+            },
+            {
+              "name": "帝王彩吉丁",
+              "category": "昆虫",
+              "catalogId": "xinggu:44088"
+            },
+            {
+              "name": "红裙伪珍蛱蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44090"
+            },
+            {
+              "name": "大王花金龟",
+              "category": "昆虫",
+              "catalogId": "xinggu:44091"
+            },
+            {
+              "name": "甘薯龟花金虫",
+              "category": "昆虫",
+              "catalogId": "xinggu:44096"
+            },
+            {
+              "name": "气步甲",
+              "category": "昆虫",
+              "catalogId": "xinggu:44108"
+            },
+            {
+              "name": "蓝大角花金龟",
+              "category": "昆虫",
+              "catalogId": "xinggu:44116"
+            }
+          ],
+          "additions": {
+            "rich": [
+              {
+                "name": "紫大花马齿苋",
+                "category": "花",
+                "catalogId": "xinggu:52040",
+                "state": "rich"
+              }
+            ],
+            "bounty": [
+              {
+                "name": "黄大花马齿苋",
+                "category": "花",
+                "catalogId": "xinggu:52043",
+                "state": "bounty"
+              }
+            ]
+          }
+        },
+        {
+          "id": "t31-5",
+          "no": 5,
+          "name": "夜虫屿",
+          "base": [
+            {
+              "name": "芒果树",
+              "category": "树",
+              "catalogId": "xinggu:50349"
+            },
+            {
+              "name": "牛油果树",
+              "category": "树",
+              "catalogId": "xinggu:50353"
+            },
+            {
+              "name": "蓝百子莲",
+              "category": "花",
+              "catalogId": "xinggu:52046"
+            },
+            {
+              "name": "芒果",
+              "category": "果实与作物",
+              "catalogId": "xinggu:30266"
+            },
+            {
+              "name": "牛油果",
+              "category": "果实与作物",
+              "catalogId": "xinggu:30265"
+            },
+            {
+              "name": "独角仙",
+              "category": "昆虫",
+              "catalogId": "xinggu:44052"
+            },
+            {
+              "name": "琉璃小灰蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44066"
+            },
+            {
+              "name": "青带凤蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44069"
+            },
+            {
+              "name": "疆星步甲",
+              "category": "昆虫",
+              "catalogId": "xinggu:44073"
+            },
+            {
+              "name": "帝王彩吉丁",
+              "category": "昆虫",
+              "catalogId": "xinggu:44088"
+            },
+            {
+              "name": "红裙伪珍蛱蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44090"
+            },
+            {
+              "name": "大王花金龟",
+              "category": "昆虫",
+              "catalogId": "xinggu:44091"
+            },
+            {
+              "name": "猫头鹰环蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44092"
+            },
+            {
+              "name": "甘薯龟花金虫",
+              "category": "昆虫",
+              "catalogId": "xinggu:44096"
+            },
+            {
+              "name": "气步甲",
+              "category": "昆虫",
+              "catalogId": "xinggu:44108"
+            },
+            {
+              "name": "蓝大角花金龟",
+              "category": "昆虫",
+              "catalogId": "xinggu:44116"
+            },
+            {
+              "name": "幽灵蛾",
+              "category": "昆虫",
+              "catalogId": "xinggu:44117"
+            }
+          ],
+          "additions": {
+            "rich": [
+              {
+                "name": "紫百子莲",
+                "category": "花",
+                "catalogId": "xinggu:52049",
+                "state": "rich"
+              }
+            ],
+            "bounty": [
+              {
+                "name": "白百子莲",
+                "category": "花",
+                "catalogId": "xinggu:52052",
+                "state": "bounty"
+              }
+            ]
+          }
+        },
+        {
+          "id": "t31-6",
+          "no": 6,
+          "name": "夜市屿",
+          "base": [
+            {
+              "name": "牛油果树",
+              "category": "树",
+              "catalogId": "xinggu:50353"
+            },
+            {
+              "name": "橙美人蕉",
+              "category": "花",
+              "catalogId": "xinggu:52028"
+            },
+            {
+              "name": "牛油果",
+              "category": "果实与作物",
+              "catalogId": "xinggu:30265"
+            },
+            {
+              "name": "螯龙虾",
+              "category": "赶海物",
+              "catalogId": "xinggu:43004"
+            },
+            {
+              "name": "心鸟蛤",
+              "category": "赶海物",
+              "catalogId": "xinggu:43018"
+            },
+            {
+              "name": "蓝礼服海胆",
+              "category": "赶海物",
+              "catalogId": "xinggu:43023"
+            },
+            {
+              "name": "美人虾",
+              "category": "赶海物",
+              "catalogId": "xinggu:43043"
+            },
+            {
+              "name": "紫海扇蛤",
+              "category": "赶海物",
+              "catalogId": "xinggu:43054"
+            },
+            {
+              "name": "天使红虾",
+              "category": "赶海物",
+              "catalogId": "xinggu:43055"
+            },
+            {
+              "name": "机械虾",
+              "category": "赶海物",
+              "catalogId": "xinggu:43057"
+            },
+            {
+              "name": "斑马螳螂虾",
+              "category": "赶海物",
+              "catalogId": "xinggu:43059"
+            },
+            {
+              "name": "扁趾寄居蟹",
+              "category": "赶海物",
+              "catalogId": "xinggu:43060"
+            },
+            {
+              "name": "雀尾螳螂虾",
+              "category": "赶海物",
+              "catalogId": "xinggu:43066"
+            }
+          ],
+          "additions": {
+            "rich": [
+              {
+                "name": "黄美人蕉",
+                "category": "花",
+                "catalogId": "xinggu:52031",
+                "state": "rich"
+              }
+            ],
+            "bounty": [
+              {
+                "name": "红美人蕉",
+                "category": "花",
+                "catalogId": "xinggu:52034",
+                "state": "bounty"
+              }
+            ]
+          }
+        },
+        {
+          "id": "t31-7",
+          "no": 7,
+          "name": "小罐屿",
+          "base": [
+            {
+              "name": "牛油果树",
+              "category": "树",
+              "catalogId": "xinggu:50353"
+            },
+            {
+              "name": "白大花马齿苋",
+              "category": "花",
+              "catalogId": "xinggu:52037"
+            },
+            {
+              "name": "牛油果",
+              "category": "果实与作物",
+              "catalogId": "xinggu:30265"
+            },
+            {
+              "name": "青鳉",
+              "category": "鱼",
+              "catalogId": "xinggu:41013"
+            },
+            {
+              "name": "阴影钝鲈",
+              "category": "鱼",
+              "catalogId": "xinggu:41014"
+            },
+            {
+              "name": "黑珍珠鱂",
+              "category": "鱼",
+              "catalogId": "xinggu:41052"
+            },
+            {
+              "name": "帝王三间鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41053"
+            },
+            {
+              "name": "草绳恐龙鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41054"
+            },
+            {
+              "name": "蓝翼蓝珍珠",
+              "category": "鱼",
+              "catalogId": "xinggu:41055"
+            },
+            {
+              "name": "暴君银板",
+              "category": "鱼",
+              "catalogId": "xinggu:41056"
+            },
+            {
+              "name": "红纹鳜",
+              "category": "鱼",
+              "catalogId": "xinggu:41069"
+            },
+            {
+              "name": "花鳅",
+              "category": "鱼",
+              "catalogId": "xinggu:41070"
+            },
+            {
+              "name": "电光毒药灯",
+              "category": "鱼",
+              "catalogId": "xinggu:41073"
+            },
+            {
+              "name": "花尾燕魟",
+              "category": "鱼",
+              "catalogId": "xinggu:41255"
+            },
+            {
+              "name": "蓝唐王鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41256"
+            },
+            {
+              "name": "黑带软棘鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41258"
+            },
+            {
+              "name": "大黄鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41262"
+            },
+            {
+              "name": "蓝刺尾鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41276"
+            },
+            {
+              "name": "四线拉隆鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41281"
+            },
+            {
+              "name": "黄鳍金枪鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41282"
+            },
+            {
+              "name": "鞭尾魟",
+              "category": "鱼",
+              "catalogId": "xinggu:41284"
+            },
+            {
+              "name": "小丑鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41287"
+            },
+            {
+              "name": "双带狐狸鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41288"
+            },
+            {
+              "name": "角鳎",
+              "category": "鱼",
+              "catalogId": "xinggu:41297"
+            }
+          ],
+          "additions": {
+            "rich": [
+              {
+                "name": "紫大花马齿苋",
+                "category": "花",
+                "catalogId": "xinggu:52040",
+                "state": "rich"
+              }
+            ],
+            "bounty": [
+              {
+                "name": "黄大花马齿苋",
+                "category": "花",
+                "catalogId": "xinggu:52043",
+                "state": "bounty"
+              }
+            ]
+          }
+        },
+        {
+          "id": "t31-8",
+          "no": 8,
+          "name": "高瀑屿",
+          "base": [
+            {
+              "name": "芒果树",
+              "category": "树",
+              "catalogId": "xinggu:50349"
+            },
+            {
+              "name": "橙美人蕉",
+              "category": "花",
+              "catalogId": "xinggu:52028"
+            },
+            {
+              "name": "芒果",
+              "category": "果实与作物",
+              "catalogId": "xinggu:30266"
+            },
+            {
+              "name": "太阳鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41011"
+            },
+            {
+              "name": "青鳉",
+              "category": "鱼",
+              "catalogId": "xinggu:41013"
+            },
+            {
+              "name": "红鲑",
+              "category": "鱼",
+              "catalogId": "xinggu:41018"
+            },
+            {
+              "name": "黑珍珠鱂",
+              "category": "鱼",
+              "catalogId": "xinggu:41052"
+            },
+            {
+              "name": "帝王三间鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41053"
+            },
+            {
+              "name": "蓝翼蓝珍珠",
+              "category": "鱼",
+              "catalogId": "xinggu:41055"
+            },
+            {
+              "name": "暴君银板",
+              "category": "鱼",
+              "catalogId": "xinggu:41056"
+            },
+            {
+              "name": "红纹鳜",
+              "category": "鱼",
+              "catalogId": "xinggu:41069"
+            },
+            {
+              "name": "七彩水晶旗",
+              "category": "鱼",
+              "catalogId": "xinggu:41072"
+            },
+            {
+              "name": "电光毒药灯",
+              "category": "鱼",
+              "catalogId": "xinggu:41073"
+            }
+          ],
+          "additions": {
+            "rich": [
+              {
+                "name": "黄美人蕉",
+                "category": "花",
+                "catalogId": "xinggu:52031",
+                "state": "rich"
+              }
+            ],
+            "bounty": [
+              {
+                "name": "红美人蕉",
+                "category": "花",
+                "catalogId": "xinggu:52034",
+                "state": "bounty"
+              }
+            ]
+          }
+        },
+        {
+          "id": "t31-9",
+          "no": 9,
+          "name": "蓝洞屿",
+          "base": [
+            {
+              "name": "牛油果树",
+              "category": "树",
+              "catalogId": "xinggu:50353"
+            },
+            {
+              "name": "蓝百子莲",
+              "category": "花",
+              "catalogId": "xinggu:52046"
+            },
+            {
+              "name": "牛油果",
+              "category": "果实与作物",
+              "catalogId": "xinggu:30265"
+            },
+            {
+              "name": "螯龙虾",
+              "category": "赶海物",
+              "catalogId": "xinggu:43004"
+            },
+            {
+              "name": "心鸟蛤",
+              "category": "赶海物",
+              "catalogId": "xinggu:43018"
+            },
+            {
+              "name": "裸掌盾牌蟹",
+              "category": "赶海物",
+              "catalogId": "xinggu:43020"
+            },
+            {
+              "name": "火焰海胆",
+              "category": "赶海物",
+              "catalogId": "xinggu:43032"
+            },
+            {
+              "name": "美人虾",
+              "category": "赶海物",
+              "catalogId": "xinggu:43043"
+            },
+            {
+              "name": "紫海扇蛤",
+              "category": "赶海物",
+              "catalogId": "xinggu:43054"
+            },
+            {
+              "name": "天使红虾",
+              "category": "赶海物",
+              "catalogId": "xinggu:43055"
+            },
+            {
+              "name": "机械虾",
+              "category": "赶海物",
+              "catalogId": "xinggu:43057"
+            },
+            {
+              "name": "斑马螳螂虾",
+              "category": "赶海物",
+              "catalogId": "xinggu:43059"
+            },
+            {
+              "name": "扁趾寄居蟹",
+              "category": "赶海物",
+              "catalogId": "xinggu:43060"
+            },
+            {
+              "name": "贝壳",
+              "category": "赶海物"
+            }
+          ],
+          "additions": {
+            "rich": [
+              {
+                "name": "紫百子莲",
+                "category": "花",
+                "catalogId": "xinggu:52049",
+                "state": "rich"
+              }
+            ],
+            "bounty": [
+              {
+                "name": "白百子莲",
+                "category": "花",
+                "catalogId": "xinggu:52052",
+                "state": "bounty"
+              }
+            ]
+          }
+        },
+        {
+          "id": "t31-10",
+          "no": 10,
+          "name": "栅栏屿",
+          "base": [
+            {
+              "name": "芒果树",
+              "category": "树",
+              "catalogId": "xinggu:50349"
+            },
+            {
+              "name": "牛油果树",
+              "category": "树",
+              "catalogId": "xinggu:50353"
+            },
+            {
+              "name": "鹤望兰丛",
+              "category": "树",
+              "catalogId": "xinggu:51011"
+            },
+            {
+              "name": "芒果",
+              "category": "果实与作物",
+              "catalogId": "xinggu:30266"
+            },
+            {
+              "name": "牛油果",
+              "category": "果实与作物",
+              "catalogId": "xinggu:30265"
+            },
+            {
+              "name": "独角仙",
+              "category": "昆虫",
+              "catalogId": "xinggu:44052"
+            },
+            {
+              "name": "琉璃小灰蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44066"
+            },
+            {
+              "name": "青带凤蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44069"
+            },
+            {
+              "name": "疆星步甲",
+              "category": "昆虫",
+              "catalogId": "xinggu:44073"
+            },
+            {
+              "name": "帝王彩吉丁",
+              "category": "昆虫",
+              "catalogId": "xinggu:44088"
+            },
+            {
+              "name": "红裙伪珍蛱蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44090"
+            },
+            {
+              "name": "大王花金龟",
+              "category": "昆虫",
+              "catalogId": "xinggu:44091"
+            },
+            {
+              "name": "甘薯龟花金虫",
+              "category": "昆虫",
+              "catalogId": "xinggu:44096"
+            },
+            {
+              "name": "气步甲",
+              "category": "昆虫",
+              "catalogId": "xinggu:44108"
+            },
+            {
+              "name": "蓝大角花金龟",
+              "category": "昆虫",
+              "catalogId": "xinggu:44116"
+            }
+          ],
+          "additions": {
+            "rich": [],
+            "bounty": []
+          }
+        },
+        {
+          "id": "t31-11",
+          "no": 11,
+          "name": "掌刺屿",
+          "base": [
+            {
+              "name": "仙人掌",
+              "category": "树",
+              "catalogId": "xinggu:50362"
+            },
+            {
+              "name": "橙美人蕉",
+              "category": "花",
+              "catalogId": "xinggu:52028"
+            },
+            {
+              "name": "仙人掌果",
+              "category": "果实与作物",
+              "catalogId": "xinggu:30267"
+            },
+            {
+              "name": "太阳鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41011"
+            },
+            {
+              "name": "青鳉",
+              "category": "鱼",
+              "catalogId": "xinggu:41013"
+            },
+            {
+              "name": "红鲑",
+              "category": "鱼",
+              "catalogId": "xinggu:41018"
+            },
+            {
+              "name": "黑珍珠鱂",
+              "category": "鱼",
+              "catalogId": "xinggu:41052"
+            },
+            {
+              "name": "帝王三间鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41053"
+            },
+            {
+              "name": "蓝翼蓝珍珠",
+              "category": "鱼",
+              "catalogId": "xinggu:41055"
+            },
+            {
+              "name": "暴君银板",
+              "category": "鱼",
+              "catalogId": "xinggu:41056"
+            },
+            {
+              "name": "红纹鳜",
+              "category": "鱼",
+              "catalogId": "xinggu:41069"
+            },
+            {
+              "name": "七彩水晶旗",
+              "category": "鱼",
+              "catalogId": "xinggu:41072"
+            },
+            {
+              "name": "电光毒药灯",
+              "category": "鱼",
+              "catalogId": "xinggu:41073"
+            },
+            {
+              "name": "独角仙",
+              "category": "昆虫",
+              "catalogId": "xinggu:44052"
+            },
+            {
+              "name": "琉璃小灰蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44066"
+            },
+            {
+              "name": "青带凤蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44069"
+            },
+            {
+              "name": "疆星步甲",
+              "category": "昆虫",
+              "catalogId": "xinggu:44073"
+            },
+            {
+              "name": "帝王彩吉丁",
+              "category": "昆虫",
+              "catalogId": "xinggu:44088"
+            },
+            {
+              "name": "红裙伪珍蛱蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44090"
+            },
+            {
+              "name": "大王花金龟",
+              "category": "昆虫",
+              "catalogId": "xinggu:44091"
+            },
+            {
+              "name": "甘薯龟花金虫",
+              "category": "昆虫",
+              "catalogId": "xinggu:44096"
+            },
+            {
+              "name": "气步甲",
+              "category": "昆虫",
+              "catalogId": "xinggu:44108"
+            },
+            {
+              "name": "蓝大角花金龟",
+              "category": "昆虫",
+              "catalogId": "xinggu:44116"
+            }
+          ],
+          "additions": {
+            "rich": [
+              {
+                "name": "黄美人蕉",
+                "category": "花",
+                "catalogId": "xinggu:52031",
+                "state": "rich"
+              }
+            ],
+            "bounty": [
+              {
+                "name": "红美人蕉",
+                "category": "花",
+                "catalogId": "xinggu:52034",
+                "state": "bounty"
+              }
+            ]
+          }
+        },
+        {
+          "id": "t31-12",
+          "no": 12,
+          "name": "陶罐之屿",
+          "base": [
+            {
+              "name": "牛油果树",
+              "category": "树",
+              "catalogId": "xinggu:50353"
+            },
+            {
+              "name": "橙美人蕉",
+              "category": "花",
+              "catalogId": "xinggu:52028"
+            },
+            {
+              "name": "白大花马齿苋",
+              "category": "花",
+              "catalogId": "xinggu:52037"
+            },
+            {
+              "name": "蓝百子莲",
+              "category": "花",
+              "catalogId": "xinggu:52046"
+            },
+            {
+              "name": "牛油果",
+              "category": "果实与作物",
+              "catalogId": "xinggu:30265"
+            },
+            {
+              "name": "太阳鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41011"
+            },
+            {
+              "name": "青鳉",
+              "category": "鱼",
+              "catalogId": "xinggu:41013"
+            },
+            {
+              "name": "红鲑",
+              "category": "鱼",
+              "catalogId": "xinggu:41018"
+            },
+            {
+              "name": "黑珍珠鱂",
+              "category": "鱼",
+              "catalogId": "xinggu:41052"
+            },
+            {
+              "name": "帝王三间鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41053"
+            },
+            {
+              "name": "蓝翼蓝珍珠",
+              "category": "鱼",
+              "catalogId": "xinggu:41055"
+            },
+            {
+              "name": "暴君银板",
+              "category": "鱼",
+              "catalogId": "xinggu:41056"
+            },
+            {
+              "name": "红纹鳜",
+              "category": "鱼",
+              "catalogId": "xinggu:41069"
+            },
+            {
+              "name": "七彩水晶旗",
+              "category": "鱼",
+              "catalogId": "xinggu:41072"
+            },
+            {
+              "name": "电光毒药灯",
+              "category": "鱼",
+              "catalogId": "xinggu:41073"
+            }
+          ],
+          "additions": {
+            "rich": [
+              {
+                "name": "黄美人蕉",
+                "category": "花",
+                "catalogId": "xinggu:52031",
+                "state": "rich"
+              },
+              {
+                "name": "紫大花马齿苋",
+                "category": "花",
+                "catalogId": "xinggu:52040",
+                "state": "rich"
+              },
+              {
+                "name": "紫百子莲",
+                "category": "花",
+                "catalogId": "xinggu:52049",
+                "state": "rich"
+              }
+            ],
+            "bounty": [
+              {
+                "name": "红美人蕉",
+                "category": "花",
+                "catalogId": "xinggu:52034",
+                "state": "bounty"
+              },
+              {
+                "name": "黄大花马齿苋",
+                "category": "花",
+                "catalogId": "xinggu:52043",
+                "state": "bounty"
+              },
+              {
+                "name": "白百子莲",
+                "category": "花",
+                "catalogId": "xinggu:52052",
+                "state": "bounty"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "h83",
+      "name": "禾夏",
+      "code": "H83",
+      "common": [
+        "露芽",
+        "树胶",
+        "漂流星"
+      ],
+      "commonNote": "区域通用产出：露芽、树胶、漂流星；漂流星每区 14 个（每岛 1 颗），离岛时每个换 30 露芽。",
+      "unlockNote": "初始星系选择禾夏时首次可前往；也可在塔法 T31 经星际之门前往。",
+      "islands": [
+        {
+          "id": "h83-1",
+          "no": 1,
+          "name": "礁石屿",
+          "base": [
+            {
+              "name": "苹果树",
+              "category": "树",
+              "catalogId": "xinggu:50193"
+            },
+            {
+              "name": "紫罗兰",
+              "category": "花",
+              "catalogId": "xinggu:50211"
+            },
+            {
+              "name": "苹果",
+              "category": "果实与作物",
+              "catalogId": "xinggu:30161"
+            },
+            {
+              "name": "螯龙虾",
+              "category": "赶海物",
+              "catalogId": "xinggu:43004"
+            },
+            {
+              "name": "心鸟蛤",
+              "category": "赶海物",
+              "catalogId": "xinggu:43018"
+            },
+            {
+              "name": "裸掌盾牌蟹",
+              "category": "赶海物",
+              "catalogId": "xinggu:43020"
+            },
+            {
+              "name": "火焰海胆",
+              "category": "赶海物",
+              "catalogId": "xinggu:43032"
+            },
+            {
+              "name": "红纹寄居蟹",
+              "category": "赶海物",
+              "catalogId": "xinggu:43037"
+            },
+            {
+              "name": "六腕辐射海星",
+              "category": "赶海物",
+              "catalogId": "xinggu:43038"
+            },
+            {
+              "name": "糖果条纹虾",
+              "category": "赶海物",
+              "catalogId": "xinggu:43039"
+            },
+            {
+              "name": "彩虹螳螂虾",
+              "category": "赶海物",
+              "catalogId": "xinggu:43040"
+            },
+            {
+              "name": "美人虾",
+              "category": "赶海物",
+              "catalogId": "xinggu:43043"
+            },
+            {
+              "name": "太阳海星",
+              "category": "赶海物",
+              "catalogId": "xinggu:43061"
+            }
+          ],
+          "additions": {
+            "rich": [
+              {
+                "name": "粉紫罗兰",
+                "category": "花",
+                "catalogId": "xinggu:50213",
+                "state": "rich"
+              }
+            ],
+            "bounty": [
+              {
+                "name": "青紫罗兰",
+                "category": "花",
+                "catalogId": "xinggu:52058",
+                "state": "bounty"
+              }
+            ]
+          }
+        },
+        {
+          "id": "h83-2",
+          "no": 2,
+          "name": "海滨屿",
+          "base": [
+            {
+              "name": "苹果树",
+              "category": "树",
+              "catalogId": "xinggu:50193"
+            },
+            {
+              "name": "黄小丽花",
+              "category": "花",
+              "catalogId": "xinggu:50207"
+            },
+            {
+              "name": "青小丽花",
+              "category": "花",
+              "catalogId": "xinggu:52055"
+            },
+            {
+              "name": "苹果",
+              "category": "果实与作物",
+              "catalogId": "xinggu:30161"
+            },
+            {
+              "name": "独角仙",
+              "category": "昆虫",
+              "catalogId": "xinggu:44052"
+            },
+            {
+              "name": "晓褐蜻",
+              "category": "昆虫",
+              "catalogId": "xinggu:44057"
+            },
+            {
+              "name": "琉璃小灰蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44066"
+            },
+            {
+              "name": "青带凤蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44069"
+            },
+            {
+              "name": "疆星步甲",
+              "category": "昆虫",
+              "catalogId": "xinggu:44073"
+            },
+            {
+              "name": "绿缘扁角叶甲",
+              "category": "昆虫",
+              "catalogId": "xinggu:44081"
+            },
+            {
+              "name": "黑紫蛱蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44082"
+            },
+            {
+              "name": "甘薯龟花金虫",
+              "category": "昆虫",
+              "catalogId": "xinggu:44096"
+            },
+            {
+              "name": "气步甲",
+              "category": "昆虫",
+              "catalogId": "xinggu:44108"
+            },
+            {
+              "name": "霸王叶春蜓",
+              "category": "昆虫",
+              "catalogId": "xinggu:44109"
+            },
+            {
+              "name": "两点赤锯锹",
+              "category": "昆虫",
+              "catalogId": "xinggu:44110"
+            },
+            {
+              "name": "网丝蛱蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44111"
+            }
+          ],
+          "additions": {
+            "rich": [],
+            "bounty": [
+              {
+                "name": "橙小丽花",
+                "category": "花",
+                "catalogId": "xinggu:50209",
+                "state": "bounty"
+              }
+            ]
+          }
+        },
+        {
+          "id": "h83-3",
+          "no": 3,
+          "name": "水车屿",
+          "base": [
+            {
+              "name": "苹果树",
+              "category": "树",
+              "catalogId": "xinggu:50193"
+            },
+            {
+              "name": "白风铃草",
+              "category": "花",
+              "catalogId": "xinggu:50215"
+            },
+            {
+              "name": "青风铃草",
+              "category": "花",
+              "catalogId": "xinggu:50217"
+            },
+            {
+              "name": "苹果",
+              "category": "果实与作物",
+              "catalogId": "xinggu:30161"
+            },
+            {
+              "name": "三色锦鲤",
+              "category": "鱼",
+              "catalogId": "xinggu:41001"
+            },
+            {
+              "name": "太阳鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41011"
+            },
+            {
+              "name": "青鳉",
+              "category": "鱼",
+              "catalogId": "xinggu:41013"
+            },
+            {
+              "name": "红鲑",
+              "category": "鱼",
+              "catalogId": "xinggu:41018"
+            },
+            {
+              "name": "黄金鳉",
+              "category": "鱼",
+              "catalogId": "xinggu:41021"
+            },
+            {
+              "name": "青竹鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41022"
+            },
+            {
+              "name": "小盾鳢",
+              "category": "鱼",
+              "catalogId": "xinggu:41023"
+            },
+            {
+              "name": "彩虹雷龙",
+              "category": "鱼",
+              "catalogId": "xinggu:41066"
+            },
+            {
+              "name": "红纹鳜",
+              "category": "鱼",
+              "catalogId": "xinggu:41069"
+            },
+            {
+              "name": "花尾燕魟",
+              "category": "鱼",
+              "catalogId": "xinggu:41255"
+            },
+            {
+              "name": "蓝唐王鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41256"
+            },
+            {
+              "name": "大黄鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41262"
+            },
+            {
+              "name": "青点鹦嘴鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41272"
+            },
+            {
+              "name": "横带唇鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41273"
+            },
+            {
+              "name": "甲尻鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41274"
+            },
+            {
+              "name": "豹纹魟",
+              "category": "鱼",
+              "catalogId": "xinggu:41275"
+            },
+            {
+              "name": "小丑鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41287"
+            },
+            {
+              "name": "双带狐狸鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41288"
+            },
+            {
+              "name": "香拟花鮨",
+              "category": "鱼",
+              "catalogId": "xinggu:41290"
+            }
+          ],
+          "additions": {
+            "rich": [],
+            "bounty": [
+              {
+                "name": "黄风铃草",
+                "category": "花",
+                "catalogId": "xinggu:52061",
+                "state": "bounty"
+              }
+            ]
+          }
+        },
+        {
+          "id": "h83-4",
+          "no": 4,
+          "name": "湖心屿",
+          "base": [
+            {
+              "name": "苹果树",
+              "category": "树",
+              "catalogId": "xinggu:50193"
+            },
+            {
+              "name": "黄小丽花",
+              "category": "花",
+              "catalogId": "xinggu:50207"
+            },
+            {
+              "name": "青小丽花",
+              "category": "花",
+              "catalogId": "xinggu:52055"
+            },
+            {
+              "name": "苹果",
+              "category": "果实与作物",
+              "catalogId": "xinggu:30161"
+            },
+            {
+              "name": "三色锦鲤",
+              "category": "鱼",
+              "catalogId": "xinggu:41001"
+            },
+            {
+              "name": "太阳鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41011"
+            },
+            {
+              "name": "青鳉",
+              "category": "鱼",
+              "catalogId": "xinggu:41013"
+            },
+            {
+              "name": "红鲑",
+              "category": "鱼",
+              "catalogId": "xinggu:41018"
+            },
+            {
+              "name": "黄金鳉",
+              "category": "鱼",
+              "catalogId": "xinggu:41021"
+            },
+            {
+              "name": "青竹鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41022"
+            },
+            {
+              "name": "小盾鳢",
+              "category": "鱼",
+              "catalogId": "xinggu:41023"
+            },
+            {
+              "name": "彩虹雷龙",
+              "category": "鱼",
+              "catalogId": "xinggu:41066"
+            },
+            {
+              "name": "红纹鳜",
+              "category": "鱼",
+              "catalogId": "xinggu:41069"
+            }
+          ],
+          "additions": {
+            "rich": [],
+            "bounty": [
+              {
+                "name": "橙小丽花",
+                "category": "花",
+                "catalogId": "xinggu:50209",
+                "state": "bounty"
+              }
+            ]
+          }
+        },
+        {
+          "id": "h83-5",
+          "no": 5,
+          "name": "秋风屿",
+          "base": [
+            {
+              "name": "银杏树",
+              "category": "树",
+              "catalogId": "xinggu:50134"
+            },
+            {
+              "name": "栀子花丛",
+              "category": "树",
+              "catalogId": "xinggu:50235"
+            },
+            {
+              "name": "原木",
+              "category": "矿石与材料",
+              "catalogId": "xinggu:30108"
+            },
+            {
+              "name": "独角仙",
+              "category": "昆虫",
+              "catalogId": "xinggu:44052"
+            },
+            {
+              "name": "晓褐蜻",
+              "category": "昆虫",
+              "catalogId": "xinggu:44057"
+            },
+            {
+              "name": "琉璃小灰蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44066"
+            },
+            {
+              "name": "青带凤蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44069"
+            },
+            {
+              "name": "疆星步甲",
+              "category": "昆虫",
+              "catalogId": "xinggu:44073"
+            },
+            {
+              "name": "绿缘扁角叶甲",
+              "category": "昆虫",
+              "catalogId": "xinggu:44081"
+            },
+            {
+              "name": "黑紫蛱蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44082"
+            },
+            {
+              "name": "甘薯龟花金虫",
+              "category": "昆虫",
+              "catalogId": "xinggu:44096"
+            },
+            {
+              "name": "气步甲",
+              "category": "昆虫",
+              "catalogId": "xinggu:44108"
+            },
+            {
+              "name": "霸王叶春蜓",
+              "category": "昆虫",
+              "catalogId": "xinggu:44109"
+            },
+            {
+              "name": "两点赤锯锹",
+              "category": "昆虫",
+              "catalogId": "xinggu:44110"
+            },
+            {
+              "name": "网丝蛱蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44111"
+            }
+          ],
+          "additions": {
+            "rich": [],
+            "bounty": []
+          }
+        },
+        {
+          "id": "h83-6",
+          "no": 6,
+          "name": "小屋屿",
+          "base": [
+            {
+              "name": "苹果树",
+              "category": "树",
+              "catalogId": "xinggu:50193"
+            },
+            {
+              "name": "李树",
+              "category": "树",
+              "catalogId": "xinggu:50295"
+            },
+            {
+              "name": "紫罗兰",
+              "category": "花",
+              "catalogId": "xinggu:50211"
+            },
+            {
+              "name": "独角仙",
+              "category": "昆虫",
+              "catalogId": "xinggu:44052"
+            },
+            {
+              "name": "晓褐蜻",
+              "category": "昆虫",
+              "catalogId": "xinggu:44057"
+            },
+            {
+              "name": "琉璃小灰蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44066"
+            },
+            {
+              "name": "青带凤蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44069"
+            },
+            {
+              "name": "疆星步甲",
+              "category": "昆虫",
+              "catalogId": "xinggu:44073"
+            },
+            {
+              "name": "绿缘扁角叶甲",
+              "category": "昆虫",
+              "catalogId": "xinggu:44081"
+            },
+            {
+              "name": "黑紫蛱蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44082"
+            },
+            {
+              "name": "甘薯龟花金虫",
+              "category": "昆虫",
+              "catalogId": "xinggu:44096"
+            },
+            {
+              "name": "气步甲",
+              "category": "昆虫",
+              "catalogId": "xinggu:44108"
+            },
+            {
+              "name": "霸王叶春蜓",
+              "category": "昆虫",
+              "catalogId": "xinggu:44109"
+            },
+            {
+              "name": "两点赤锯锹",
+              "category": "昆虫",
+              "catalogId": "xinggu:44110"
+            },
+            {
+              "name": "网丝蛱蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44111"
+            }
+          ],
+          "additions": {
+            "rich": [
+              {
+                "name": "粉紫罗兰",
+                "category": "花",
+                "catalogId": "xinggu:50213",
+                "state": "rich"
+              }
+            ],
+            "bounty": [
+              {
+                "name": "青紫罗兰",
+                "category": "花",
+                "catalogId": "xinggu:52058",
+                "state": "bounty"
+              }
+            ]
+          }
+        },
+        {
+          "id": "h83-7",
+          "no": 7,
+          "name": "篝夜屿",
+          "base": [
+            {
+              "name": "苹果树",
+              "category": "树",
+              "catalogId": "xinggu:50193"
+            },
+            {
+              "name": "紫罗兰",
+              "category": "花",
+              "catalogId": "xinggu:50211"
+            },
+            {
+              "name": "苹果",
+              "category": "果实与作物",
+              "catalogId": "xinggu:30161"
+            },
+            {
+              "name": "花尾燕魟",
+              "category": "鱼",
+              "catalogId": "xinggu:41255"
+            },
+            {
+              "name": "蓝唐王鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41256"
+            },
+            {
+              "name": "黑带软棘鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41258"
+            },
+            {
+              "name": "大黄鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41262"
+            },
+            {
+              "name": "青点鹦嘴鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41272"
+            },
+            {
+              "name": "横带唇鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41273"
+            },
+            {
+              "name": "甲尻鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41274"
+            },
+            {
+              "name": "豹纹魟",
+              "category": "鱼",
+              "catalogId": "xinggu:41275"
+            },
+            {
+              "name": "小丑鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41287"
+            },
+            {
+              "name": "双带狐狸鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41288"
+            },
+            {
+              "name": "蓝鳍金枪鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41289"
+            },
+            {
+              "name": "香拟花鮨",
+              "category": "鱼",
+              "catalogId": "xinggu:41290"
+            }
+          ],
+          "additions": {
+            "rich": [
+              {
+                "name": "粉紫罗兰",
+                "category": "花",
+                "catalogId": "xinggu:50213",
+                "state": "rich"
+              }
+            ],
+            "bounty": [
+              {
+                "name": "青紫罗兰",
+                "category": "花",
+                "catalogId": "xinggu:52058",
+                "state": "bounty"
+              }
+            ]
+          }
+        },
+        {
+          "id": "h83-8",
+          "no": 8,
+          "name": "蒜园屿",
+          "base": [
+            {
+              "name": "苹果树",
+              "category": "树",
+              "catalogId": "xinggu:50193"
+            },
+            {
+              "name": "白风铃草",
+              "category": "花",
+              "catalogId": "xinggu:50215"
+            },
+            {
+              "name": "青风铃草",
+              "category": "花",
+              "catalogId": "xinggu:50217"
+            },
+            {
+              "name": "苹果",
+              "category": "果实与作物",
+              "catalogId": "xinggu:30161"
+            },
+            {
+              "name": "大蒜",
+              "category": "果实与作物",
+              "catalogId": "xinggu:120166"
+            },
+            {
+              "name": "三色锦鲤",
+              "category": "鱼",
+              "catalogId": "xinggu:41001"
+            },
+            {
+              "name": "太阳鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41011"
+            },
+            {
+              "name": "青鳉",
+              "category": "鱼",
+              "catalogId": "xinggu:41013"
+            },
+            {
+              "name": "红鲑",
+              "category": "鱼",
+              "catalogId": "xinggu:41018"
+            },
+            {
+              "name": "黄金鳉",
+              "category": "鱼",
+              "catalogId": "xinggu:41021"
+            },
+            {
+              "name": "青竹鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41022"
+            },
+            {
+              "name": "小盾鳢",
+              "category": "鱼",
+              "catalogId": "xinggu:41023"
+            },
+            {
+              "name": "彩虹雷龙",
+              "category": "鱼",
+              "catalogId": "xinggu:41066"
+            },
+            {
+              "name": "红纹鳜",
+              "category": "鱼",
+              "catalogId": "xinggu:41069"
+            },
+            {
+              "name": "奇异大蒜",
+              "category": "果实与作物",
+              "catalogId": "xinggu:120167"
+            },
+            {
+              "name": "丰硕大蒜",
+              "category": "果实与作物",
+              "catalogId": "xinggu:120168"
+            }
+          ],
+          "additions": {
+            "rich": [],
+            "bounty": [
+              {
+                "name": "黄风铃草",
+                "category": "花",
+                "catalogId": "xinggu:52061",
+                "state": "bounty"
+              }
+            ]
+          }
+        },
+        {
+          "id": "h83-9",
+          "no": 9,
+          "name": "竹夜屿",
+          "base": [
+            {
+              "name": "竹子",
+              "category": "树",
+              "catalogId": "xinggu:50270"
+            },
+            {
+              "name": "杜鹃花丛",
+              "category": "树",
+              "catalogId": "xinggu:50274"
+            },
+            {
+              "name": "竹笋",
+              "category": "果实与作物",
+              "catalogId": "xinggu:30268"
+            },
+            {
+              "name": "三色锦鲤",
+              "category": "鱼",
+              "catalogId": "xinggu:41001"
+            },
+            {
+              "name": "青鳉",
+              "category": "鱼",
+              "catalogId": "xinggu:41013"
+            },
+            {
+              "name": "阴影钝鲈",
+              "category": "鱼",
+              "catalogId": "xinggu:41014"
+            },
+            {
+              "name": "黄金鳉",
+              "category": "鱼",
+              "catalogId": "xinggu:41021"
+            },
+            {
+              "name": "青竹鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41022"
+            },
+            {
+              "name": "小盾鳢",
+              "category": "鱼",
+              "catalogId": "xinggu:41023"
+            },
+            {
+              "name": "费氏舌鳎",
+              "category": "鱼",
+              "catalogId": "xinggu:41064"
+            },
+            {
+              "name": "彩虹雷龙",
+              "category": "鱼",
+              "catalogId": "xinggu:41066"
+            },
+            {
+              "name": "红纹鳜",
+              "category": "鱼",
+              "catalogId": "xinggu:41069"
+            },
+            {
+              "name": "花鳅",
+              "category": "鱼",
+              "catalogId": "xinggu:41070"
+            },
+            {
+              "name": "独角仙",
+              "category": "昆虫",
+              "catalogId": "xinggu:44052"
+            },
+            {
+              "name": "晓褐蜻",
+              "category": "昆虫",
+              "catalogId": "xinggu:44057"
+            },
+            {
+              "name": "琉璃小灰蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44066"
+            },
+            {
+              "name": "青带凤蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44069"
+            },
+            {
+              "name": "疆星步甲",
+              "category": "昆虫",
+              "catalogId": "xinggu:44073"
+            },
+            {
+              "name": "绿缘扁角叶甲",
+              "category": "昆虫",
+              "catalogId": "xinggu:44081"
+            },
+            {
+              "name": "黑紫蛱蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44082"
+            },
+            {
+              "name": "甘薯龟花金虫",
+              "category": "昆虫",
+              "catalogId": "xinggu:44096"
+            },
+            {
+              "name": "气步甲",
+              "category": "昆虫",
+              "catalogId": "xinggu:44108"
+            },
+            {
+              "name": "霸王叶春蜓",
+              "category": "昆虫",
+              "catalogId": "xinggu:44109"
+            },
+            {
+              "name": "两点赤锯锹",
+              "category": "昆虫",
+              "catalogId": "xinggu:44110"
+            },
+            {
+              "name": "网丝蛱蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44111"
+            }
+          ],
+          "additions": {
+            "rich": [],
+            "bounty": []
+          }
+        },
+        {
+          "id": "h83-10",
+          "no": 10,
+          "name": "灰矿屿",
+          "base": [
+            {
+              "name": "李树",
+              "category": "树",
+              "catalogId": "xinggu:50295"
+            },
+            {
+              "name": "白风铃草",
+              "category": "花",
+              "catalogId": "xinggu:50215"
+            },
+            {
+              "name": "青风铃草",
+              "category": "花",
+              "catalogId": "xinggu:50217"
+            },
+            {
+              "name": "李子",
+              "category": "果实与作物",
+              "catalogId": "xinggu:30169"
+            },
+            {
+              "name": "碎石",
+              "category": "矿石与材料",
+              "catalogId": "xinggu:30128"
+            },
+            {
+              "name": "石英",
+              "category": "矿石与材料",
+              "catalogId": "xinggu:30129"
+            },
+            {
+              "name": "铁矿石",
+              "category": "矿石与材料",
+              "catalogId": "xinggu:30130"
+            },
+            {
+              "name": "流金石",
+              "category": "矿石与材料",
+              "catalogId": "xinggu:30131"
+            },
+            {
+              "name": "独角仙",
+              "category": "昆虫",
+              "catalogId": "xinggu:44052"
+            },
+            {
+              "name": "晓褐蜻",
+              "category": "昆虫",
+              "catalogId": "xinggu:44057"
+            },
+            {
+              "name": "琉璃小灰蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44066"
+            },
+            {
+              "name": "青带凤蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44069"
+            },
+            {
+              "name": "疆星步甲",
+              "category": "昆虫",
+              "catalogId": "xinggu:44073"
+            },
+            {
+              "name": "绿缘扁角叶甲",
+              "category": "昆虫",
+              "catalogId": "xinggu:44081"
+            },
+            {
+              "name": "黑紫蛱蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44082"
+            },
+            {
+              "name": "甘薯龟花金虫",
+              "category": "昆虫",
+              "catalogId": "xinggu:44096"
+            },
+            {
+              "name": "气步甲",
+              "category": "昆虫",
+              "catalogId": "xinggu:44108"
+            },
+            {
+              "name": "霸王叶春蜓",
+              "category": "昆虫",
+              "catalogId": "xinggu:44109"
+            },
+            {
+              "name": "两点赤锯锹",
+              "category": "昆虫",
+              "catalogId": "xinggu:44110"
+            },
+            {
+              "name": "网丝蛱蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44111"
+            }
+          ],
+          "additions": {
+            "rich": [],
+            "bounty": [
+              {
+                "name": "黄风铃草",
+                "category": "花",
+                "catalogId": "xinggu:52061",
+                "state": "bounty"
+              }
+            ]
+          }
+        },
+        {
+          "id": "h83-11",
+          "no": 11,
+          "name": "花园之屿",
+          "unlockNote": "需先到访 8 座不同星屿后解锁。",
+          "base": [
+            {
+              "name": "李树",
+              "category": "树",
+              "catalogId": "xinggu:50295"
+            },
+            {
+              "name": "栀子花丛",
+              "category": "树",
+              "catalogId": "xinggu:50235"
+            },
+            {
+              "name": "杜鹃花丛",
+              "category": "树",
+              "catalogId": "xinggu:50274"
+            },
+            {
+              "name": "李子",
+              "category": "果实与作物",
+              "catalogId": "xinggu:30169"
+            },
+            {
+              "name": "独角仙",
+              "category": "昆虫",
+              "catalogId": "xinggu:44052"
+            },
+            {
+              "name": "晓褐蜻",
+              "category": "昆虫",
+              "catalogId": "xinggu:44057"
+            },
+            {
+              "name": "琉璃小灰蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44066"
+            },
+            {
+              "name": "青带凤蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44069"
+            },
+            {
+              "name": "疆星步甲",
+              "category": "昆虫",
+              "catalogId": "xinggu:44073"
+            },
+            {
+              "name": "绿缘扁角叶甲",
+              "category": "昆虫",
+              "catalogId": "xinggu:44081"
+            },
+            {
+              "name": "黑紫蛱蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44082"
+            },
+            {
+              "name": "甘薯龟花金虫",
+              "category": "昆虫",
+              "catalogId": "xinggu:44096"
+            },
+            {
+              "name": "气步甲",
+              "category": "昆虫",
+              "catalogId": "xinggu:44108"
+            },
+            {
+              "name": "霸王叶春蜓",
+              "category": "昆虫",
+              "catalogId": "xinggu:44109"
+            },
+            {
+              "name": "两点赤锯锹",
+              "category": "昆虫",
+              "catalogId": "xinggu:44110"
+            },
+            {
+              "name": "网丝蛱蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44111"
+            }
+          ],
+          "additions": {
+            "rich": [],
+            "bounty": []
+          }
+        },
+        {
+          "id": "h83-12",
+          "no": 12,
+          "name": "双滩屿",
+          "base": [
+            {
+              "name": "李树",
+              "category": "树",
+              "catalogId": "xinggu:50295"
+            },
+            {
+              "name": "黄小丽花",
+              "category": "花",
+              "catalogId": "xinggu:50207"
+            },
+            {
+              "name": "青小丽花",
+              "category": "花",
+              "catalogId": "xinggu:52055"
+            },
+            {
+              "name": "李子",
+              "category": "果实与作物",
+              "catalogId": "xinggu:30169"
+            },
+            {
+              "name": "螯龙虾",
+              "category": "赶海物",
+              "catalogId": "xinggu:43004"
+            },
+            {
+              "name": "心鸟蛤",
+              "category": "赶海物",
+              "catalogId": "xinggu:43018"
+            },
+            {
+              "name": "蓝礼服海胆",
+              "category": "赶海物",
+              "catalogId": "xinggu:43023"
+            },
+            {
+              "name": "红纹寄居蟹",
+              "category": "赶海物",
+              "catalogId": "xinggu:43037"
+            },
+            {
+              "name": "六腕辐射海星",
+              "category": "赶海物",
+              "catalogId": "xinggu:43038"
+            },
+            {
+              "name": "糖果条纹虾",
+              "category": "赶海物",
+              "catalogId": "xinggu:43039"
+            },
+            {
+              "name": "彩虹螳螂虾",
+              "category": "赶海物",
+              "catalogId": "xinggu:43040"
+            },
+            {
+              "name": "美人虾",
+              "category": "赶海物",
+              "catalogId": "xinggu:43043"
+            },
+            {
+              "name": "密毛龙虾",
+              "category": "赶海物",
+              "catalogId": "xinggu:43063"
+            }
+          ],
+          "additions": {
+            "rich": [],
+            "bounty": [
+              {
+                "name": "橙小丽花",
+                "category": "花",
+                "catalogId": "xinggu:50209",
+                "state": "bounty"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "h84",
+      "name": "沐雪季",
+      "code": "H84",
+      "common": [
+        "露芽",
+        "树胶",
+        "漂流星"
+      ],
+      "commonNote": "区域通用产出：露芽、树胶、漂流星；漂流星每区 14 个，6 号雪栈之屿有 3 颗，其余岛各 1 颗；离岛时每个换 30 露芽。",
+      "unlockNote": "从禾夏 H83 星海的「沐雪星门」进入；沐雪季星海于 2026/12/11 06:00 开放。",
+      "islands": [
+        {
+          "id": "h84-1",
+          "no": 1,
+          "name": "海滩屿",
+          "base": [
+            {
+              "name": "苹果树",
+              "category": "树",
+              "catalogId": "xinggu:50193"
+            },
+            {
+              "name": "南天竹丛",
+              "category": "树",
+              "catalogId": "xinggu:51016"
+            },
+            {
+              "name": "白冰凌花",
+              "category": "花",
+              "catalogId": "xinggu:52070"
+            },
+            {
+              "name": "苹果",
+              "category": "果实与作物",
+              "catalogId": "xinggu:30161"
+            },
+            {
+              "name": "白对虾",
+              "category": "赶海物",
+              "catalogId": "xinggu:43112"
+            },
+            {
+              "name": "丑招潮蟹",
+              "category": "赶海物",
+              "catalogId": "xinggu:43113"
+            },
+            {
+              "name": "斑蘑海胆",
+              "category": "赶海物",
+              "catalogId": "xinggu:43114"
+            },
+            {
+              "name": "螯龙虾",
+              "category": "赶海物",
+              "catalogId": "xinggu:43004"
+            },
+            {
+              "name": "心鸟蛤",
+              "category": "赶海物",
+              "catalogId": "xinggu:43018"
+            },
+            {
+              "name": "裸掌盾牌蟹",
+              "category": "赶海物",
+              "catalogId": "xinggu:43020"
+            },
+            {
+              "name": "美人虾",
+              "category": "赶海物",
+              "catalogId": "xinggu:43043"
+            },
+            {
+              "name": "水晶蟹",
+              "category": "赶海物",
+              "catalogId": "xinggu:43069"
+            },
+            {
+              "name": "秀丽硬壳寄居蟹",
+              "category": "赶海物",
+              "catalogId": "xinggu:43072"
+            },
+            {
+              "name": "皇金鲍",
+              "category": "赶海物",
+              "catalogId": "xinggu:43115"
+            },
+            {
+              "name": "拥剑梭子蟹",
+              "category": "赶海物",
+              "catalogId": "xinggu:43116"
+            },
+            {
+              "name": "花斑箱蟹",
+              "category": "赶海物",
+              "catalogId": "xinggu:43117"
+            },
+            {
+              "name": "拟海螯虾",
+              "category": "赶海物",
+              "catalogId": "xinggu:43118"
+            },
+            {
+              "name": "猩猩海菊蛤",
+              "category": "赶海物",
+              "catalogId": "xinggu:43119"
+            },
+            {
+              "name": "火焰海胆",
+              "category": "赶海物",
+              "catalogId": "xinggu:43032"
+            },
+            {
+              "name": "大王具足虫",
+              "category": "赶海物",
+              "catalogId": "xinggu:43120"
+            },
+            {
+              "name": "肥胖秃头蟹",
+              "category": "赶海物",
+              "catalogId": "xinggu:43121"
+            }
+          ],
+          "additions": {
+            "rich": [
+              {
+                "name": "红冰凌花",
+                "category": "花",
+                "catalogId": "xinggu:52067",
+                "state": "rich"
+              }
+            ],
+            "bounty": [
+              {
+                "name": "橙冰凌花",
+                "category": "花",
+                "catalogId": "xinggu:52064",
+                "state": "bounty"
+              }
+            ]
+          }
+        },
+        {
+          "id": "h84-2",
+          "no": 2,
+          "name": "松泉屿",
+          "base": [
+            {
+              "name": "迎客松",
+              "category": "树",
+              "catalogId": "xinggu:50366"
+            },
+            {
+              "name": "白冰凌花",
+              "category": "花",
+              "catalogId": "xinggu:52070"
+            },
+            {
+              "name": "太阳鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41011"
+            },
+            {
+              "name": "青鳉",
+              "category": "鱼",
+              "catalogId": "xinggu:41013"
+            },
+            {
+              "name": "红鲑",
+              "category": "鱼",
+              "catalogId": "xinggu:41018"
+            },
+            {
+              "name": "红纹鳜",
+              "category": "鱼",
+              "catalogId": "xinggu:41069"
+            },
+            {
+              "name": "薄荷炫彩灯鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41098"
+            },
+            {
+              "name": "伯氏妊丽鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41099"
+            },
+            {
+              "name": "雪丽旗鳉",
+              "category": "鱼",
+              "catalogId": "xinggu:41100"
+            },
+            {
+              "name": "带纹狗鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41101"
+            },
+            {
+              "name": "写鲤",
+              "category": "鱼",
+              "catalogId": "xinggu:41102"
+            },
+            {
+              "name": "黑鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41103"
+            },
+            {
+              "name": "银龙鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41104"
+            },
+            {
+              "name": "多鳞沙粒魟",
+              "category": "鱼",
+              "catalogId": "xinggu:41105"
+            },
+            {
+              "name": "白斑狗鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41106"
+            },
+            {
+              "name": "黑斑狗鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41107"
+            },
+            {
+              "name": "银鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41082"
+            },
+            {
+              "name": "淡红墨头鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41097"
+            },
+            {
+              "name": "独角仙",
+              "category": "昆虫",
+              "catalogId": "xinggu:44052"
+            },
+            {
+              "name": "琉璃小灰蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44066"
+            },
+            {
+              "name": "青带凤蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44069"
+            },
+            {
+              "name": "疆星步甲",
+              "category": "昆虫",
+              "catalogId": "xinggu:44073"
+            },
+            {
+              "name": "甘薯龟花金虫",
+              "category": "昆虫",
+              "catalogId": "xinggu:44096"
+            },
+            {
+              "name": "气步甲",
+              "category": "昆虫",
+              "catalogId": "xinggu:44108"
+            },
+            {
+              "name": "血红环瓢虫",
+              "category": "昆虫",
+              "catalogId": "xinggu:44124"
+            },
+            {
+              "name": "青山蜗牛",
+              "category": "昆虫",
+              "catalogId": "xinggu:44134"
+            },
+            {
+              "name": "蓝额疏脉蜻",
+              "category": "昆虫",
+              "catalogId": "xinggu:44159"
+            },
+            {
+              "name": "金斑黑花金龟",
+              "category": "昆虫",
+              "catalogId": "xinggu:44160"
+            },
+            {
+              "name": "行军蚁",
+              "category": "昆虫",
+              "catalogId": "xinggu:44161"
+            },
+            {
+              "name": "藤豹大蚕蛾",
+              "category": "昆虫",
+              "catalogId": "xinggu:44162"
+            },
+            {
+              "name": "宝绿灰蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44163"
+            },
+            {
+              "name": "暴风雪豹纹守宫",
+              "category": "昆虫",
+              "catalogId": "xinggu:44164"
+            },
+            {
+              "name": "白金龟",
+              "category": "昆虫",
+              "catalogId": "xinggu:44155"
+            },
+            {
+              "name": "虎头蜂",
+              "category": "昆虫",
+              "catalogId": "xinggu:44156"
+            },
+            {
+              "name": "酢漿灰蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44157"
+            },
+            {
+              "name": "白玉蜗牛",
+              "category": "昆虫",
+              "catalogId": "xinggu:44158"
+            }
+          ],
+          "additions": {
+            "rich": [
+              {
+                "name": "红冰凌花",
+                "category": "花",
+                "catalogId": "xinggu:52067",
+                "state": "rich"
+              }
+            ],
+            "bounty": [
+              {
+                "name": "橙冰凌花",
+                "category": "花",
+                "catalogId": "xinggu:52064",
+                "state": "bounty"
+              }
+            ]
+          }
+        },
+        {
+          "id": "h84-3",
+          "no": 3,
+          "name": "雪原屿",
+          "unlockNote": "需先到访 8 座不同星屿后才会出现。",
+          "base": [
+            {
+              "name": "苹果树",
+              "category": "树",
+              "catalogId": "xinggu:50193"
+            },
+            {
+              "name": "南天竹丛",
+              "category": "树",
+              "catalogId": "xinggu:51016"
+            },
+            {
+              "name": "白冰凌花",
+              "category": "花",
+              "catalogId": "xinggu:52070"
+            },
+            {
+              "name": "苹果",
+              "category": "果实与作物",
+              "catalogId": "xinggu:30161"
+            },
+            {
+              "name": "独角仙",
+              "category": "昆虫",
+              "catalogId": "xinggu:44052"
+            },
+            {
+              "name": "琉璃小灰蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44066"
+            },
+            {
+              "name": "青带凤蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44069"
+            },
+            {
+              "name": "疆星步甲",
+              "category": "昆虫",
+              "catalogId": "xinggu:44073"
+            },
+            {
+              "name": "甘薯龟花金虫",
+              "category": "昆虫",
+              "catalogId": "xinggu:44096"
+            },
+            {
+              "name": "气步甲",
+              "category": "昆虫",
+              "catalogId": "xinggu:44108"
+            },
+            {
+              "name": "血红环瓢虫",
+              "category": "昆虫",
+              "catalogId": "xinggu:44124"
+            },
+            {
+              "name": "青山蜗牛",
+              "category": "昆虫",
+              "catalogId": "xinggu:44134"
+            },
+            {
+              "name": "蓝额疏脉蜻",
+              "category": "昆虫",
+              "catalogId": "xinggu:44159"
+            },
+            {
+              "name": "金斑黑花金龟",
+              "category": "昆虫",
+              "catalogId": "xinggu:44160"
+            },
+            {
+              "name": "行军蚁",
+              "category": "昆虫",
+              "catalogId": "xinggu:44161"
+            },
+            {
+              "name": "藤豹大蚕蛾",
+              "category": "昆虫",
+              "catalogId": "xinggu:44162"
+            },
+            {
+              "name": "宝绿灰蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44163"
+            },
+            {
+              "name": "暴风雪豹纹守宫",
+              "category": "昆虫",
+              "catalogId": "xinggu:44164"
+            },
+            {
+              "name": "白金龟",
+              "category": "昆虫",
+              "catalogId": "xinggu:44155"
+            },
+            {
+              "name": "虎头蜂",
+              "category": "昆虫",
+              "catalogId": "xinggu:44156"
+            },
+            {
+              "name": "酢漿灰蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44157"
+            },
+            {
+              "name": "白玉蜗牛",
+              "category": "昆虫",
+              "catalogId": "xinggu:44158"
+            }
+          ],
+          "additions": {
+            "rich": [
+              {
+                "name": "红冰凌花",
+                "category": "花",
+                "catalogId": "xinggu:52067",
+                "state": "rich"
+              }
+            ],
+            "bounty": [
+              {
+                "name": "橙冰凌花",
+                "category": "花",
+                "catalogId": "xinggu:52064",
+                "state": "bounty"
+              }
+            ]
+          }
+        },
+        {
+          "id": "h84-4",
+          "no": 4,
+          "name": "雪涛屿",
+          "unlockNote": "需先到访 8 座不同星屿后才会出现。",
+          "base": [
+            {
+              "name": "李树",
+              "category": "树",
+              "catalogId": "xinggu:50295"
+            },
+            {
+              "name": "南天竹丛",
+              "category": "树",
+              "catalogId": "xinggu:51016"
+            },
+            {
+              "name": "白冰凌花",
+              "category": "花",
+              "catalogId": "xinggu:52070"
+            },
+            {
+              "name": "李子",
+              "category": "果实与作物",
+              "catalogId": "xinggu:30169"
+            },
+            {
+              "name": "青鳉",
+              "category": "鱼",
+              "catalogId": "xinggu:41013"
+            },
+            {
+              "name": "阴影钝鲈",
+              "category": "鱼",
+              "catalogId": "xinggu:41014"
+            },
+            {
+              "name": "红纹鳜",
+              "category": "鱼",
+              "catalogId": "xinggu:41069"
+            },
+            {
+              "name": "花鳅",
+              "category": "鱼",
+              "catalogId": "xinggu:41070"
+            },
+            {
+              "name": "薄荷炫彩灯鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41098"
+            },
+            {
+              "name": "伯氏妊丽鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41099"
+            },
+            {
+              "name": "雪丽旗鳉",
+              "category": "鱼",
+              "catalogId": "xinggu:41100"
+            },
+            {
+              "name": "带纹狗鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41101"
+            },
+            {
+              "name": "写鲤",
+              "category": "鱼",
+              "catalogId": "xinggu:41102"
+            },
+            {
+              "name": "黑鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41103"
+            },
+            {
+              "name": "银龙鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41104"
+            },
+            {
+              "name": "多鳞沙粒魟",
+              "category": "鱼",
+              "catalogId": "xinggu:41105"
+            },
+            {
+              "name": "白斑狗鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41106"
+            },
+            {
+              "name": "黑斑狗鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41107"
+            },
+            {
+              "name": "银鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41082"
+            },
+            {
+              "name": "淡红墨头鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41097"
+            },
+            {
+              "name": "花尾燕魟",
+              "category": "鱼",
+              "catalogId": "xinggu:41255"
+            },
+            {
+              "name": "蓝唐王鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41256"
+            },
+            {
+              "name": "黑带软棘鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41258"
+            },
+            {
+              "name": "大黄鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41262"
+            },
+            {
+              "name": "小丑鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41287"
+            },
+            {
+              "name": "双带狐狸鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41288"
+            },
+            {
+              "name": "帝王鲑",
+              "category": "鱼",
+              "catalogId": "xinggu:41320"
+            },
+            {
+              "name": "真多棘鳞鲀",
+              "category": "鱼",
+              "catalogId": "xinggu:41321"
+            },
+            {
+              "name": "半光密光鳃鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41322"
+            },
+            {
+              "name": "狮鲆",
+              "category": "鱼",
+              "catalogId": "xinggu:41323"
+            },
+            {
+              "name": "豹鳎",
+              "category": "鱼",
+              "catalogId": "xinggu:41324"
+            },
+            {
+              "name": "蓝斑条尾魟",
+              "category": "鱼",
+              "catalogId": "xinggu:41325"
+            },
+            {
+              "name": "黑斑条尾魟",
+              "category": "鱼",
+              "catalogId": "xinggu:41326"
+            },
+            {
+              "name": "孔雀鲆",
+              "category": "鱼",
+              "catalogId": "xinggu:41327"
+            },
+            {
+              "name": "黑鲔",
+              "category": "鱼",
+              "catalogId": "xinggu:41328"
+            },
+            {
+              "name": "金黄突额隆头鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41329"
+            },
+            {
+              "name": "角扳机鲀",
+              "category": "鱼",
+              "catalogId": "xinggu:41318"
+            },
+            {
+              "name": "老虎斑",
+              "category": "鱼",
+              "catalogId": "xinggu:41319"
+            }
+          ],
+          "additions": {
+            "rich": [
+              {
+                "name": "红冰凌花",
+                "category": "花",
+                "catalogId": "xinggu:52067",
+                "state": "rich"
+              }
+            ],
+            "bounty": [
+              {
+                "name": "橙冰凌花",
+                "category": "花",
+                "catalogId": "xinggu:52064",
+                "state": "bounty"
+              }
+            ]
+          }
+        },
+        {
+          "id": "h84-5",
+          "no": 5,
+          "name": "雪矿屿",
+          "base": [
+            {
+              "name": "杉树",
+              "category": "树",
+              "catalogId": "xinggu:50135"
+            },
+            {
+              "name": "南天竹丛",
+              "category": "树",
+              "catalogId": "xinggu:51016"
+            },
+            {
+              "name": "紫罗兰",
+              "category": "花",
+              "catalogId": "xinggu:50211"
+            },
+            {
+              "name": "原木",
+              "category": "矿石与材料",
+              "catalogId": "xinggu:30108"
+            },
+            {
+              "name": "石英",
+              "category": "矿石与材料",
+              "catalogId": "xinggu:30129"
+            },
+            {
+              "name": "铁矿石",
+              "category": "矿石与材料",
+              "catalogId": "xinggu:30130"
+            },
+            {
+              "name": "流金石",
+              "category": "矿石与材料",
+              "catalogId": "xinggu:30131"
+            },
+            {
+              "name": "独角仙",
+              "category": "昆虫",
+              "catalogId": "xinggu:44052"
+            },
+            {
+              "name": "琉璃小灰蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44066"
+            },
+            {
+              "name": "青带凤蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44069"
+            },
+            {
+              "name": "疆星步甲",
+              "category": "昆虫",
+              "catalogId": "xinggu:44073"
+            },
+            {
+              "name": "甘薯龟花金虫",
+              "category": "昆虫",
+              "catalogId": "xinggu:44096"
+            },
+            {
+              "name": "气步甲",
+              "category": "昆虫",
+              "catalogId": "xinggu:44108"
+            },
+            {
+              "name": "血红环瓢虫",
+              "category": "昆虫",
+              "catalogId": "xinggu:44124"
+            },
+            {
+              "name": "青山蜗牛",
+              "category": "昆虫",
+              "catalogId": "xinggu:44134"
+            },
+            {
+              "name": "蓝额疏脉蜻",
+              "category": "昆虫",
+              "catalogId": "xinggu:44159"
+            },
+            {
+              "name": "金斑黑花金龟",
+              "category": "昆虫",
+              "catalogId": "xinggu:44160"
+            },
+            {
+              "name": "行军蚁",
+              "category": "昆虫",
+              "catalogId": "xinggu:44161"
+            },
+            {
+              "name": "藤豹大蚕蛾",
+              "category": "昆虫",
+              "catalogId": "xinggu:44162"
+            },
+            {
+              "name": "宝绿灰蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44163"
+            },
+            {
+              "name": "暴风雪豹纹守宫",
+              "category": "昆虫",
+              "catalogId": "xinggu:44164"
+            },
+            {
+              "name": "白金龟",
+              "category": "昆虫",
+              "catalogId": "xinggu:44155"
+            },
+            {
+              "name": "虎头蜂",
+              "category": "昆虫",
+              "catalogId": "xinggu:44156"
+            },
+            {
+              "name": "酢漿灰蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44157"
+            },
+            {
+              "name": "白玉蜗牛",
+              "category": "昆虫",
+              "catalogId": "xinggu:44158"
+            }
+          ],
+          "additions": {
+            "rich": [
+              {
+                "name": "粉紫罗兰",
+                "category": "花",
+                "catalogId": "xinggu:50213",
+                "state": "rich"
+              }
+            ],
+            "bounty": [
+              {
+                "name": "青紫罗兰",
+                "category": "花",
+                "catalogId": "xinggu:52058",
+                "state": "bounty"
+              }
+            ]
+          }
+        },
+        {
+          "id": "h84-6",
+          "no": 6,
+          "name": "雪栈之屿",
+          "unlockNote": "需先到访 8 座不同星屿后才会出现。",
+          "base": [
+            {
+              "name": "苹果树",
+              "category": "树",
+              "catalogId": "xinggu:50193"
+            },
+            {
+              "name": "南天竹丛",
+              "category": "树",
+              "catalogId": "xinggu:51016"
+            },
+            {
+              "name": "黄小丽花",
+              "category": "花",
+              "catalogId": "xinggu:50207"
+            },
+            {
+              "name": "青小丽花",
+              "category": "花",
+              "catalogId": "xinggu:52055"
+            },
+            {
+              "name": "苹果",
+              "category": "果实与作物",
+              "catalogId": "xinggu:30161"
+            },
+            {
+              "name": "太阳鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41011"
+            },
+            {
+              "name": "青鳉",
+              "category": "鱼",
+              "catalogId": "xinggu:41013"
+            },
+            {
+              "name": "红鲑",
+              "category": "鱼",
+              "catalogId": "xinggu:41018"
+            },
+            {
+              "name": "红纹鳜",
+              "category": "鱼",
+              "catalogId": "xinggu:41069"
+            },
+            {
+              "name": "薄荷炫彩灯鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41098"
+            },
+            {
+              "name": "伯氏妊丽鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41099"
+            },
+            {
+              "name": "雪丽旗鳉",
+              "category": "鱼",
+              "catalogId": "xinggu:41100"
+            },
+            {
+              "name": "带纹狗鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41101"
+            },
+            {
+              "name": "写鲤",
+              "category": "鱼",
+              "catalogId": "xinggu:41102"
+            },
+            {
+              "name": "黑鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41103"
+            },
+            {
+              "name": "银龙鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41104"
+            },
+            {
+              "name": "多鳞沙粒魟",
+              "category": "鱼",
+              "catalogId": "xinggu:41105"
+            },
+            {
+              "name": "白斑狗鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41106"
+            },
+            {
+              "name": "黑斑狗鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41107"
+            },
+            {
+              "name": "银鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41082"
+            },
+            {
+              "name": "淡红墨头鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41097"
+            },
+            {
+              "name": "独角仙",
+              "category": "昆虫",
+              "catalogId": "xinggu:44052"
+            },
+            {
+              "name": "琉璃小灰蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44066"
+            },
+            {
+              "name": "青带凤蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44069"
+            },
+            {
+              "name": "疆星步甲",
+              "category": "昆虫",
+              "catalogId": "xinggu:44073"
+            },
+            {
+              "name": "甘薯龟花金虫",
+              "category": "昆虫",
+              "catalogId": "xinggu:44096"
+            },
+            {
+              "name": "气步甲",
+              "category": "昆虫",
+              "catalogId": "xinggu:44108"
+            },
+            {
+              "name": "血红环瓢虫",
+              "category": "昆虫",
+              "catalogId": "xinggu:44124"
+            },
+            {
+              "name": "青山蜗牛",
+              "category": "昆虫",
+              "catalogId": "xinggu:44134"
+            },
+            {
+              "name": "蓝额疏脉蜻",
+              "category": "昆虫",
+              "catalogId": "xinggu:44159"
+            },
+            {
+              "name": "金斑黑花金龟",
+              "category": "昆虫",
+              "catalogId": "xinggu:44160"
+            },
+            {
+              "name": "行军蚁",
+              "category": "昆虫",
+              "catalogId": "xinggu:44161"
+            },
+            {
+              "name": "藤豹大蚕蛾",
+              "category": "昆虫",
+              "catalogId": "xinggu:44162"
+            },
+            {
+              "name": "宝绿灰蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44163"
+            },
+            {
+              "name": "暴风雪豹纹守宫",
+              "category": "昆虫",
+              "catalogId": "xinggu:44164"
+            },
+            {
+              "name": "白金龟",
+              "category": "昆虫",
+              "catalogId": "xinggu:44155"
+            },
+            {
+              "name": "虎头蜂",
+              "category": "昆虫",
+              "catalogId": "xinggu:44156"
+            },
+            {
+              "name": "酢漿灰蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44157"
+            },
+            {
+              "name": "白玉蜗牛",
+              "category": "昆虫",
+              "catalogId": "xinggu:44158"
+            }
+          ],
+          "additions": {
+            "rich": [],
+            "bounty": [
+              {
+                "name": "橙小丽花",
+                "category": "花",
+                "catalogId": "xinggu:50209",
+                "state": "bounty"
+              }
+            ]
+          }
+        },
+        {
+          "id": "h84-7",
+          "no": 7,
+          "name": "小湖屿",
+          "base": [
+            {
+              "name": "李树",
+              "category": "树",
+              "catalogId": "xinggu:50295"
+            },
+            {
+              "name": "黄小丽花",
+              "category": "花",
+              "catalogId": "xinggu:50207"
+            },
+            {
+              "name": "青小丽花",
+              "category": "花",
+              "catalogId": "xinggu:52055"
+            },
+            {
+              "name": "苹果",
+              "category": "果实与作物",
+              "catalogId": "xinggu:30161"
+            },
+            {
+              "name": "太阳鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41011"
+            },
+            {
+              "name": "青鳉",
+              "category": "鱼",
+              "catalogId": "xinggu:41013"
+            },
+            {
+              "name": "红鲑",
+              "category": "鱼",
+              "catalogId": "xinggu:41018"
+            },
+            {
+              "name": "红纹鳜",
+              "category": "鱼",
+              "catalogId": "xinggu:41069"
+            },
+            {
+              "name": "薄荷炫彩灯鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41098"
+            },
+            {
+              "name": "伯氏妊丽鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41099"
+            },
+            {
+              "name": "雪丽旗鳉",
+              "category": "鱼",
+              "catalogId": "xinggu:41100"
+            },
+            {
+              "name": "带纹狗鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41101"
+            },
+            {
+              "name": "写鲤",
+              "category": "鱼",
+              "catalogId": "xinggu:41102"
+            },
+            {
+              "name": "黑鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41103"
+            },
+            {
+              "name": "银龙鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41104"
+            },
+            {
+              "name": "多鳞沙粒魟",
+              "category": "鱼",
+              "catalogId": "xinggu:41105"
+            },
+            {
+              "name": "白斑狗鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41106"
+            },
+            {
+              "name": "黑斑狗鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41107"
+            },
+            {
+              "name": "银鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41082"
+            },
+            {
+              "name": "淡红墨头鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41097"
+            }
+          ],
+          "additions": {
+            "rich": [],
+            "bounty": [
+              {
+                "name": "橙小丽花",
+                "category": "花",
+                "catalogId": "xinggu:50209",
+                "state": "bounty"
+              }
+            ]
+          }
+        },
+        {
+          "id": "h84-8",
+          "no": 8,
+          "name": "路之屿",
+          "base": [
+            {
+              "name": "李树",
+              "category": "树",
+              "catalogId": "xinggu:50295"
+            },
+            {
+              "name": "苹果树",
+              "category": "树",
+              "catalogId": "xinggu:50193"
+            },
+            {
+              "name": "白冰凌花",
+              "category": "花",
+              "catalogId": "xinggu:52070"
+            },
+            {
+              "name": "李子",
+              "category": "果实与作物",
+              "catalogId": "xinggu:30169"
+            },
+            {
+              "name": "苹果",
+              "category": "果实与作物",
+              "catalogId": "xinggu:30161"
+            },
+            {
+              "name": "花尾燕魟",
+              "category": "鱼",
+              "catalogId": "xinggu:41255"
+            },
+            {
+              "name": "蓝唐王鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41256"
+            },
+            {
+              "name": "大黄鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41262"
+            },
+            {
+              "name": "小丑鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41287"
+            },
+            {
+              "name": "双带狐狸鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41288"
+            },
+            {
+              "name": "帝王鲑",
+              "category": "鱼",
+              "catalogId": "xinggu:41320"
+            },
+            {
+              "name": "真多棘鳞鲀",
+              "category": "鱼",
+              "catalogId": "xinggu:41321"
+            },
+            {
+              "name": "半光密光鳃鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41322"
+            },
+            {
+              "name": "狮鲆",
+              "category": "鱼",
+              "catalogId": "xinggu:41323"
+            },
+            {
+              "name": "豹鳎",
+              "category": "鱼",
+              "catalogId": "xinggu:41324"
+            },
+            {
+              "name": "蓝斑条尾魟",
+              "category": "鱼",
+              "catalogId": "xinggu:41325"
+            },
+            {
+              "name": "黑斑条尾魟",
+              "category": "鱼",
+              "catalogId": "xinggu:41326"
+            },
+            {
+              "name": "孔雀鲆",
+              "category": "鱼",
+              "catalogId": "xinggu:41327"
+            },
+            {
+              "name": "黑鲔",
+              "category": "鱼",
+              "catalogId": "xinggu:41328"
+            },
+            {
+              "name": "金黄突额隆头鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41329"
+            },
+            {
+              "name": "角扳机鲀",
+              "category": "鱼",
+              "catalogId": "xinggu:41318"
+            },
+            {
+              "name": "老虎斑",
+              "category": "鱼",
+              "catalogId": "xinggu:41319"
+            }
+          ],
+          "additions": {
+            "rich": [
+              {
+                "name": "红冰凌花",
+                "category": "花",
+                "catalogId": "xinggu:52067",
+                "state": "rich"
+              }
+            ],
+            "bounty": [
+              {
+                "name": "橙冰凌花",
+                "category": "花",
+                "catalogId": "xinggu:52064",
+                "state": "bounty"
+              }
+            ]
+          }
+        },
+        {
+          "id": "h84-9",
+          "no": 9,
+          "name": "雪泉屿",
+          "base": [
+            {
+              "name": "迎客松",
+              "category": "树",
+              "catalogId": "xinggu:50366"
+            },
+            {
+              "name": "白风铃草",
+              "category": "花",
+              "catalogId": "xinggu:50215"
+            },
+            {
+              "name": "青风铃草",
+              "category": "花",
+              "catalogId": "xinggu:50217"
+            },
+            {
+              "name": "原木",
+              "category": "矿石与材料",
+              "catalogId": "xinggu:30108"
+            },
+            {
+              "name": "太阳鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41011"
+            },
+            {
+              "name": "青鳉",
+              "category": "鱼",
+              "catalogId": "xinggu:41013"
+            },
+            {
+              "name": "红鲑",
+              "category": "鱼",
+              "catalogId": "xinggu:41018"
+            },
+            {
+              "name": "红纹鳜",
+              "category": "鱼",
+              "catalogId": "xinggu:41069"
+            },
+            {
+              "name": "薄荷炫彩灯鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41098"
+            },
+            {
+              "name": "伯氏妊丽鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41099"
+            },
+            {
+              "name": "雪丽旗鳉",
+              "category": "鱼",
+              "catalogId": "xinggu:41100"
+            },
+            {
+              "name": "带纹狗鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41101"
+            },
+            {
+              "name": "写鲤",
+              "category": "鱼",
+              "catalogId": "xinggu:41102"
+            },
+            {
+              "name": "黑鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41103"
+            },
+            {
+              "name": "银龙鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41104"
+            },
+            {
+              "name": "多鳞沙粒魟",
+              "category": "鱼",
+              "catalogId": "xinggu:41105"
+            },
+            {
+              "name": "白斑狗鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41106"
+            },
+            {
+              "name": "黑斑狗鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41107"
+            },
+            {
+              "name": "银鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41082"
+            },
+            {
+              "name": "淡红墨头鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41097"
+            },
+            {
+              "name": "独角仙",
+              "category": "昆虫",
+              "catalogId": "xinggu:44052"
+            },
+            {
+              "name": "琉璃小灰蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44066"
+            },
+            {
+              "name": "青带凤蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44069"
+            },
+            {
+              "name": "疆星步甲",
+              "category": "昆虫",
+              "catalogId": "xinggu:44073"
+            },
+            {
+              "name": "甘薯龟花金虫",
+              "category": "昆虫",
+              "catalogId": "xinggu:44096"
+            },
+            {
+              "name": "气步甲",
+              "category": "昆虫",
+              "catalogId": "xinggu:44108"
+            },
+            {
+              "name": "血红环瓢虫",
+              "category": "昆虫",
+              "catalogId": "xinggu:44124"
+            },
+            {
+              "name": "青山蜗牛",
+              "category": "昆虫",
+              "catalogId": "xinggu:44134"
+            },
+            {
+              "name": "蓝额疏脉蜻",
+              "category": "昆虫",
+              "catalogId": "xinggu:44159"
+            },
+            {
+              "name": "金斑黑花金龟",
+              "category": "昆虫",
+              "catalogId": "xinggu:44160"
+            },
+            {
+              "name": "行军蚁",
+              "category": "昆虫",
+              "catalogId": "xinggu:44161"
+            },
+            {
+              "name": "藤豹大蚕蛾",
+              "category": "昆虫",
+              "catalogId": "xinggu:44162"
+            },
+            {
+              "name": "宝绿灰蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44163"
+            },
+            {
+              "name": "暴风雪豹纹守宫",
+              "category": "昆虫",
+              "catalogId": "xinggu:44164"
+            },
+            {
+              "name": "白金龟",
+              "category": "昆虫",
+              "catalogId": "xinggu:44155"
+            },
+            {
+              "name": "虎头蜂",
+              "category": "昆虫",
+              "catalogId": "xinggu:44156"
+            },
+            {
+              "name": "酢漿灰蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44157"
+            },
+            {
+              "name": "白玉蜗牛",
+              "category": "昆虫",
+              "catalogId": "xinggu:44158"
+            }
+          ],
+          "additions": {
+            "rich": [],
+            "bounty": [
+              {
+                "name": "黄风铃草",
+                "category": "花",
+                "catalogId": "xinggu:52061",
+                "state": "bounty"
+              }
+            ]
+          }
+        },
+        {
+          "id": "h84-10",
+          "no": 10,
+          "name": "雪莓屿",
+          "base": [
+            {
+              "name": "李树",
+              "category": "树",
+              "catalogId": "xinggu:50295"
+            },
+            {
+              "name": "南天竹丛",
+              "category": "树",
+              "catalogId": "xinggu:51016"
+            },
+            {
+              "name": "白冰凌花",
+              "category": "花",
+              "catalogId": "xinggu:52070"
+            },
+            {
+              "name": "李子",
+              "category": "果实与作物",
+              "catalogId": "xinggu:30169"
+            },
+            {
+              "name": "蓝莓",
+              "category": "果实与作物",
+              "catalogId": "xinggu:120208"
+            },
+            {
+              "name": "太阳鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41011"
+            },
+            {
+              "name": "青鳉",
+              "category": "鱼",
+              "catalogId": "xinggu:41013"
+            },
+            {
+              "name": "红鲑",
+              "category": "鱼",
+              "catalogId": "xinggu:41018"
+            },
+            {
+              "name": "红纹鳜",
+              "category": "鱼",
+              "catalogId": "xinggu:41069"
+            },
+            {
+              "name": "薄荷炫彩灯鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41098"
+            },
+            {
+              "name": "伯氏妊丽鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41099"
+            },
+            {
+              "name": "雪丽旗鳉",
+              "category": "鱼",
+              "catalogId": "xinggu:41100"
+            },
+            {
+              "name": "带纹狗鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41101"
+            },
+            {
+              "name": "写鲤",
+              "category": "鱼",
+              "catalogId": "xinggu:41102"
+            },
+            {
+              "name": "黑鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41103"
+            },
+            {
+              "name": "银龙鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41104"
+            },
+            {
+              "name": "多鳞沙粒魟",
+              "category": "鱼",
+              "catalogId": "xinggu:41105"
+            },
+            {
+              "name": "白斑狗鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41106"
+            },
+            {
+              "name": "黑斑狗鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41107"
+            },
+            {
+              "name": "银鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41082"
+            },
+            {
+              "name": "淡红墨头鱼",
+              "category": "鱼",
+              "catalogId": "xinggu:41097"
+            },
+            {
+              "name": "独角仙",
+              "category": "昆虫",
+              "catalogId": "xinggu:44052"
+            },
+            {
+              "name": "琉璃小灰蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44066"
+            },
+            {
+              "name": "青带凤蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44069"
+            },
+            {
+              "name": "疆星步甲",
+              "category": "昆虫",
+              "catalogId": "xinggu:44073"
+            },
+            {
+              "name": "甘薯龟花金虫",
+              "category": "昆虫",
+              "catalogId": "xinggu:44096"
+            },
+            {
+              "name": "气步甲",
+              "category": "昆虫",
+              "catalogId": "xinggu:44108"
+            },
+            {
+              "name": "血红环瓢虫",
+              "category": "昆虫",
+              "catalogId": "xinggu:44124"
+            },
+            {
+              "name": "青山蜗牛",
+              "category": "昆虫",
+              "catalogId": "xinggu:44134"
+            },
+            {
+              "name": "蓝额疏脉蜻",
+              "category": "昆虫",
+              "catalogId": "xinggu:44159"
+            },
+            {
+              "name": "金斑黑花金龟",
+              "category": "昆虫",
+              "catalogId": "xinggu:44160"
+            },
+            {
+              "name": "行军蚁",
+              "category": "昆虫",
+              "catalogId": "xinggu:44161"
+            },
+            {
+              "name": "藤豹大蚕蛾",
+              "category": "昆虫",
+              "catalogId": "xinggu:44162"
+            },
+            {
+              "name": "宝绿灰蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44163"
+            },
+            {
+              "name": "暴风雪豹纹守宫",
+              "category": "昆虫",
+              "catalogId": "xinggu:44164"
+            },
+            {
+              "name": "白金龟",
+              "category": "昆虫",
+              "catalogId": "xinggu:44155"
+            },
+            {
+              "name": "虎头蜂",
+              "category": "昆虫",
+              "catalogId": "xinggu:44156"
+            },
+            {
+              "name": "酢漿灰蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44157"
+            },
+            {
+              "name": "白玉蜗牛",
+              "category": "昆虫",
+              "catalogId": "xinggu:44158"
+            },
+            {
+              "name": "奇异蓝莓",
+              "category": "果实与作物",
+              "catalogId": "xinggu:120209"
+            },
+            {
+              "name": "丰硕蓝莓",
+              "category": "果实与作物",
+              "catalogId": "xinggu:120210"
+            }
+          ],
+          "additions": {
+            "rich": [
+              {
+                "name": "红冰凌花",
+                "category": "花",
+                "catalogId": "xinggu:52067",
+                "state": "rich"
+              }
+            ],
+            "bounty": [
+              {
+                "name": "橙冰凌花",
+                "category": "花",
+                "catalogId": "xinggu:52064",
+                "state": "bounty"
+              }
+            ]
+          }
+        },
+        {
+          "id": "h84-11",
+          "no": 11,
+          "name": "田园屿",
+          "base": [
+            {
+              "name": "李树",
+              "category": "树",
+              "catalogId": "xinggu:50295"
+            },
+            {
+              "name": "南天竹丛",
+              "category": "树",
+              "catalogId": "xinggu:51016"
+            },
+            {
+              "name": "白风铃草",
+              "category": "花",
+              "catalogId": "xinggu:50215"
+            },
+            {
+              "name": "青风铃草",
+              "category": "花",
+              "catalogId": "xinggu:50217"
+            },
+            {
+              "name": "李子",
+              "category": "果实与作物",
+              "catalogId": "xinggu:30169"
+            },
+            {
+              "name": "独角仙",
+              "category": "昆虫",
+              "catalogId": "xinggu:44052"
+            },
+            {
+              "name": "琉璃小灰蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44066"
+            },
+            {
+              "name": "青带凤蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44069"
+            },
+            {
+              "name": "疆星步甲",
+              "category": "昆虫",
+              "catalogId": "xinggu:44073"
+            },
+            {
+              "name": "甘薯龟花金虫",
+              "category": "昆虫",
+              "catalogId": "xinggu:44096"
+            },
+            {
+              "name": "气步甲",
+              "category": "昆虫",
+              "catalogId": "xinggu:44108"
+            },
+            {
+              "name": "血红环瓢虫",
+              "category": "昆虫",
+              "catalogId": "xinggu:44124"
+            },
+            {
+              "name": "青山蜗牛",
+              "category": "昆虫",
+              "catalogId": "xinggu:44134"
+            },
+            {
+              "name": "蓝额疏脉蜻",
+              "category": "昆虫",
+              "catalogId": "xinggu:44159"
+            },
+            {
+              "name": "金斑黑花金龟",
+              "category": "昆虫",
+              "catalogId": "xinggu:44160"
+            },
+            {
+              "name": "行军蚁",
+              "category": "昆虫",
+              "catalogId": "xinggu:44161"
+            },
+            {
+              "name": "藤豹大蚕蛾",
+              "category": "昆虫",
+              "catalogId": "xinggu:44162"
+            },
+            {
+              "name": "宝绿灰蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44163"
+            },
+            {
+              "name": "暴风雪豹纹守宫",
+              "category": "昆虫",
+              "catalogId": "xinggu:44164"
+            },
+            {
+              "name": "白金龟",
+              "category": "昆虫",
+              "catalogId": "xinggu:44155"
+            },
+            {
+              "name": "虎头蜂",
+              "category": "昆虫",
+              "catalogId": "xinggu:44156"
+            },
+            {
+              "name": "酢漿灰蝶",
+              "category": "昆虫",
+              "catalogId": "xinggu:44157"
+            },
+            {
+              "name": "白玉蜗牛",
+              "category": "昆虫",
+              "catalogId": "xinggu:44158"
+            }
+          ],
+          "additions": {
+            "rich": [],
+            "bounty": [
+              {
+                "name": "黄风铃草",
+                "category": "花",
+                "catalogId": "xinggu:52061",
+                "state": "bounty"
+              }
+            ]
+          }
+        },
+        {
+          "id": "h84-12",
+          "no": 12,
+          "name": "龙虾屿",
+          "unlockNote": "需先到访 8 座不同星屿后才会出现。",
+          "base": [
+            {
+              "name": "苹果树",
+              "category": "树",
+              "catalogId": "xinggu:50193"
+            },
+            {
+              "name": "紫罗兰",
+              "category": "花",
+              "catalogId": "xinggu:50211"
+            },
+            {
+              "name": "苹果",
+              "category": "果实与作物",
+              "catalogId": "xinggu:30161"
+            },
+            {
+              "name": "螯龙虾",
+              "category": "赶海物",
+              "catalogId": "xinggu:43004"
+            },
+            {
+              "name": "心鸟蛤",
+              "category": "赶海物",
+              "catalogId": "xinggu:43018"
+            },
+            {
+              "name": "蓝礼服海胆",
+              "category": "赶海物",
+              "catalogId": "xinggu:43023"
+            },
+            {
+              "name": "美人虾",
+              "category": "赶海物",
+              "catalogId": "xinggu:43043"
+            },
+            {
+              "name": "水晶蟹",
+              "category": "赶海物",
+              "catalogId": "xinggu:43069"
+            },
+            {
+              "name": "秀丽硬壳寄居蟹",
+              "category": "赶海物",
+              "catalogId": "xinggu:43072"
+            },
+            {
+              "name": "皇金鲍",
+              "category": "赶海物",
+              "catalogId": "xinggu:43115"
+            },
+            {
+              "name": "拥剑梭子蟹",
+              "category": "赶海物",
+              "catalogId": "xinggu:43116"
+            },
+            {
+              "name": "花斑箱蟹",
+              "category": "赶海物",
+              "catalogId": "xinggu:43117"
+            },
+            {
+              "name": "拟海螯虾",
+              "category": "赶海物",
+              "catalogId": "xinggu:43118"
+            },
+            {
+              "name": "猩猩海菊蛤",
+              "category": "赶海物",
+              "catalogId": "xinggu:43119"
+            },
+            {
+              "name": "大王具足虫",
+              "category": "赶海物",
+              "catalogId": "xinggu:43120"
+            },
+            {
+              "name": "肥胖秃头蟹",
+              "category": "赶海物",
+              "catalogId": "xinggu:43121"
+            },
+            {
+              "name": "白对虾",
+              "category": "赶海物",
+              "catalogId": "xinggu:43112"
+            },
+            {
+              "name": "丑招潮蟹",
+              "category": "赶海物",
+              "catalogId": "xinggu:43113"
+            },
+            {
+              "name": "斑蘑海胆",
+              "category": "赶海物",
+              "catalogId": "xinggu:43114"
+            }
+          ],
+          "additions": {
+            "rich": [
+              {
+                "name": "粉紫罗兰",
+                "category": "花",
+                "catalogId": "xinggu:50213",
+                "state": "rich"
+              }
+            ],
+            "bounty": [
+              {
+                "name": "青紫罗兰",
+                "category": "花",
+                "catalogId": "xinggu:52058",
+                "state": "bounty"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
