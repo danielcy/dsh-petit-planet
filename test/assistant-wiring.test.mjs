@@ -181,17 +181,21 @@ test('apply registers the online tool and every existing tool, and instructions 
     'planet_flower_guide',
     'planet_flower_rules',
     'planet_dough_guide',
+    'planet_starsea_guide',
     'planet_online_codes',
   ]
   assert.equal(names.length, expected.length)
   for (const name of expected) assert.ok(names.includes(name), `应注册工具 ${name}`)
   assert.ok(effects.some((effect) => effect.label === 'petit-planet: online tools'))
+  assert.ok(effects.some((effect) => effect.label === 'petit-planet: starsea tools'))
 
   const block = mergeAssistantInstructions(null).content
   for (const name of expected) assert.ok(block.includes(name), `托管说明应包含工具名 ${name}`)
   assert.match(block, /星布终端/)
   assert.match(block, /非官方/)
   assert.match(block, /无需绑定/)
+  assert.match(block, /星海旅行/)
+  assert.match(block, /星屿产出/)
 
   // Let the fire-and-forget startup preparation settle before the temp home is removed.
   await new Promise((resolve) => setTimeout(resolve, 80))
