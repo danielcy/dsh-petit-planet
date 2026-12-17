@@ -7,11 +7,11 @@
  * category, go to the archive, come back" on the same spot. Their snapshots are
  * fetched the first time each tab is opened (and cached by ETag afterwards).
  *
- * 攻略 has three modules: the flower snapshot rides on the tab, while the
- * fishing snapshot is only requested when its card is opened — both keep an
- * ETag cache inside `api`, so a second visit costs a 304. 赚大钱 follows the
- * tab: it is fetched the first time 攻略 is opened, and a card click is only a
- * fallback for a snapshot that has not landed yet.
+ * 攻略 has four modules: the flower snapshot rides on the tab, while the
+ * fishing and starsea snapshots are only requested when their card is opened —
+ * both keep an ETag cache inside `api`, so a second visit costs a 304. 赚大钱
+ * follows the tab: it is fetched the first time 攻略 is opened, and a card
+ * click is only a fallback for a snapshot that has not landed yet.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -27,8 +27,10 @@ import { CodexView } from './codex/CodexView.js'
 import type { CodexProgress } from './codex/CodexView.js'
 import type { FishingSnapshot } from './views/fishing-styles.js'
 import { GuideFlow } from './views/GuideFlow.js'
+import { writeClientLog } from './log.js'
 import type { MoneySnapshot } from './views/MoneyGuide.js'
 import { OnlineView } from './views/OnlineView.js'
+import type { StarseaSnapshot } from './views/starsea-styles.js'
 import { matchCodexProgress } from '../shared/codex-match.js'
 import { PanelStyles, Spinner } from './theme.js'
 
@@ -67,6 +69,11 @@ export function Panel({}: PanelProps): ReactNode {
   const [moneyBusy, setMoneyBusy] = useState(false)
   const [moneyError, setMoneyError] = useState('')
   const moneySeq = useRef(0)
+
+  const [starsea, setStarsea] = useState<StarseaSnapshot | null>(null)
+  const [starseaBusy, setStarseaBusy] = useState(false)
+  const [starseaError, setStarseaError] = useState('')
+  const starseaSeq = useRef(0)
 
   const loadArchive = useCallback(async () => {
     setBusy(true)
@@ -149,6 +156,28 @@ export function Panel({}: PanelProps): ReactNode {
     setMoney(result.money)
     setMoneyError('')
   }, [money, moneyBusy])
+
+  // 星海旅行是第四个攻略模块：和 fishing 一样只在点开卡片时请求，不在首屏
+  // 触发；重试（force=true）绕过 ETag 缓存，并留下 start/done 或 start/failed 日志。
+  const loadStarsea = useCallback(async (force = false) => {
+    if (starsea !== null || starseaBusy) return
+    const seq = starseaSeq.current + 1
+    starseaSeq.current = seq
+    setStarseaBusy(true)
+    setStarseaError('')
+    writeClientLog('info', 'starsea.load.start', { force })
+    const result = await api.starsea(force)
+    if (starseaSeq.current !== seq) return
+    setStarseaBusy(false)
+    if (!result.ok) {
+      writeClientLog('warn', 'starsea.load.failed', { message: result.error.message, force })
+      setStarseaError(result.error.message)
+      return
+    }
+    writeClientLog('info', 'starsea.load.done', { version: result.starsea.version })
+    setStarsea(result.starsea)
+    setStarseaError('')
+  }, [starsea, starseaBusy])
 
   useEffect(() => {
     let cancelled = false
@@ -364,6 +393,9 @@ export function Panel({}: PanelProps): ReactNode {
               money={money}
               moneyBusy={moneyBusy}
               moneyError={moneyError}
+              starsea={starsea}
+              starseaBusy={starseaBusy}
+              starseaError={starseaError}
               onRequestFishing={() => {
                 if (fishing === null) void loadFishing(false)
               }}
@@ -372,6 +404,11 @@ export function Panel({}: PanelProps): ReactNode {
                 if (money === null) void loadMoney(false)
               }}
               onRetryMoney={() => void loadMoney(true)}
+              onRequestStarsea={() => {
+                writeClientLog('info', 'starsea.open', { cached: starsea != null })
+                if (starsea === null) void loadStarsea(false)
+              }}
+              onRetryStarsea={() => void loadStarsea(true)}
             />
           ) : null}
 

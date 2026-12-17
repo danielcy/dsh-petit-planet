@@ -1,13 +1,13 @@
 /**
  * The 攻略 tab's internal navigation: module home → species list → species
- * detail, plus the single-page 钓鱼大师 and 赚大钱 modules.
+ * detail, plus the single-page 钓鱼大师, 赚大钱 and 星海旅行 modules.
  *
  * The panel keeps this component mounted for the whole session, so opening a
  * family, switching to 档案 and coming back lands on the same ladder with the
  * same highlighted chain. All stages are props-in views; only the stage pointer
- * and the selected family live here. The fishing / money snapshots are fetched
- * by the panel when the tab (or the card) needs them, so this file only renders
- * their three states: error / loading / ready.
+ * and the selected family live here. The fishing / money / starsea snapshots
+ * are fetched by the panel when the tab (or the card) needs them, so this file
+ * only renders their three states: error / loading / ready.
  */
 
 import { useCallback, useState } from 'react'
@@ -23,15 +23,19 @@ import type { GuideModuleId } from './GuidesHome.js'
 import { MoneyBackButton, MoneyGuide } from './MoneyGuide.js'
 import type { MoneySnapshot } from './MoneyGuide.js'
 import { MoneyStyles } from './money-styles.js'
+import { writeClientLog } from '../log.js'
+import { StarseaBackButton, StarseaGuide } from './StarseaGuide.js'
+import type { StarseaSnapshot } from './starsea-styles.js'
+import { StarseaStyles } from './starsea-styles.js'
 import type { FlowerSnapshot } from './flower-styles.js'
 
-type Stage = 'home' | 'list' | 'family' | 'fishing' | 'money'
+type Stage = 'home' | 'list' | 'family' | 'fishing' | 'money' | 'starsea'
 
 /**
  * 攻略流程自己的基础壳规则。
  *
- * 三个模块视图各自带一份作用域样式（flower / fishing / money），但流程根节点
- * 在切到 fishing / money 后不会再渲染 FlowerStyles。根节点没有 flex/height/
+ * 各模块视图各自带一份作用域样式（flower / fishing / money / starsea），但流程根节点
+ * 在切到 fishing / money / starsea 后不会再渲染 FlowerStyles。根节点没有 flex/height/
  * overflow 时，子视图里的 `height:100%` 和 `overflow-y:auto` 会全部失效——
  * 页面被撑到内容高度，侧栏里既不能滚也点不动锚点。这里只补壳，不复制任何
  * 模块样式。
@@ -49,12 +53,17 @@ export interface GuideFlowProps {
   money?: MoneySnapshot | null
   moneyBusy?: boolean
   moneyError?: string
+  starsea?: StarseaSnapshot | null
+  starseaBusy?: boolean
+  starseaError?: string
   /** SSR / 深链用的初始 stage，默认 'home'；只读一次，之后由本组件自己推进。 */
   initialStage?: Stage
   onRequestFishing?: () => void
   onRetryFishing?: () => void
   onRequestMoney?: () => void
   onRetryMoney?: () => void
+  onRequestStarsea?: () => void
+  onRetryStarsea?: () => void
 }
 
 export function GuideFlow({
@@ -65,20 +74,33 @@ export function GuideFlow({
   money,
   moneyBusy = false,
   moneyError = '',
+  starsea,
+  starseaBusy = false,
+  starseaError = '',
   initialStage,
   onRequestFishing,
   onRetryFishing,
   onRequestMoney,
   onRetryMoney,
+  onRequestStarsea,
+  onRetryStarsea,
 }: GuideFlowProps): ReactNode {
   const [stage, setStage] = useState<Stage>(initialStage ?? 'home')
   const [familyId, setFamilyId] = useState('')
   // 赚大钱一旦打开就一直挂着：在攻略内部回首页再点进来时，MoneyGuide 的
   // 滚动位置与锚点高亮都还在原位（只把外层容器隐藏，不卸载组件）。
   const [moneyOpened, setMoneyOpened] = useState(initialStage === 'money')
+  // 星海旅行同理：保留所选区域/星屿/状态，回到首页再进来不用重选。
+  const [starseaOpened, setStarseaOpened] = useState(initialStage === 'starsea')
 
   const showHome = useCallback(() => setStage('home'), [])
   const showList = useCallback(() => setStage('list'), [])
+  // 星海壳层（忙碌 / 错误）里还没有 StarseaGuide 实例，返回日志要在这里补；
+  // ready 页由 StarseaGuide 自己记录，因此只有壳层走这个包装，避免重复。
+  const closeStarsea = useCallback(() => {
+    writeClientLog('info', 'starsea.back', {})
+    showHome()
+  }, [showHome])
 
   const openModule = useCallback(
     (id: GuideModuleId) => {
@@ -93,9 +115,15 @@ export function GuideFlow({
         onRequestMoney?.()
         return
       }
+      if (id === 'starsea') {
+        setStarseaOpened(true)
+        setStage('starsea')
+        onRequestStarsea?.()
+        return
+      }
       setStage('list')
     },
-    [onRequestFishing, onRequestMoney],
+    [onRequestFishing, onRequestMoney, onRequestStarsea],
   )
 
   const pickFamily = useCallback((id: string) => {
@@ -214,6 +242,54 @@ export function GuideFlow({
           ) : null}
         </div>
       ) : null}
+      {starseaOpened ? (
+        <div
+          className="pp-guide-starsea-stage"
+          hidden={stage !== 'starsea'}
+          style={{
+            display: stage === 'starsea' ? 'flex' : 'none',
+            flexDirection: 'column',
+            flex: '1 1 auto',
+            minHeight: 0,
+          }}
+        >
+          {starsea != null ? <StarseaGuide starsea={starsea} onBack={showHome} /> : null}
+          {stage === 'starsea' && starsea == null && starseaError !== '' ? (
+            <StarseaShell onBack={closeStarsea}>
+              <div className="pp-starsea-empty" data-starsea-error="true">
+                <div className="pp-starsea-empty-mark" aria-hidden="true">◇</div>
+                <p className="pp-starsea-empty-title">星海旅行数据取不回来</p>
+                <p className="pp-starsea-empty-hint">{starseaError}</p>
+                <button
+                  type="button"
+                  className="pp-starsea-empty-action"
+                  data-starsea-retry="true"
+                  onClick={onRetryStarsea}
+                >
+                  重试
+                </button>
+                <button
+                  type="button"
+                  className="pp-starsea-empty-action"
+                  style={{ marginLeft: '8px' }}
+                  onClick={closeStarsea}
+                >
+                  返回
+                </button>
+              </div>
+            </StarseaShell>
+          ) : null}
+          {stage === 'starsea' && starsea == null && starseaError === '' ? (
+            <StarseaShell onBack={closeStarsea}>
+              <div className="pp-starsea-empty" data-starsea-busy="true">
+                <div className="pp-starsea-empty-mark" aria-hidden="true">…</div>
+                <p className="pp-starsea-empty-title">正在整理星海旅行…</p>
+                <p className="pp-starsea-empty-hint">登岛状态、区域概率与三档产出马上就来。</p>
+              </div>
+            </StarseaShell>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   )
 }
@@ -256,6 +332,24 @@ function MoneyShell({ onBack, children }: { onBack: () => void; children: ReactN
         <span className="pp-money-coin">碎钱</span>
       </div>
       <div className="pp-money-scroll pp-money-scroll-center">{children}</div>
+    </div>
+  )
+}
+
+/** 星海旅行的加载 / 失败占位页，与 StarseaGuide 的页头与空态样式同构。 */
+function StarseaShell({ onBack, children }: { onBack: () => void; children: ReactNode }): ReactNode {
+  return (
+    <div className="pp-starsea-root">
+      <StarseaStyles />
+      <div className="pp-starsea-head" data-starsea-head="true">
+        <StarseaBackButton onBack={onBack} />
+        <div className="pp-starsea-heading">
+          <h2 className="pp-starsea-title">星海旅行</h2>
+          <span className="pp-starsea-sub">登岛状态、三档产出与出行清单。</span>
+        </div>
+        <span className="pp-starsea-head-chip">星海</span>
+      </div>
+      <div className="pp-starsea-scroll pp-starsea-scroll-center">{children}</div>
     </div>
   )
 }

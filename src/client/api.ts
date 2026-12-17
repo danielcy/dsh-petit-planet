@@ -7,6 +7,7 @@ import type { FishingSnapshot } from './views/fishing-styles.js'
 // Type-only import: esbuild erases it, so api.ts never pulls the view module
 // into the host bundle or creates a runtime cycle.
 import type { MoneySnapshot } from './views/MoneyGuide.js'
+import type { StarseaSnapshot } from './views/starsea-styles.js'
 
 export interface ApiError {
   kind: 'auth' | 'empty' | 'network' | 'server'
@@ -102,6 +103,9 @@ let fishingCache: { etag: string; fishing: FishingSnapshot } | null = null
 
 /** 赚大钱快照同样按需请求；单独一份 ETag 缓存，切回攻略时直接回填。 */
 let moneyCache: { etag: string; money: MoneySnapshot } | null = null
+
+/** 星海旅行快照：点开卡片才请求，单独一份 ETag 缓存。 */
+let starseaCache: { etag: string; starsea: StarseaSnapshot } | null = null
 
 async function call<T>(path: string, init?: RequestInit): Promise<Envelope<T>> {
   try {
@@ -231,6 +235,34 @@ async function fetchMoney(force = false): Promise<Envelope<{ money: MoneySnapsho
   }
 }
 
+async function fetchStarsea(force = false): Promise<Envelope<{ starsea: StarseaSnapshot }>> {
+  const headers: Record<string, string> = {}
+  if (!force && starseaCache !== null && starseaCache.etag !== '') {
+    headers['if-none-match'] = starseaCache.etag
+  }
+  try {
+    const response = await fetch(`${BASE}/starsea`, {
+      credentials: 'same-origin',
+      headers,
+      cache: force ? 'no-store' : 'default',
+    })
+    if (response.status === 304 && starseaCache !== null) {
+      return { ok: true, starsea: starseaCache.starsea }
+    }
+    if (!response.ok) {
+      return { ok: false, error: { kind: 'server', message: `请求失败（${response.status}）`, status: response.status } }
+    }
+    const body = (await response.json()) as { ok: boolean; starsea?: StarseaSnapshot; error?: ApiError }
+    if (!body.ok || !body.starsea) {
+      return { ok: false, error: body.error ?? { kind: 'server', message: '星海旅行数据格式异常' } }
+    }
+    starseaCache = { etag: response.headers.get('etag') ?? '', starsea: body.starsea }
+    return { ok: true, starsea: body.starsea }
+  } catch {
+    return { ok: false, error: { kind: 'network', message: '无法连接到插件服务' } }
+  }
+}
+
 export const api = {
   state: () => call<{ bound: boolean; account?: AccountView }>('state'),
   qrCreate: () => call<QrLogin>('qr/create', { method: 'POST' }),
@@ -243,6 +275,7 @@ export const api = {
   flowers: (force = false) => fetchFlowers(force),
   fishing: (force = false) => fetchFishing(force),
   money: (force = false) => fetchMoney(force),
+  starsea: (force = false) => fetchStarsea(force),
   assistantState: () => call<{ state: AssistantWorkspaceState }>('assistant/state'),
   assistantRetry: () =>
     call<{ state: AssistantWorkspaceState }>('assistant/retry', { method: 'POST', body: JSON.stringify({}) }),
