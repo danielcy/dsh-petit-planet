@@ -318,7 +318,7 @@ export function StarseaGuide(props: StarseaGuideProps): ReactNode {
 
         <footer className="pp-starsea-sources" data-starsea-section="sources">
           <div className="pp-starsea-disclaimer" data-starsea-disclaimer="true">
-            社区整理、以游戏内为准
+            社区整理，版本差异以游戏内为准
           </div>
           <p className="pp-starsea-source-note">{starsea.sourceNote}</p>
           <ul className="pp-starsea-source-list">

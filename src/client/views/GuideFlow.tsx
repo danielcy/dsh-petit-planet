@@ -23,6 +23,7 @@ import type { GuideModuleId } from './GuidesHome.js'
 import { MoneyBackButton, MoneyGuide } from './MoneyGuide.js'
 import type { MoneySnapshot } from './MoneyGuide.js'
 import { MoneyStyles } from './money-styles.js'
+import { writeClientLog } from '../log.js'
 import { StarseaBackButton, StarseaGuide } from './StarseaGuide.js'
 import type { StarseaSnapshot } from './starsea-styles.js'
 import { StarseaStyles } from './starsea-styles.js'
@@ -94,6 +95,12 @@ export function GuideFlow({
 
   const showHome = useCallback(() => setStage('home'), [])
   const showList = useCallback(() => setStage('list'), [])
+  // 星海壳层（忙碌 / 错误）里还没有 StarseaGuide 实例，返回日志要在这里补；
+  // ready 页由 StarseaGuide 自己记录，因此只有壳层走这个包装，避免重复。
+  const closeStarsea = useCallback(() => {
+    writeClientLog('info', 'starsea.back', {})
+    showHome()
+  }, [showHome])
 
   const openModule = useCallback(
     (id: GuideModuleId) => {
@@ -248,7 +255,7 @@ export function GuideFlow({
         >
           {starsea != null ? <StarseaGuide starsea={starsea} onBack={showHome} /> : null}
           {stage === 'starsea' && starsea == null && starseaError !== '' ? (
-            <StarseaShell onBack={showHome}>
+            <StarseaShell onBack={closeStarsea}>
               <div className="pp-starsea-empty" data-starsea-error="true">
                 <div className="pp-starsea-empty-mark" aria-hidden="true">◇</div>
                 <p className="pp-starsea-empty-title">星海旅行数据取不回来</p>
@@ -265,7 +272,7 @@ export function GuideFlow({
                   type="button"
                   className="pp-starsea-empty-action"
                   style={{ marginLeft: '8px' }}
-                  onClick={showHome}
+                  onClick={closeStarsea}
                 >
                   返回
                 </button>
@@ -273,7 +280,7 @@ export function GuideFlow({
             </StarseaShell>
           ) : null}
           {stage === 'starsea' && starsea == null && starseaError === '' ? (
-            <StarseaShell onBack={showHome}>
+            <StarseaShell onBack={closeStarsea}>
               <div className="pp-starsea-empty" data-starsea-busy="true">
                 <div className="pp-starsea-empty-mark" aria-hidden="true">…</div>
                 <p className="pp-starsea-empty-title">正在整理星海旅行…</p>
