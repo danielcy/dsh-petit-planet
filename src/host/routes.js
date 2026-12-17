@@ -19,6 +19,7 @@ import { ASSET_PREFIX, ROUTE_PREFIX } from './constants.js'
 import { MiyousheError } from './errors.js'
 import { log } from './log.js'
 import { createMoneyStore } from './money-store.js'
+import { createStarseaStore } from './starsea-store.js'
 import { createMiyousheClient } from './miyoushe.js'
 import { createPassport } from './passport.js'
 import { clearBinding, publicAccount, readBinding } from './store.js'
@@ -112,6 +113,8 @@ async function readJsonBody(req) {
  *   fishingStore?: ReturnType<typeof createFishingStore>,
  *   moneyFile?: string | URL,
  *   moneyStore?: ReturnType<typeof createMoneyStore>,
+ *   starseaFile?: string | URL,
+ *   starseaStore?: ReturnType<typeof createStarseaStore>,
  *   assistantWorkspace?: { getState: () => object, ensure: () => Promise<object>, setIconMode: (mode: 'css' | 'emoji') => Promise<object> },
  *   onlineRouter?: ((request: { method?: string, route?: string, url: URL | string }) => Promise<{ status: number, body: object }>) | { handle: (request: { method?: string, route?: string, url: URL | string }) => Promise<{ status: number, body: object }> },
  *   log?: {info: Function, warn: Function, error: Function},
@@ -138,6 +141,12 @@ export function createApiHandler(ctx, runtime) {
   let moneyStore = runtime.moneyStore
   const getMoneyStore = () =>
     (moneyStore ??= createMoneyStore({ filePath: runtime.moneyFile, log: handlerLog }))
+  // Same lazy contract for the 星海旅行 snapshot: existing callers that never
+  // request /starsea never construct the store or touch data/starsea.json.
+  /** @type {ReturnType<typeof createStarseaStore> | undefined} */
+  let starseaStore = runtime.starseaStore
+  const getStarseaStore = () =>
+    (starseaStore ??= createStarseaStore({ filePath: runtime.starseaFile, log: handlerLog }))
 
   /**
    * @param {import('node:http').IncomingMessage} req
@@ -305,6 +314,52 @@ export function createApiHandler(ctx, runtime) {
           sendJson(res, 200, {
             ok: false,
             error: { kind: 'empty', message: '赚大钱数据暂时不可用' },
+          })
+          return true
+        }
+      }
+
+      // Also binding-independent: the 星海旅行 guide is a committed snapshot.
+      if (route === 'starsea' && req.method === 'GET') {
+        try {
+          const store = getStarseaStore()
+          const snapshot = await store.get()
+          const etag = store.etag()
+          if (!snapshot || !etag) {
+            sendJson(res, 200, {
+              ok: false,
+              error: { kind: 'empty', message: '星海旅行数据暂时不可用' },
+            })
+            return true
+          }
+          const zones = Array.isArray(snapshot?.zones) ? snapshot.zones : []
+          const islands = zones.reduce(
+            (total, zone) => total + (Array.isArray(zone?.islands) ? zone.islands.length : 0),
+            0,
+          )
+          if (etagMatches(req, etag)) {
+            handlerLog.info('starsea.not_modified', { etag })
+            res.statusCode = 304
+            res.setHeader('etag', etag)
+            res.setHeader('cache-control', 'private, max-age=300')
+            res.end()
+            return true
+          }
+          handlerLog.info('starsea.served', {
+            etag,
+            version: snapshot?.version ?? null,
+            zones: zones.length,
+            islands,
+          })
+          sendSnapshotJson(res, { ok: true, starsea: snapshot }, etag)
+          return true
+        } catch (error) {
+          handlerLog.error('starsea.served.failed', {
+            message: error instanceof Error ? error.message : String(error),
+          })
+          sendJson(res, 200, {
+            ok: false,
+            error: { kind: 'empty', message: '星海旅行数据暂时不可用' },
           })
           return true
         }

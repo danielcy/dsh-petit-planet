@@ -20,6 +20,7 @@ const TOOL_NAMES = [
   'planet_flower_guide',
   'planet_flower_rules',
   'planet_dough_guide',
+  'planet_starsea_guide',
   'planet_online_codes',
 ]
 
@@ -39,7 +40,7 @@ test('文件不存在时创建完整托管区块', () => {
   assert.equal(blockOf(result.content), blockOf(mergeAssistantInstructions(null).content))
 })
 
-test('托管区块覆盖 9 条规则并逐一列出 9 个工具名（含联机与图鉴刷新工具）', () => {
+test('托管区块覆盖 9 条规则并逐一列出 10 个工具名（含联机、星海旅行与图鉴刷新工具）', () => {
   const { content } = mergeAssistantInstructions(null)
   const block = blockOf(content)
   for (const name of TOOL_NAMES) {
@@ -61,6 +62,8 @@ test('托管区块覆盖 9 条规则并逐一列出 9 个工具名（含联机�
   assert.match(block, /非官方/)
   assert.match(block, /星空码可能已被关闭/)
   assert.match(block, /无需绑定/)
+  assert.match(block, /星海旅行/)
+  assert.match(block, /星屿产出/)
   assert.match(block, /planet_codex_refresh/)
   assert.match(block, /不要重复/)
 })

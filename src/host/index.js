@@ -17,6 +17,8 @@ import { registerFlowerTools } from './flower-tool.js'
 import { log } from './log.js'
 import { createMoneyStore } from './money-store.js'
 import { registerMoneyTools } from './money-tool.js'
+import { createStarseaStore } from './starsea-store.js'
+import { registerStarseaTools } from './starsea-tool.js'
 import { createOnlineRouter } from './online-api.js'
 import { createOnlineGateway } from './online-gateway.js'
 import { createOnlineItemLookup } from './online-item-lookup.js'
@@ -84,6 +86,7 @@ export function apply(ctx) {
   const flowerStore = createFlowerStore({ log })
   const fishingStore = createFishingStore({ log })
   const moneyStore = createMoneyStore({ log })
+  const starseaStore = createStarseaStore({ log })
   const onlineSource = createOnlineSource({ log })
   const onlineGateway = createOnlineGateway({ source: onlineSource, catalogStore, log })
   const onlineLookup = createOnlineItemLookup({ catalogStore, log })
@@ -95,6 +98,7 @@ export function apply(ctx) {
     flowerStore,
     fishingStore,
     moneyStore,
+    starseaStore,
     assistantWorkspace,
     onlineRouter,
   })
@@ -128,6 +132,7 @@ export function apply(ctx) {
   ctx.effect(() => registerFlowerTools(ctx, { store: flowerStore }), 'petit-planet: flower tools')
   ctx.effect(() => registerFishingTools(ctx, { store: fishingStore }), 'petit-planet: fishing tools')
   ctx.effect(() => registerMoneyTools(ctx, { store: moneyStore }), 'petit-planet: money tools')
+  ctx.effect(() => registerStarseaTools(ctx, { store: starseaStore }), 'petit-planet: starsea tools')
   ctx.effect(
     () => registerOnlineTools(ctx, { gateway: onlineGateway, lookup: onlineLookup, log }),
     'petit-planet: online tools',
