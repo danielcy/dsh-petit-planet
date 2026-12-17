@@ -307,3 +307,71 @@ None — 本轮对照校验未发现 P0/P1。
 ## Acknowledged Findings Justification
 
 None — 所有 P0/P1 均以修复方式关闭，无 Acknowledged P0/P1。P2 的 Deferred 说明见上。
+
+---
+
+# Code Review Report
+
+- **Branch:** `feat/petit-planet`
+- **Feature:** 攻略「星海旅行」（`.scratch/petit-planet-starsea/PRD.md`）
+- **Review range:** `8d45acb..af3dbe6`（代码与修复；PRD 状态与本报告随后作为文档提交）
+- **Generated at:** 2026-12-17 03:53 UTC
+- **Final test suite:** `NODE_NO_WARNINGS=1 npm test` → **670 pass / 0 fail**
+- **Build:** `npm run build` → `lib/host.js` 347.3KB、`lib/client.js` 532KB、`lib/client.cjs.js` 531.6KB（星海入口、工具、视图与 `lib` 产物已同步）
+
+## Summary
+
+本轮为「攻略」页新增第四个模块「星海旅行」：单页长滚动、7 个顶部锚点、6 个规则分区与出行清单，末尾内嵌按地区 / 星屿 / 状态切换的产出查询；普通产出打底，丰富 / 丰饶追加层突出显示，区域通用产出只在区域层出现，H84 第 4 级标注未收录并脚注 GamesDB 冲突。数据、共享查询层、宿主 store / API / 只读工具与客户端视图由 4 个子任务分两批完成，经逐任务评审、合并与整分支最终评审。
+
+### 子任务与审阅结论
+
+| 子任务 | 交付 | 首轮审阅 | P0/P1 |
+|---|---|---|---|
+| t1 data | 人工内容源、构建脚本、`data/starsea.json`、`build:starsea` | 修复后复审通过 | 发现并修复 2 项（rates/conflicts 契约对齐、追加层校验缺口） |
+| t2 query | `src/shared/starsea-query.js` 纯函数语义层 | 修复后复审通过 | 1 项（TDD 断言深度补齐）；实现正确 |
+| t3 host | `starsea-store.js`、`starsea-tool.js`、API 路由、工具注册与助手说明 | 修复后复审通过 | 无 P0/P1；TDD 初始水平切片作为流程项由控制者记录 |
+| t4 client | API、面板懒加载、`GuideFlow`、`GuidesHome`、`StarseaGuide`、样式与测试 | 修复后复审通过 | 1 项（忙碌 / 错误壳层返回缺少 `starsea.back` 日志）；已修 |
+
+## P0 Issues (Critical — Must Fix)
+
+None.
+
+## P1 Issues (Important — Should Fix)
+
+### P1-1: 术语更新只在工作树，未进入分支
+- **Status:** Resolved
+- **Severity:** P1
+- **File:line:** `CONTEXT.md:71`、`CONTEXT.md:155-160`
+- **Description:** 最终评审发现 `CONTEXT.md` 的「岛屿状态」与「攻略与星海旅行」更新仅存在于主工作树未提交内容，PRD 已声明写入，但 HEAD 不含。
+- **Resolution:** 提交 `1c231e7`；复审确认 `git show HEAD:CONTEXT.md` 含两个段落，工作树不再有该文件的未提交改动。
+
+### P1-2: guide-nav 关键交互缺少运行时测试，返回测试依赖私有函数名
+- **Status:** Resolved
+- **Severity:** P1
+- **File:line:** `test/starsea-view.test.mjs:321-330`（已移除）、`test/starsea-interaction.test.mjs`
+- **Description:** 最终评审发现点击进入 / 返回、首次点击才请求、失败重试、切 tab 保留滚动与选择、客户端 `starsea.open/back/select/load` 日志都没有行为级断言；唯一的返回测试只是用正则读取 `GuideFlow.tsx` 中私有 `closeStarsea` 的源码，不符合 PRD「不测私有函数名」的测试原则。
+- **Resolution:** 提交 `af3dbe6` 新增 `happy-dom` + `react-dom/client` + `act` 的真实面板交互测试：验证打开攻略 tab 不预取、点星海卡才请求；成功后返回再进不重复请求且保留 `h84/rich` 选择与滚动位置；失败后重试带 `cache: no-store` 并恢复；忙碌 / 错误壳层返回各记一次 `starsea.back`；断言 `starsea.open/load/select/back` 日志。删除了私有标识符源码正则断言。`happy-dom@21.0.4` 仅为 devDependency。
+
+## P2 Issues (Minor — Nice to Have)
+
+以下均为 Deferred（不阻塞本次交付）：
+
+- **P2-1** — `test/starsea-query.test.mjs` 的夹具中 `zone.common` / `stats` 键名与真实快照形状不同；`starsea-query.js:34` 的 JSDoc 仍写 `StarseaItem[]`（真实为 `string[]`）。生产由真实快照与工具测试覆盖。
+- **P2-2** — `tools/build-starsea.mjs` 对单命中 `itemOverrides.catalogId` 未校验同名，花族分支忽略 `itemOverrides`；当前数据正确，属未来维护风险。
+- **P2-3** — `starsea-tool.js` 快照缺失时未记录 `tool.starsea.query` 入参、存在未使用变量；`routes.js` 的 `!snapshot || !etag` 分支缺日志。
+- **P2-4** — `starsea-store.js` 读取后仅做 `JSON.parse`，合法但非快照形状的 JSON 可能被当作快照；构建期已强校验。
+- **P2-5** — 数据测试缺少 `rich ∩ bounty` 追加层重叠与 override 失败的专门夹具。
+- **P2-6** — 交互测试 harness 在 `globalThis` 注入的浏览器全局与 `window.close()` 未在 `after` 中还原 / 关闭；`node --test` 默认按文件隔离，当前跨文件无泄漏，但 `--test-isolation=none` 下会污染。
+
+## 流程说明
+
+t1 / t2 / t3 的初始 TDD 存在先导入再补断言的水平切片，评审已将其记为流程发现；控制者要求补齐断言级 RED 并记录豁免（t1 两轮、t2 一轮、t3 一轮）。本次没有以流程问题否决实现正确性，相关行为均已由后续断言级 RED 与全量测试覆盖。
+
+## Fix Commits
+
+- `1c231e7` — `docs(starsea): record island states and guide module in glossary`
+- `af3dbe6` — `test(starsea): cover guide interactions in a DOM harness`
+
+## Re-Review Result
+
+**Approved**（无 P0、无 P1 遗留）。复审检查了 `8d45acb..af3dbe6` 的功能、修复与新增交互测试；P1-1、P1-2 均 Resolved。复审运行聚焦测试 46/46 pass、全量测试 670/670 pass，并确认 `test/.tmp-starsea-interaction-*` 无残留、`lib` 产物与 HEAD 同步。原有 P2-1~P2-5 与新增 P2-6 均记录为 Deferred，无新增回归。
