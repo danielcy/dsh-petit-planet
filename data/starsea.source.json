@@ -290,113 +290,94 @@
   },
   "rates": [
     {
-      "id": "t31",
-      "scope": "塔法 T31",
-      "zones": [
-        "t31"
-      ],
-      "grades": [
+      "zoneId": "t31",
+      "zoneName": "塔法",
+      "code": "T31",
+      "tiers": [
         {
-          "key": "normal",
+          "stateId": "normal",
           "label": "普通",
           "percent": 55,
           "included": true
         },
         {
-          "key": "rich",
+          "stateId": "rich",
           "label": "丰富",
           "percent": 35,
           "included": true
         },
         {
-          "key": "bounty",
+          "stateId": "bounty",
           "label": "丰饶",
           "percent": 10,
           "included": true
         }
       ],
-      "pity": "每 7 次登陆保底一次物产丰饶之屿",
-      "note": "概率与保底按木木配置表整理。"
+      "note": "普通 / 丰富 / 丰饶概率按木木配置表整理；丰饶每 7 次登陆保底一次物产丰饶之屿。"
     },
     {
-      "id": "h83",
-      "scope": "禾夏 H83",
-      "zones": [
-        "h83"
-      ],
-      "grades": [
+      "zoneId": "h83",
+      "zoneName": "禾夏",
+      "code": "H83",
+      "tiers": [
         {
-          "key": "normal",
+          "stateId": "normal",
           "label": "普通",
           "percent": 55,
           "included": true
         },
         {
-          "key": "rich",
+          "stateId": "rich",
           "label": "丰富",
           "percent": 35,
           "included": true
         },
         {
-          "key": "bounty",
+          "stateId": "bounty",
           "label": "丰饶",
           "percent": 10,
           "included": true
         }
       ],
-      "pity": "每 7 次登陆保底一次物产丰饶之屿",
-      "note": "概率与保底按木木配置表整理。"
+      "note": "普通 / 丰富 / 丰饶概率按木木配置表整理；丰饶每 7 次登陆保底一次物产丰饶之屿。"
     },
     {
-      "id": "h84",
-      "scope": "沐雪季 H84",
-      "zones": [
-        "h84"
-      ],
-      "grades": [
+      "zoneId": "h84",
+      "zoneName": "沐雪季",
+      "code": "H84",
+      "tiers": [
         {
-          "key": "normal",
+          "stateId": "normal",
           "label": "普通",
           "percent": 55,
           "included": true
         },
         {
-          "key": "rich",
+          "stateId": "rich",
           "label": "丰富",
           "percent": 35,
           "included": true
         },
         {
-          "key": "bounty",
+          "stateId": "bounty",
           "label": "丰饶",
           "percent": 8,
           "included": true
         },
         {
-          "key": "fourth",
           "label": "第 4 级",
           "percent": 2,
-          "included": false,
-          "note": "本期未收录；木木记录为更稀有的第 4 级，第 4 级每 21 次登陆保底一次，且不产生物品层。"
+          "included": false
         }
       ],
-      "pity": "每 7 次登陆保底一次物产丰饶之屿；第 4 级每 21 次登陆保底一次（未收录）",
-      "note": "第 4 级本期不制作物品层、概率查询与保底详情；概率与保底按木木配置表整理。"
+      "note": "普通 55% / 丰富 35% / 丰饶 8% + 第 4 级 2%；第 4 级本期未收录、不产生物品层，第 4 级每 21 次登陆保底一次，丰饶每 7 次登陆保底一次；以木木配置表为主。"
     }
   ],
   "conflicts": [
     {
-      "id": "h84-rates",
-      "topic": "H84 星屿等级概率与保底",
-      "primary": {
-        "label": "木木配置表",
-        "detail": "普通 55% / 丰富 35% / 丰饶 8% / 第 4 级 2%；丰饶 7 次登陆保底，第 4 级 21 次登陆保底。"
-      },
-      "other": {
-        "label": "GamesDB",
-        "detail": "普通 55% / 丰富 35% / 丰饶 10%，每 7 次登陆保底一次第 3 级。"
-      },
-      "resolution": "本页以木木配置表为主；两份记录不一致，最终以游戏内为准。"
+      "zoneId": "h84",
+      "note": "GamesDB 记为普通 55% / 丰富 35% / 丰饶 10%，每 7 次登陆保底一次第 3 级，与木木配置表的丰饶 8% + 第 4 级 2% 不一致，以游戏内为准。",
+      "source": "GamesDB"
     }
   ],
   "zones": [

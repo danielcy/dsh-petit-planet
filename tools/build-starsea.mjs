@@ -209,46 +209,65 @@ function validateSource(source) {
   rates.forEach((rate, index) => {
     const where = `rates[${index}]`
     expectObject(rate, where)
-    expectString(rate.scope, `${where}.scope`)
-    expectString(rate.pity, `${where}.pity`)
-    const zones = expectStringArray(rate.zones, `${where}.zones`, { min: 1 })
-    for (const zone of zones) {
-      if (!ZONE_IDS.includes(zone)) fail('inputs', `${where}.zones 出现未知区域 ${zone}`)
-      if (ratedZones.has(zone)) fail('inputs', `${where}.zones 重复覆盖区域 ${zone}`)
-      ratedZones.add(zone)
-    }
+    const zoneId = expectString(rate.zoneId, `${where}.zoneId`)
+    if (!ZONE_IDS.includes(zoneId)) fail('inputs', `${where}.zoneId 出现未知区域 ${zoneId}`)
+    if (ratedZones.has(zoneId)) fail('inputs', `${where}.zoneId 重复覆盖区域 ${zoneId}`)
+    ratedZones.add(zoneId)
+    expectString(rate.zoneName, `${where}.zoneName`)
+    expectString(rate.code, `${where}.code`)
+    expectString(rate.note, `${where}.note`)
 
-    const grades = expectArray(rate.grades, `${where}.grades`)
-    if (grades.length === 0) fail('inputs', `${where}.grades 不能为空`)
-    const gradeKeys = new Set()
+    const tiers = expectArray(rate.tiers, `${where}.tiers`)
+    if (tiers.length === 0) fail('inputs', `${where}.tiers 不能为空`)
     let total = 0
-    let includedKeys = []
-    grades.forEach((grade, gradeIndex) => {
-      const gwhere = `${where}.grades[${gradeIndex}]`
-      expectObject(grade, gwhere)
-      expectString(grade.key, `${gwhere}.key`)
-      expectString(grade.label, `${gwhere}.label`)
-      const percent = expectNumber(grade.percent, `${gwhere}.percent`)
+    const seenStateIds = []
+    const extraTiers = []
+    tiers.forEach((tier, tierIndex) => {
+      const twhere = `${where}.tiers[${tierIndex}]`
+      expectObject(tier, twhere)
+      expectString(tier.label, `${twhere}.label`)
+      const percent = expectNumber(tier.percent, `${twhere}.percent`)
       if (percent < 0 || percent > 100) {
-        fail('inputs', `${gwhere}.percent 必须位于 0–100，实际 ${percent}`)
+        fail('inputs', `${twhere}.percent 必须位于 0–100，实际 ${percent}`)
       }
-      expectBoolean(grade.included, `${gwhere}.included`)
-      if (gradeKeys.has(grade.key)) fail('inputs', `${where}.grades 里 key ${grade.key} 重复`)
-      gradeKeys.add(grade.key)
-      if (grade.included) includedKeys.push(grade.key)
-      if (!grade.included) expectString(grade.note, `${gwhere}.note`)
+      expectBoolean(tier.included, `${twhere}.included`)
       total += percent
-    })
-    if (total !== 100) fail('inputs', `${where}.grades 概率合计必须是 100，实际 ${total}`)
-    if (includedKeys.join(',') !== 'normal,rich,bounty') {
-      fail('inputs', `${where}.grades 本期收录档位必须是 normal / rich / bounty，实际 ${includedKeys.join(',')}`)
-    }
-    if (zones.includes('h84')) {
-      const fourth = grades.find((grade) => grade.key === 'fourth')
-      if (!fourth) fail('inputs', `${where} 的 H84 条目必须包含第 4 级说明`)
-      if (fourth.included !== false || fourth.percent !== 2) {
-        fail('inputs', `${where} 的 H84 第 4 级必须为 2% 且 included:false`)
+      if ('stateId' in tier) {
+        const stateId = expectString(tier.stateId, `${twhere}.stateId`)
+        if (!STATE_KEYS.includes(stateId)) {
+          fail('inputs', `${twhere}.stateId 必须是 normal / rich / bounty，实际 ${stateId}`)
+        }
+        if (seenStateIds.includes(stateId)) {
+          fail('inputs', `${where}.tiers 里 stateId ${stateId} 重复`)
+        }
+        if (tier.included !== true) {
+          fail('inputs', `${twhere}.stateId ${stateId} 必须 included:true`)
+        }
+        seenStateIds.push(stateId)
+      } else {
+        if (tier.included !== false) {
+          fail('inputs', `${twhere} 不含 stateId 时 included 必须为 false`)
+        }
+        extraTiers.push(tier)
       }
+    })
+    if (seenStateIds.join(',') !== STATE_KEYS.join(',')) {
+      fail(
+        'inputs',
+        `${where}.tiers 必须依次给出带 stateId 的 normal / rich / bounty，实际 ${seenStateIds.join(',')}`,
+      )
+    }
+    if (total !== 100) fail('inputs', `${where}.tiers 概率合计必须是 100，实际 ${total}`)
+    if (zoneId === 'h84') {
+      if (extraTiers.length !== 1) {
+        fail('inputs', `${where} 的 H84 条目必须恰有 1 个不含 stateId 的第 4 级档位，实际 ${extraTiers.length}`)
+      }
+      const fourth = extraTiers[0]
+      if (fourth.label !== '第 4 级' || fourth.percent !== 2 || fourth.included !== false) {
+        fail('inputs', `${where} 的 H84 第 4 级必须为 label:第 4 级、2% 且 included:false`)
+      }
+    } else if (extraTiers.length !== 0) {
+      fail('inputs', `${where} 只有 H84 可以有不含 stateId 的第 4 级档位`)
     }
   })
   for (const zone of ZONE_IDS) {
@@ -257,15 +276,17 @@ function validateSource(source) {
 
   const conflicts = expectArray(source.conflicts, 'conflicts')
   if (conflicts.length === 0) fail('inputs', 'conflicts 不能为空')
+  let hasH84Conflict = false
   conflicts.forEach((conflict, index) => {
     const where = `conflicts[${index}]`
     expectObject(conflict, where)
-    expectString(conflict.topic, `${where}.topic`)
-    expectString(conflict.resolution, `${where}.resolution`)
-    if (JSON.stringify(conflict).length < 40) {
-      fail('inputs', `${where} 缺少冲突细节`)
-    }
+    const zoneId = expectString(conflict.zoneId, `${where}.zoneId`)
+    if (!ZONE_IDS.includes(zoneId)) fail('inputs', `${where}.zoneId 出现未知区域 ${zoneId}`)
+    expectString(conflict.note, `${where}.note`)
+    if ('source' in conflict) expectString(conflict.source, `${where}.source`)
+    if (zoneId === 'h84') hasH84Conflict = true
   })
+  if (!hasH84Conflict) fail('inputs', 'conflicts 缺少 h84 的概率与保底冲突说明')
 
   const zones = expectArray(source.zones, 'zones')
   if (zones.length !== ZONE_IDS.length) {
@@ -300,6 +321,16 @@ function validateSource(source) {
       })
     }
   })
+  const sourceZonesById = new Map(zones.map((zone) => [zone.id, zone]))
+  for (const rate of rates) {
+    const zone = sourceZonesById.get(rate.zoneId)
+    if (zone && (rate.zoneName !== zone.name || rate.code !== zone.code)) {
+      fail(
+        'inputs',
+        `rates 中 ${rate.zoneId} 的 zoneName/code 必须与 zones 一致（期望 ${zone.name} / ${zone.code}）`,
+      )
+    }
+  }
 
   const overrides = expectObject(source.itemOverrides, 'itemOverrides')
   for (const [token, override] of Object.entries(overrides)) {

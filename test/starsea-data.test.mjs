@@ -259,49 +259,75 @@ test('states：只允许 normal / rich / bounty，机制写明已确认与未查
   assert.ok(!('fourth' in snapshot.states), 'H84 第 4 级不应进入状态键')
 })
 
-test('rates 与 conflicts：每区概率合计 100，H84 第 4 级未收录，冲突脚注存在', () => {
+test('rates 与 conflicts：按区域提供 zoneId/zoneName/code/tiers，H84 第 4 级未收录，冲突脚注存在', () => {
   const zoneIds = ['t31', 'h83', 'h84']
   assert.deepEqual(
-    snapshot.rates.flatMap((rate) => rate.zones).sort(),
+    snapshot.rates.map((rate) => rate.zoneId).sort(),
     [...zoneIds].sort(),
   )
 
-  const byZone = new Map()
+  const zoneById = new Map(snapshot.zones.map((zone) => [zone.id, zone]))
   for (const rate of snapshot.rates) {
-    assert.ok(rate.scope.trim().length > 0)
-    assert.ok(rate.pity.trim().length > 0, `${rate.id} 缺保底说明`)
-    for (const zone of rate.zones) {
-      assert.ok(!byZone.has(zone), `${zone} 的概率条目重复`)
-      byZone.set(zone, rate)
+    const zone = zoneById.get(rate.zoneId)
+    assert.ok(zone, `rates 的 zoneId ${rate.zoneId} 应能匹配 snapshot.zones`)
+    assert.equal(rate.zoneName, zone.name, `${rate.zoneId} 的 zoneName 应匹配区域名`)
+    assert.equal(rate.code, zone.code, `${rate.zoneId} 的 code 应匹配区域代码`)
+    assert.ok(rate.note.trim().length > 0, `${rate.zoneId} 缺保底与来源说明`)
+    assert.ok(Array.isArray(rate.tiers))
+
+    const total = rate.tiers.reduce((sum, tier) => sum + tier.percent, 0)
+    assert.equal(total, 100, `${rate.zoneId} 概率合计应为 100，实际 ${total}`)
+    for (const tier of rate.tiers) {
+      assert.ok(tier.label.trim().length > 0)
+      assert.equal(typeof tier.included, 'boolean')
+      assert.ok(tier.percent >= 0 && tier.percent <= 100)
     }
-    const total = rate.grades.reduce((sum, grade) => sum + grade.percent, 0)
-    assert.equal(total, 100, `${rate.id} 概率合计应为 100，实际 ${total}`)
-    for (const grade of rate.grades) {
-      assert.ok(grade.label.trim().length > 0)
-      assert.equal(typeof grade.included, 'boolean')
-      assert.ok(grade.percent >= 0 && grade.percent <= 100)
-    }
+    const stateIds = rate.tiers.filter((tier) => 'stateId' in tier).map((tier) => tier.stateId)
+    assert.deepEqual(stateIds, ['normal', 'rich', 'bounty'], `${rate.zoneId} 只有前三档带 stateId`)
+    assert.deepEqual(
+      rate.tiers.filter((tier) => tier.included).map((tier) => tier.stateId),
+      ['normal', 'rich', 'bounty'],
+    )
   }
 
   for (const zone of ['t31', 'h83']) {
-    const rate = byZone.get(zone)
-    assert.deepEqual(rate.grades.map((grade) => grade.percent), [55, 35, 10])
-    assert.match(rate.pity, /7 次/)
-    assert.ok(rate.grades.every((grade) => grade.included))
+    const rate = snapshot.rates.find((entry) => entry.zoneId === zone)
+    assert.deepEqual(
+      rate.tiers.map((tier) => [tier.stateId, tier.percent, tier.included]),
+      [
+        ['normal', 55, true],
+        ['rich', 35, true],
+        ['bounty', 10, true],
+      ],
+    )
+    assert.match(rate.note, /丰饶/)
+    assert.match(rate.note, /7 次/)
   }
 
-  const h84 = byZone.get('h84')
-  assert.deepEqual(h84.grades.map((grade) => grade.percent), [55, 35, 8, 2])
-  const fourth = h84.grades.find((grade) => grade.key === 'fourth')
+  const h84 = snapshot.rates.find((entry) => entry.zoneId === 'h84')
+  assert.deepEqual(h84.tiers.map((tier) => tier.percent), [55, 35, 8, 2])
+  const fourth = h84.tiers.find((tier) => tier.label === '第 4 级')
   assert.ok(fourth, 'H84 缺第 4 级概率条目')
+  assert.equal(fourth.percent, 2)
   assert.equal(fourth.included, false)
-  assert.match(fourth.note, /未收录/)
-  assert.match(fourth.note, /21 次/)
-  assert.ok(h84.grades.filter((grade) => grade.key !== 'fourth').every((grade) => grade.included))
+  assert.equal('stateId' in fourth, false, '第 4 级不应成为状态')
+  for (const fragment of ['未收录', '21 次', '7 次', '木木']) {
+    assert.ok(h84.note.includes(fragment), `H84 note 缺「${fragment}」`)
+  }
+  assert.ok(!('fourth' in snapshot.states), 'H84 第 4 级不应进入 states')
+
+  assert.ok(snapshot.conflicts.length > 0)
+  for (const conflict of snapshot.conflicts) {
+    assert.ok(zoneIds.includes(conflict.zoneId), `conflicts 的 zoneId 异常：${conflict.zoneId}`)
+    assert.ok(conflict.note.trim().length > 0, 'conflict note 不能为空')
+    if ('source' in conflict) assert.ok(conflict.source.trim().length > 0)
+  }
+  const h84Conflicts = snapshot.conflicts.filter((conflict) => conflict.zoneId === 'h84')
+  assert.ok(h84Conflicts.length > 0, 'H84 应有冲突脚注')
+  assert.ok(h84Conflicts.some((conflict) => conflict.source === 'GamesDB'), 'H84 冲突应注明 GamesDB 来源')
 
   const conflictText = JSON.stringify(snapshot.conflicts)
-  assert.ok(snapshot.conflicts.length > 0)
-  for (const fragment of ['H84', 'GamesDB', '55', '35', '10', '木木', '7 次', '第 3 级', '游戏内为准']) {
+  for (const fragment of ['h84', 'GamesDB', '55', '35', '10', '木木', '7 次', '第 3 级', '游戏内为准']) {
     assert.ok(conflictText.includes(fragment), `conflicts 缺「${fragment}」`)
   }
 })
