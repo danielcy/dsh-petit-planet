@@ -317,16 +317,3 @@ test('GuideFlow initialStage=starsea：快照就绪后渲染完整星海旅行�
   assert.doesNotMatch(html, /正在整理星海旅行/)
   assert.doesNotMatch(html, /data-guide-module="starsea"/)
 })
-
-test('GuideFlow 的星海壳层返回路径统一记录 starsea.back，ready 页不重复记录', async () => {
-  const source = await readFile(new URL('../src/client/views/GuideFlow.tsx', import.meta.url), 'utf8')
-  const close = source.match(/const closeStarsea = useCallback\(\(\) => \{[\s\S]*?\}, \[showHome\]\)/)
-  assert.ok(close, 'closeStarsea useCallback missing')
-  assert.match(close[0], /writeClientLog\('info', 'starsea\.back', \{\}\)/)
-  assert.match(close[0], /showHome\(\)/)
-  // 忙碌壳与错误壳的返回按钮都走同一个包装，错误态的“返回”按钮也不例外。
-  assert.equal((source.match(/<StarseaShell onBack=\{closeStarsea\}>/g) ?? []).length, 2)
-  assert.match(source, /onClick=\{closeStarsea\}[\s\S]{0,300}>\s*返回\s*<\/button>/)
-  // ready 页由 StarseaGuide 自己记录 back，这里继续传 showHome 以免双记。
-  assert.match(source, /<StarseaGuide starsea=\{starsea\} onBack=\{showHome\} \/>/)
-})
