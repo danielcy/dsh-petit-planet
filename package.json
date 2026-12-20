@@ -25,7 +25,9 @@
   },
   "scripts": {
     "build": "node build.mjs",
+    "build:workshop": "node plugins/dsh-petit-workshop/build.mjs",
     "test": "node --test test/*.test.mjs",
+    "test:workshop": "node --test plugins/dsh-petit-workshop/test/*.test.mjs test/workshop-*.test.mjs",
     "catalog": "node tools/build-catalog.mjs",
     "build:recipes": "node tools/build-recipes.mjs",
     "build:flowers": "node tools/build-flowers.mjs",
