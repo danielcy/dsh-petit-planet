@@ -164,14 +164,12 @@ export function createWorkshopTools({ bridge, log = hostLog }) {
         })
         return result
       } catch (error) {
-        const code = errorCodeOf(error)
         log.warn('tool.workshop.guide', {
           sessionId,
           section,
           outcome: 'error',
           chars: 0,
         })
-        void code
         return errorResult(error)
       }
     },

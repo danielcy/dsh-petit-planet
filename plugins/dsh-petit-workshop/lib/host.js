@@ -18,6 +18,7 @@ var CLIENT_POLL_MAX_WAIT_MS = 25e3;
 var PAGE_POLL_MAX_WAIT_MS = 1e4;
 var MAX_MAP_BYTES = 32 * 1024 * 1024;
 var MAX_JSON_BODY_BYTES = 1024 * 1024;
+var MAX_TOKEN_RECORDS = 512;
 var PAGE_CSP = [
   "default-src 'self'",
   "script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval' blob:",
@@ -75,12 +76,42 @@ function logMode() {
 function isLogEnabled() {
   return logMode() === "verbose";
 }
+var SENSITIVE_KEYS = /* @__PURE__ */ new Set([
+  "token",
+  "tokens",
+  "secret",
+  "password",
+  "passwd",
+  "authorization",
+  "cookie",
+  "credential",
+  "credentials",
+  "code",
+  "script",
+  "sourceCode",
+  "url",
+  "document",
+  "map"
+]);
+function sanitizeText(text) {
+  return text.replace(
+    /\b(token|secret|password|authorization|cookie)=([^\s&]+)/gi,
+    (_match, key) => `${key}=[redacted]`
+  );
+}
+function sanitizeValue(key, value) {
+  if (SENSITIVE_KEYS.has(key)) return "[redacted]";
+  if (value === void 0) return value;
+  let text = typeof value === "object" ? JSON.stringify(value) : String(value);
+  if (key === "path" || key === "pathname") text = text.split(/[?#]/, 1)[0];
+  return sanitizeText(text);
+}
 function emit(level, event, fields) {
   if (!isLogEnabled()) return;
   const parts = [PREFIX, `event=${event}`];
   for (const [key, value] of Object.entries(fields ?? {})) {
     if (value === void 0) continue;
-    const text = typeof value === "object" ? JSON.stringify(value) : String(value);
+    const text = sanitizeValue(key, value);
     parts.push(`${key}=${text.replace(/\s+/g, " ")}`);
   }
   const line = parts.join(" ");
@@ -157,6 +188,21 @@ function createWorkshopBridge({
       waiter.timer = null;
     }
   }
+  function detachWaiterAbort(waiter) {
+    if (waiter?.signal && waiter.onAbort) {
+      waiter.signal.removeEventListener("abort", waiter.onAbort);
+    }
+    if (waiter) waiter.onAbort = null;
+  }
+  function resolveWaiter(map, sessionId, waiter, value) {
+    if (waiter.done) return false;
+    waiter.done = true;
+    removeWaiter(map, sessionId, waiter);
+    clearWaiterTimer(waiter);
+    detachWaiterAbort(waiter);
+    waiter.resolve(value);
+    return true;
+  }
   function clientState(sessionId) {
     return {
       pageConnected: !!lease && lease.sessionId === sessionId,
@@ -185,11 +231,14 @@ function createWorkshopBridge({
   function wakeClientWaiters(sessionId) {
     const set = clientWaiters.get(sessionId);
     if (!set) return;
-    clientWaiters.delete(sessionId);
     for (const waiter of [...set]) {
-      clearWaiterTimer(waiter);
+      if (waiter.done) {
+        removeWaiter(clientWaiters, sessionId, waiter);
+        detachWaiterAbort(waiter);
+        continue;
+      }
       const request = takePendingClientRequest(sessionId);
-      waiter.resolve({ request, state: clientState(sessionId) });
+      resolveWaiter(clientWaiters, sessionId, waiter, { request, state: clientState(sessionId) });
     }
   }
   function wakeAllClientWaiters() {
@@ -229,14 +278,13 @@ function createWorkshopBridge({
     lease = null;
     const record = tokenRecords.get(token);
     if (record) {
-      record.state = reason === "client" ? "invalid" : reason === "lease_timeout" ? "stale" : "replaced";
+      record.state = reason === "client" || reason === "session_end" ? "invalid" : reason === "lease_timeout" ? "stale" : "replaced";
     }
     const waiters = pageWaiters.get(sessionId);
     if (waiters) {
       pageWaiters.delete(sessionId);
       for (const waiter of [...waiters]) {
-        clearWaiterTimer(waiter);
-        waiter.resolve({ status: 401, body: { error: "lease_lost" } });
+        resolveWaiter(pageWaiters, sessionId, waiter, { status: 401, body: { error: "lease_lost" } });
       }
     }
     let pendingCallFailed = false;
@@ -246,10 +294,11 @@ function createWorkshopBridge({
       call.settled = true;
       if (call.timer) clearTimeout(call.timer);
       inFlight.delete(sessionId);
-      log2.info("bridge.ensure.failed", { sessionId, stage: "call", errorCode: "page_closed" });
+      log2.warn("bridge.ensure.failed", { sessionId, stage: "call", errorCode: "page_closed" });
       call.reject(new BridgeError("page_closed", MESSAGES.pageClosed));
     }
-    log2.info("bridge.page.disconnect", { sessionId, reason, pendingCallFailed });
+    const disconnectLog = reason === "client" ? log2.info : log2.warn;
+    disconnectLog("bridge.page.disconnect", { sessionId, reason, pendingCallFailed });
     log2.info("bridge.lease.released", { sessionId, reason });
     wakeAllClientWaiters();
     return pendingCallFailed;
@@ -259,8 +308,10 @@ function createWorkshopBridge({
     if (!set) return;
     connectWaiters.delete(sessionId);
     for (const waiter of [...set]) {
+      waiter.done = true;
       clearWaiterTimer(waiter);
-      log2.info("bridge.ensure.failed", { sessionId, stage, errorCode });
+      detachWaiterAbort(waiter);
+      log2.warn("bridge.ensure.failed", { sessionId, stage, errorCode });
       waiter.reject(new BridgeError(code, message));
     }
   }
@@ -269,7 +320,9 @@ function createWorkshopBridge({
     if (!set) return;
     connectWaiters.delete(sessionId);
     for (const waiter of [...set]) {
+      waiter.done = true;
       clearWaiterTimer(waiter);
+      detachWaiterAbort(waiter);
       waiter.resolve();
     }
   }
@@ -283,12 +336,50 @@ function createWorkshopBridge({
     const token = makeToken();
     tokenRecords.set(token, { sessionId, state: "issued" });
     currentTokens.set(sessionId, token);
+    pruneTokens();
     return token;
   }
+  function pruneTokens() {
+    if (tokenRecords.size <= MAX_TOKEN_RECORDS) return;
+    const protectedToken = lease?.token;
+    for (const [token, record] of tokenRecords) {
+      if (tokenRecords.size <= MAX_TOKEN_RECORDS) break;
+      if (token === protectedToken || record.state === "active") continue;
+      tokenRecords.delete(token);
+      if (currentTokens.get(record.sessionId) === token) currentTokens.delete(record.sessionId);
+    }
+  }
   function issueEntry(sessionId) {
-    if (lease && lease.sessionId === sessionId) releaseLease("replaced");
     const token = issueToken(sessionId);
     return { url: pageUrl(sessionId, token) };
+  }
+  function endSession(sessionId) {
+    if (closed || typeof sessionId !== "string" || sessionId === "") return;
+    for (const [token, record] of tokenRecords) {
+      if (record.sessionId === sessionId) record.state = "invalid";
+    }
+    currentTokens.delete(sessionId);
+    pendingClient.delete(sessionId);
+    const hadConnectWaiters = connectWaiters.has(sessionId);
+    failConnectWaiters(sessionId, {
+      code: "page_closed",
+      message: MESSAGES.pageClosed,
+      stage: "connect",
+      errorCode: "session_end"
+    });
+    if (lease && lease.sessionId === sessionId) {
+      releaseLease("session_end");
+    } else if (!hadConnectWaiters) {
+      const call = inFlight.get(sessionId);
+      if (call && !call.settled) {
+        call.settled = true;
+        if (call.timer) clearTimeout(call.timer);
+        inFlight.delete(sessionId);
+        log2.warn("bridge.ensure.failed", { sessionId, stage: "call", errorCode: "page_closed" });
+        call.reject(new BridgeError("page_closed", MESSAGES.pageClosed));
+      }
+    }
+    wakeClientWaiters(sessionId);
   }
   function pageAuth(session, token) {
     if (typeof session !== "string" || session === "" || typeof token !== "string" || token === "") {
@@ -312,6 +403,7 @@ function createWorkshopBridge({
   }
   function deliverCall(call) {
     call.delivered = true;
+    touchLease();
     const fields = { sessionId: call.sessionId, callId: call.id, kind: call.kind };
     if (call.kind === "run_script") fields.codeLength = call.codeLength;
     else fields.section = call.section;
@@ -321,12 +413,17 @@ function createWorkshopBridge({
   function deliverPendingCall(call) {
     if (!call || call.settled || call.delivered) return;
     const set = pageWaiters.get(call.sessionId);
-    if (!set || set.size === 0) return;
-    const waiter = set.values().next().value;
-    set.delete(waiter);
-    if (set.size === 0) pageWaiters.delete(call.sessionId);
-    clearWaiterTimer(waiter);
-    waiter.resolve(deliverCall(call));
+    if (!set) return;
+    for (const waiter of [...set]) {
+      if (waiter.done) {
+        removeWaiter(pageWaiters, call.sessionId, waiter);
+        detachWaiterAbort(waiter);
+        continue;
+      }
+      const response = deliverCall(call);
+      resolveWaiter(pageWaiters, call.sessionId, waiter, response);
+      return;
+    }
   }
   function rejectConnect(sessionId, reason, extra = {}) {
     log2.info("bridge.page.connect", {
@@ -335,7 +432,7 @@ function createWorkshopBridge({
       protocol: extra.protocol,
       accepted: false
     });
-    log2.info("bridge.page.connect.rejected", { sessionId: sessionId ?? "", reason });
+    log2.warn("bridge.page.connect.rejected", { sessionId: sessionId ?? "", reason });
     if (reason === "version_mismatch") {
       failConnectWaiters(sessionId, {
         code: "version_mismatch",
@@ -417,21 +514,43 @@ function createWorkshopBridge({
       }
     };
   }
-  async function pagePoll(session, token, waitMs) {
+  async function pagePoll(session, token, waitMs, signal) {
     const auth = pageAuth(session, token);
     if (!auth.ok) return { status: 401, body: { error: auth.error } };
+    if (signal?.aborted) return { aborted: true, status: 200, body: { call: null } };
     const call = inFlight.get(session);
     if (call && !call.delivered && !call.settled) return deliverCall(call);
     const wait = clampWait(waitMs, pagePollMaxWaitMs);
     if (wait <= 0) return { status: 200, body: { call: null } };
     return new Promise((resolve2) => {
-      const waiter = { sessionId: session, token, resolve: resolve2, timer: null, done: false };
+      const waiter = {
+        sessionId: session,
+        token,
+        resolve: resolve2,
+        timer: null,
+        done: false,
+        aborted: false,
+        signal,
+        onAbort: null
+      };
+      waiter.onAbort = () => {
+        waiter.aborted = true;
+        resolveWaiter(pageWaiters, session, waiter, {
+          aborted: true,
+          status: 200,
+          body: { call: null }
+        });
+      };
       addWaiter(pageWaiters, session, waiter);
+      if (signal) {
+        if (signal.aborted) {
+          waiter.onAbort();
+          return;
+        }
+        signal.addEventListener("abort", waiter.onAbort, { once: true });
+      }
       waiter.timer = setTimeout(() => {
-        if (waiter.done) return;
-        waiter.done = true;
-        removeWaiter(pageWaiters, session, waiter);
-        resolve2({ status: 200, body: { call: null } });
+        resolveWaiter(pageWaiters, session, waiter, { status: 200, body: { call: null } });
       }, wait);
     });
   }
@@ -453,7 +572,8 @@ function createWorkshopBridge({
     if (inFlight.get(call.sessionId) === call) inFlight.delete(call.sessionId);
     const resultText = typeof result === "string" ? result : result === void 0 || result === null ? "" : String(result);
     const errorText = error === void 0 || error === null ? "" : String(error);
-    log2.info("bridge.call.completed", {
+    const completedLog = ok ? log2.info : log2.warn;
+    completedLog("bridge.call.completed", {
       sessionId: call.sessionId,
       callId: call.id,
       ok,
@@ -482,26 +602,52 @@ function createWorkshopBridge({
     releaseLease("client");
     return { status: 200, body: { ok: true } };
   }
-  function clientPoll(sessionId, waitMs) {
+  function clientPoll(sessionId, waitMs, signal) {
     if (closed) return Promise.resolve({ request: null, state: clientState(sessionId) });
+    if (signal?.aborted) {
+      return Promise.resolve({ request: null, state: clientState(sessionId), aborted: true });
+    }
     const request = takePendingClientRequest(sessionId);
     if (request) return Promise.resolve({ request, state: clientState(sessionId) });
     const wait = clampWait(waitMs, clientPollMaxWaitMs);
     if (wait <= 0) return Promise.resolve({ request: null, state: clientState(sessionId) });
     return new Promise((resolve2) => {
-      const waiter = { sessionId, resolve: resolve2, timer: null, done: false };
+      const waiter = {
+        sessionId,
+        resolve: resolve2,
+        timer: null,
+        done: false,
+        aborted: false,
+        signal,
+        onAbort: null
+      };
+      waiter.onAbort = () => {
+        waiter.aborted = true;
+        resolveWaiter(clientWaiters, sessionId, waiter, {
+          request: null,
+          state: clientState(sessionId),
+          aborted: true
+        });
+      };
       addWaiter(clientWaiters, sessionId, waiter);
+      if (signal) {
+        if (signal.aborted) {
+          waiter.onAbort();
+          return;
+        }
+        signal.addEventListener("abort", waiter.onAbort, { once: true });
+      }
       waiter.timer = setTimeout(() => {
-        if (waiter.done) return;
-        waiter.done = true;
-        removeWaiter(clientWaiters, sessionId, waiter);
-        resolve2({ request: null, state: clientState(sessionId) });
+        resolveWaiter(clientWaiters, sessionId, waiter, {
+          request: null,
+          state: clientState(sessionId)
+        });
       }, wait);
     });
   }
   async function ensureOpen(sessionId) {
     if (lease && lease.sessionId !== sessionId) {
-      log2.info("bridge.ensure.failed", { sessionId, stage: "occupied", errorCode: "occupied" });
+      log2.warn("bridge.ensure.failed", { sessionId, stage: "occupied", errorCode: "occupied" });
       throw new BridgeError("occupied", MESSAGES.occupied);
     }
     if (lease && lease.sessionId === sessionId) {
@@ -523,7 +669,7 @@ function createWorkshopBridge({
         if (record && record.state === "issued") record.state = "invalid";
         if (currentTokens.get(sessionId) === token) currentTokens.delete(sessionId);
         clearPendingOpen(sessionId, token);
-        log2.info("bridge.ensure.failed", { sessionId, stage: "connect", errorCode: "connect_timeout" });
+        log2.warn("bridge.ensure.failed", { sessionId, stage: "connect", errorCode: "connect_timeout" });
         reject(new BridgeError("connect_timeout", MESSAGES.notReady));
       }, connectTimeoutMs);
     });
@@ -534,12 +680,12 @@ function createWorkshopBridge({
       if (call.settled) return;
       call.settled = true;
       if (inFlight.get(call.sessionId) === call) inFlight.delete(call.sessionId);
-      log2.info("bridge.call.timed_out", {
+      log2.warn("bridge.call.timed_out", {
         sessionId: call.sessionId,
         callId: call.id,
         timeoutMs: callTimeoutMs
       });
-      log2.info("bridge.ensure.failed", {
+      log2.warn("bridge.ensure.failed", {
         sessionId: call.sessionId,
         stage: "call",
         errorCode: "call_timeout"
@@ -557,8 +703,8 @@ function createWorkshopBridge({
     log2.info("bridge.tool.call.start", startFields);
     const existing = inFlight.get(sessionId);
     if (existing) {
-      log2.info("bridge.call.rejected_busy", { sessionId, inFlightCallId: existing.id });
-      log2.info("bridge.ensure.failed", { sessionId, stage: "busy", errorCode: "busy" });
+      log2.warn("bridge.call.rejected_busy", { sessionId, inFlightCallId: existing.id });
+      log2.warn("bridge.ensure.failed", { sessionId, stage: "busy", errorCode: "busy" });
       throw new BridgeError("busy", MESSAGES.busy);
     }
     let resolveCall;
@@ -593,7 +739,7 @@ function createWorkshopBridge({
     if (!lease || lease.sessionId !== sessionId) {
       call.settled = true;
       if (inFlight.get(sessionId) === call) inFlight.delete(sessionId);
-      log2.info("bridge.ensure.failed", { sessionId, stage: "call", errorCode: "page_closed" });
+      log2.warn("bridge.ensure.failed", { sessionId, stage: "call", errorCode: "page_closed" });
       wakeAllClientWaiters();
       throw new BridgeError("page_closed", MESSAGES.pageClosed);
     }
@@ -623,7 +769,9 @@ function createWorkshopBridge({
     for (const map of [pageWaiters, clientWaiters, connectWaiters]) {
       for (const set of map.values()) {
         for (const waiter of set) {
+          waiter.done = true;
           clearWaiterTimer(waiter);
+          detachWaiterAbort(waiter);
           if (map === pageWaiters) waiter.resolve({ status: 401, body: { error: "lease_lost" } });
           else if (map === clientWaiters) waiter.resolve({ request: null, state: clientState(waiter.sessionId) });
           else waiter.reject(new BridgeError("page_closed", MESSAGES.pageClosed));
@@ -645,8 +793,10 @@ function createWorkshopBridge({
     ensureOpen,
     runScript,
     guide,
+    endSession,
     isConnected: (sessionId) => !!lease && lease.sessionId === sessionId,
     getLease: () => lease ? { session: lease.sessionId, expiresAt: lease.expiresAt } : null,
+    tokenCount: () => tokenRecords.size,
     close
   };
 }
@@ -702,7 +852,9 @@ function createWorkshopMapStore({ dir, maxBytes = MAX_MAP_BYTES, log: log2 = log
     return { document: parsed.document, revision: parsed.revision, bytes: raw.length };
   }
   function logLoad(fields) {
-    log2.info("map.load", fields);
+    if (fields.outcome === "corrupt") log2.warn("map.load", fields);
+    else if (fields.outcome === "read_failed") log2.error("map.load", fields);
+    else log2.info("map.load", fields);
   }
   async function load() {
     try {
@@ -714,18 +866,14 @@ function createWorkshopMapStore({ dir, maxBytes = MAX_MAP_BYTES, log: log2 = log
       logLoad({ outcome: "ok", revision: current.revision, bytes: current.bytes });
       return { document: current.document, revision: current.revision };
     } catch (error) {
-      if (error instanceof WorkshopMapError && error.code === "corrupt") {
-        logLoad({ outcome: "corrupt", revision: 0, bytes: 0 });
-      } else if (error instanceof WorkshopMapError && error.code === "read_failed") {
-        logLoad({ outcome: "read_failed", revision: 0, bytes: 0 });
-      } else {
-        logLoad({ outcome: "read_failed", revision: 0, bytes: 0 });
-      }
+      const outcome = error instanceof WorkshopMapError && error.code === "corrupt" ? "corrupt" : "read_failed";
+      logLoad({ outcome, revision: 0, bytes: 0 });
       throw error;
     }
   }
   function reject(reason, expectedRevision, currentRevision) {
-    log2.warn("map.save.rejected", { reason, expectedRevision, currentRevision });
+    const write = reason === "write_failed" ? log2.error : log2.warn;
+    write("map.save.rejected", { reason, expectedRevision, currentRevision });
     if (reason === "conflict") {
       return new WorkshopMapError("conflict", "\u5730\u56FE\u7248\u672C\u51B2\u7A81", { currentRevision: currentRevision ?? 0 });
     }
@@ -754,9 +902,8 @@ function createWorkshopMapStore({ dir, maxBytes = MAX_MAP_BYTES, log: log2 = log
       let current;
       try {
         current = await readMap();
-      } catch (error) {
-        const currentRevision2 = error instanceof WorkshopMapError && error.code === "read_failed" ? null : null;
-        throw reject("write_failed", expectedRevision, currentRevision2);
+      } catch {
+        throw reject("write_failed", expectedRevision, null);
       }
       const currentRevision = current.missing ? 0 : current.revision;
       if (expectedRevision !== currentRevision) {
@@ -902,9 +1049,15 @@ function createStaticAssets({ assetsDir, log: log2 = log }) {
       fail(404, NOT_FOUND_TEXT);
       return;
     }
+    let baseReal;
+    try {
+      baseReal = await realpath(base);
+    } catch {
+      fail(503, MESSAGES.missingAssets);
+      return;
+    }
     let bytes;
     try {
-      const baseReal = await realpath(base);
       const targetReal = await realpath(target);
       if (targetReal !== baseReal && !targetReal.startsWith(baseReal + sep)) {
         fail(404, NOT_FOUND_TEXT);
@@ -946,12 +1099,17 @@ function readJson(req, limit, invalidStatus = 400) {
     let size = 0;
     let done = false;
     const chunks = [];
-    const finish = (result) => {
+    function finish(result) {
       if (done) return;
       done = true;
+      req.off("data", onData);
+      req.off("end", onEnd);
+      req.off("error", onError);
+      req.off("aborted", onAborted);
+      req.off("close", onClose);
       resolve2(result);
-    };
-    req.on("data", (chunk) => {
+    }
+    function onData(chunk) {
       if (done) return;
       size += chunk.length;
       if (size > limit) {
@@ -960,8 +1118,8 @@ function readJson(req, limit, invalidStatus = 400) {
         return;
       }
       chunks.push(chunk);
-    });
-    req.on("end", () => {
+    }
+    function onEnd() {
       if (done) return;
       const text = Buffer.concat(chunks).toString("utf8");
       if (text.trim() === "") {
@@ -978,9 +1136,54 @@ function readJson(req, limit, invalidStatus = 400) {
       } catch {
         finish({ ok: false, status: invalidStatus, error: "invalid" });
       }
-    });
-    req.on("error", () => finish({ ok: false, status: 400, error: "invalid" }));
+    }
+    function onError() {
+      finish({ ok: false, status: 400, error: "invalid" });
+    }
+    function onAborted() {
+      finish({ ok: false, status: 400, error: "invalid", aborted: true });
+    }
+    function onClose() {
+      if (!req.complete) onAborted();
+    }
+    req.on("data", onData);
+    req.on("end", onEnd);
+    req.on("error", onError);
+    req.on("aborted", onAborted);
+    req.on("close", onClose);
   });
+}
+function pollWithAbort(req, res, run) {
+  const controller = new AbortController();
+  const abort = () => {
+    if (!controller.signal.aborted) controller.abort();
+  };
+  const onClose = () => {
+    if (!res.writableEnded) abort();
+  };
+  req.on("aborted", abort);
+  res.on("close", onClose);
+  const cleanup = () => {
+    req.off("aborted", abort);
+    res.off("close", onClose);
+  };
+  return Promise.resolve().then(() => run(controller.signal)).then(
+    (result) => {
+      cleanup();
+      if (result?.aborted || controller.signal.aborted || res.destroyed || res.writableEnded) {
+        return;
+      }
+      if (result && typeof result.status === "number" && "body" in result) {
+        sendJson(res, result.status, result.body);
+      } else {
+        sendJson(res, 200, result);
+      }
+    },
+    (error) => {
+      cleanup();
+      throw error;
+    }
+  );
 }
 function sessionOf(value) {
   return typeof value === "string" ? value.trim() : "";
@@ -991,9 +1194,11 @@ function sendBridgeResult(res, result) {
 function createWorkshopRoutes({ bridge, mapStore, assetsDir, log: log2 = log }) {
   const staticAssets = createStaticAssets({ assetsDir, log: log2 });
   return async function handler(req, res) {
+    let safePath = "";
     try {
       const url = new URL(req.url ?? "/", "http://localhost");
       const pathname = url.pathname;
+      safePath = pathname;
       if (!pathname.startsWith(ROUTE_PREFIX)) {
         sendJson(res, 404, { error: "not_found" });
         return;
@@ -1019,34 +1224,50 @@ function createWorkshopRoutes({ bridge, mapStore, assetsDir, log: log2 = log }) 
         if (method !== "GET") return sendJson(res, 405, { error: "method_not_allowed" });
         const session = sessionOf(url.searchParams.get("session"));
         if (!session) return sendJson(res, 400, { error: "missing_session" });
-        const result = await bridge.clientPoll(session, url.searchParams.get("wait") ?? void 0);
-        return sendJson(res, 200, result);
+        return pollWithAbort(
+          req,
+          res,
+          (signal) => bridge.clientPoll(session, url.searchParams.get("wait") ?? void 0, signal)
+        );
       }
       if (sub === "/api/page/connect") {
         if (method !== "POST") return sendJson(res, 405, { error: "method_not_allowed" });
         const parsed = await readJson(req, MAX_JSON_BODY_BYTES);
-        if (!parsed.ok) return sendJson(res, parsed.status, { error: parsed.error });
+        if (!parsed.ok) {
+          if (parsed.aborted) return;
+          return sendJson(res, parsed.status, { error: parsed.error });
+        }
         return sendBridgeResult(res, bridge.pageConnect(parsed.value));
       }
       if (sub === "/api/page/poll") {
         if (method !== "GET") return sendJson(res, 405, { error: "method_not_allowed" });
-        const result = await bridge.pagePoll(
-          url.searchParams.get("session") ?? "",
-          url.searchParams.get("token") ?? "",
-          url.searchParams.get("wait") ?? void 0
+        return pollWithAbort(
+          req,
+          res,
+          (signal) => bridge.pagePoll(
+            url.searchParams.get("session") ?? "",
+            url.searchParams.get("token") ?? "",
+            url.searchParams.get("wait") ?? void 0,
+            signal
+          )
         );
-        return sendBridgeResult(res, result);
       }
       if (sub === "/api/page/result") {
         if (method !== "POST") return sendJson(res, 405, { error: "method_not_allowed" });
         const parsed = await readJson(req, MAX_MAP_BODY_BYTES);
-        if (!parsed.ok) return sendJson(res, parsed.status, { error: parsed.error });
+        if (!parsed.ok) {
+          if (parsed.aborted) return;
+          return sendJson(res, parsed.status, { error: parsed.error });
+        }
         return sendBridgeResult(res, bridge.pageResult(parsed.value));
       }
       if (sub === "/api/page/disconnect") {
         if (method !== "POST") return sendJson(res, 405, { error: "method_not_allowed" });
         const parsed = await readJson(req, MAX_JSON_BODY_BYTES);
-        if (!parsed.ok) return sendJson(res, parsed.status, { error: parsed.error });
+        if (!parsed.ok) {
+          if (parsed.aborted) return;
+          return sendJson(res, parsed.status, { error: parsed.error });
+        }
         return sendBridgeResult(res, bridge.pageDisconnect(parsed.value));
       }
       if (sub === "/api/page/map") {
@@ -1071,6 +1292,7 @@ function createWorkshopRoutes({ bridge, mapStore, assetsDir, log: log2 = log }) 
         }
         const parsed = await readJson(req, MAX_MAP_BODY_BYTES, 422);
         if (!parsed.ok) {
+          if (parsed.aborted) return;
           if (parsed.status === 413) {
             log2.warn("map.save.rejected", {
               reason: "too_large",
@@ -1103,10 +1325,10 @@ function createWorkshopRoutes({ bridge, mapStore, assetsDir, log: log2 = log }) 
       return sendJson(res, 404, { error: "not_found" });
     } catch (error) {
       log2.error("routes.error", {
-        path: req.url ?? "",
+        path: safePath,
         message: error instanceof Error ? error.message : String(error)
       });
-      if (!res.headersSent) sendJson(res, 500, { error: "internal" });
+      if (!res.headersSent && !res.destroyed && !res.writableEnded) sendJson(res, 500, { error: "internal" });
       else if (!res.writableEnded) res.end();
     }
   };
@@ -1247,14 +1469,12 @@ function createWorkshopTools({ bridge, log: log2 = log }) {
         });
         return result;
       } catch (error) {
-        const code = errorCodeOf(error);
         log2.warn("tool.workshop.guide", {
           sessionId,
           section,
           outcome: "error",
           chars: 0
         });
-        void code;
         return errorResult(error);
       }
     }
@@ -1288,6 +1508,12 @@ function registerWorkshopTools(ctx, { bridge, log: log2 = log }) {
 // plugins/dsh-petit-workshop/src/host/index.js
 var name = PLUGIN_ID;
 var inject = ["webServer", "tools"];
+function registerSessionDisposed(ctx, bridge) {
+  return ctx.on("session/disposed", (session) => {
+    const sessionId = typeof session?.id === "string" ? session.id : "";
+    if (sessionId !== "") bridge.endSession(sessionId);
+  });
+}
 function resolveStoreDir(env = process.env) {
   const configured = typeof env.DSH_HOME === "string" ? env.DSH_HOME.trim() : "";
   const home = configured !== "" ? configured : join2(homedir(), ".dsh");
@@ -1308,10 +1534,15 @@ function apply(ctx) {
     "petit-workshop: routes"
   );
   ctx.effect(() => registerWorkshopTools(ctx, { bridge }), "petit-workshop: tools");
+  ctx.effect(
+    () => registerSessionDisposed(ctx, bridge),
+    "petit-workshop: session disposed"
+  );
 }
 export {
   apply,
   inject,
   name,
+  registerSessionDisposed,
   resolveStoreDir
 };

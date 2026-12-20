@@ -60,12 +60,45 @@ export function isLogEnabled() {
   return logMode() === 'verbose'
 }
 
+const SENSITIVE_KEYS = new Set([
+  'token',
+  'tokens',
+  'secret',
+  'password',
+  'passwd',
+  'authorization',
+  'cookie',
+  'credential',
+  'credentials',
+  'code',
+  'script',
+  'sourceCode',
+  'url',
+  'document',
+  'map',
+])
+
+function sanitizeText(text) {
+  return text.replace(
+    /\b(token|secret|password|authorization|cookie)=([^\s&]+)/gi,
+    (_match, key) => `${key}=[redacted]`,
+  )
+}
+
+function sanitizeValue(key, value) {
+  if (SENSITIVE_KEYS.has(key)) return '[redacted]'
+  if (value === undefined) return value
+  let text = typeof value === 'object' ? JSON.stringify(value) : String(value)
+  if (key === 'path' || key === 'pathname') text = text.split(/[?#]/, 1)[0]
+  return sanitizeText(text)
+}
+
 function emit(level, event, fields) {
   if (!isLogEnabled()) return
   const parts = [PREFIX, `event=${event}`]
   for (const [key, value] of Object.entries(fields ?? {})) {
     if (value === undefined) continue
-    const text = typeof value === 'object' ? JSON.stringify(value) : String(value)
+    const text = sanitizeValue(key, value)
     parts.push(`${key}=${text.replace(/\s+/g, ' ')}`)
   }
   const line = parts.join(' ')

@@ -2,7 +2,10 @@
 // 运行：node --test test/tools.test.mjs
 
 import assert from 'node:assert/strict'
+import { readFile, readdir } from 'node:fs/promises'
+import { join } from 'node:path'
 import test from 'node:test'
+import { fileURLToPath } from 'node:url'
 
 import { BridgeError } from '../src/host/bridge.js'
 import { GUIDE_SECTIONS, MESSAGES, RUN_SCRIPT_TOOL, GUIDE_TOOL } from '../src/host/constants.js'
@@ -240,5 +243,21 @@ test('默认静默：未开启日志时工具调用不向控制台输出', async
       else process.env[key] = value
     }
     configureLogMode(null)
+  }
+})
+
+test('插件源码不依赖 @deepseek-ai/dsh-tools', async () => {
+  const root = fileURLToPath(new URL('../', import.meta.url))
+  const files = ['package.json', 'build.mjs', 'index.js', 'cordis.patch.yml']
+  for (const name of await readdir(join(root, 'src', 'host'))) {
+    files.push(join('src', 'host', name))
+  }
+  for (const file of files) {
+    const text = await readFile(join(root, file), 'utf8')
+    assert.equal(
+      text.includes('@deepseek-ai/dsh-tools'),
+      false,
+      `${file} 不应引用 @deepseek-ai/dsh-tools`,
+    )
   }
 })

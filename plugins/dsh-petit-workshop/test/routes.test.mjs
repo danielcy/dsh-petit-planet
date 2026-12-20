@@ -50,9 +50,9 @@ async function startServer(t, options = {}) {
     log: collector.log,
     leaseTtlMs: 2_000,
     connectTimeoutMs: 300,
-    callTimeoutMs: 500,
-    clientPollMaxWaitMs: 100,
-    pagePollMaxWaitMs: 100,
+    callTimeoutMs: options.callTimeoutMs ?? 500,
+    clientPollMaxWaitMs: options.clientPollMaxWaitMs ?? 100,
+    pagePollMaxWaitMs: options.pagePollMaxWaitMs ?? 100,
   })
   const routes = createWorkshopRoutes({ bridge, mapStore, assetsDir, log: collector.log })
   const server = createServer(routes)
@@ -121,6 +121,9 @@ test('静态资源：缺失目录 503 文本，缺失文件与路径穿越 404�
   const gone = await fetch(`${missing.base}/petit-workshop/`)
   assert.equal(gone.status, 503)
   assert.equal(await gone.text(), '工坊页面资源未安装')
+  const goneAsset = await fetch(`${missing.base}/petit-workshop/assets/app-abc12345.js`)
+  assert.equal(goneAsset.status, 503)
+  assert.equal(await goneAsset.text(), '工坊页面资源未安装')
   const missingLog = missing.collector.named('routes.static.serve').at(-1)
   assert.equal(missingLog.fields.status, 503)
   assert.equal(missingLog.fields.source, 'missing')
@@ -412,4 +415,109 @@ test('静态路由日志记录 missing 事件，默认静默时不产生日志',
   assert.equal(event.fields.path, '/petit-workshop/assets/absent.js')
   assert.equal(event.fields.status, 404)
   assert.equal(typeof event.fields.bytes, 'number')
+})
+
+test('成功与失败请求的日志都不泄露页面令牌或 URL 查询串', async (t) => {
+  const { base, collector } = await startServer(t)
+  const { token } = await connectPage(base, 's1')
+  await fetch(`${base}/petit-workshop/?session=s1&token=${token}`)
+  await fetch(`${base}/petit-workshop/api/page/poll?session=s1&token=${token}&wait=0`)
+  await fetch(`${base}/petit-workshop/api/page/map?session=s1&token=${token}`)
+  await fetch(`${base}/petit-workshop/assets/absent.js?token=${token}`)
+  await fetch(`${base}/petit-workshop/api/page/disconnect`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ session: 's1', token }),
+  })
+  const serialized = JSON.stringify(collector.events)
+  assert.equal(serialized.includes(token), false)
+  assert.doesNotMatch(serialized, /[?&]token=/)
+  assert.ok(
+    collector.named('routes.static.serve').every((item) => !item.fields.path.includes('?')),
+  )
+
+  const errorCollector = createCollector()
+  const secret = 'SECRET-TOKEN-VALUE'
+  const routes = createWorkshopRoutes({
+    bridge: {
+      issueEntry() {
+        throw new Error('boom')
+      },
+    },
+    mapStore: {},
+    assetsDir: join(tmpdir(), 'petit-workshop-no-assets'),
+    log: errorCollector.log,
+  })
+  const server = createServer(routes)
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  t.after(() => new Promise((resolve) => server.close(resolve)))
+  const errorBase = `http://127.0.0.1:${server.address().port}`
+  const failed = await fetch(
+    `${errorBase}/petit-workshop/api/client/entry?session=s1&token=${secret}`,
+  )
+  assert.equal(failed.status, 500)
+  const errors = errorCollector.named('routes.error')
+  assert.equal(errors.length, 1)
+  assert.equal(errors[0].fields.path, '/petit-workshop/api/client/entry')
+  const errorSerialized = JSON.stringify(errorCollector.events)
+  assert.equal(errorSerialized.includes(secret), false)
+  assert.doesNotMatch(errorSerialized, /[?&](token|session)=/)
+})
+
+test('客户端长轮询断开后清理等待者，后续 open 不丢失', async (t) => {
+  const { base, bridge } = await startServer(t, { clientPollMaxWaitMs: 900 })
+  const ac = new AbortController()
+  const aborted = fetch(
+    `${base}/petit-workshop/api/client/poll?session=s1&wait=900`,
+    { signal: ac.signal },
+  ).catch(() => null)
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  ac.abort()
+  await aborted
+  await new Promise((resolve) => setTimeout(resolve, 50))
+
+  const call = bridge.runScript('s1', 'return 1')
+  call.catch(() => {})
+  const poll = await fetch(`${base}/petit-workshop/api/client/poll?session=s1&wait=200`)
+  const body = await json(poll)
+  assert.equal(body.request?.type, 'open')
+  assert.equal(body.request?.sessionId, 's1')
+  bridge.endSession('s1')
+  await assert.rejects(call, (error) => error.code === 'page_closed')
+})
+
+test('页面长轮询断开后不会把调用投递到已关闭响应', async (t) => {
+  const { base, bridge } = await startServer(t, {
+    pagePollMaxWaitMs: 900,
+    callTimeoutMs: 2_000,
+  })
+  const { token } = await connectPage(base, 's1')
+  const ac = new AbortController()
+  const aborted = fetch(
+    `${base}/petit-workshop/api/page/poll?session=s1&token=${token}&wait=900`,
+    { signal: ac.signal },
+  ).catch(() => null)
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  ac.abort()
+  await aborted
+  await new Promise((resolve) => setTimeout(resolve, 50))
+
+  const call = bridge.runScript('s1', 'return 5')
+  call.catch(() => {})
+  await new Promise((resolve) => setTimeout(resolve, 30))
+  const poll = await fetch(
+    `${base}/petit-workshop/api/page/poll?session=s1&token=${token}&wait=200`,
+  )
+  const { call: delivered } = await json(poll)
+  assert.equal(delivered?.kind, 'run_script')
+  assert.equal(delivered?.code, 'return 5')
+  const result = await fetch(`${base}/petit-workshop/api/page/result`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      session: 's1', token, callId: delivered.id, ok: true, result: 'done',
+    }),
+  })
+  assert.equal(result.status, 200)
+  assert.equal(await call, 'done')
 })

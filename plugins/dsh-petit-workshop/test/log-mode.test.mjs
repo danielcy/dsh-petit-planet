@@ -73,3 +73,14 @@ test('configureLogMode 可在运行时覆盖并恢复环境解析', () => {
     else process.env.PETIT_WORKSHOP_LOG = previous
   }
 })
+
+test('日志字段脱敏：令牌、脚本源码、URL 查询串不会出现在输出中', () => {
+  const out = runInChild(
+    { PETIT_WORKSHOP_LOG: '1' },
+    "log.info('demo', { token: 'SECRET_TOKEN', code: 'return SECRET_CODE', path: '/petit-workshop/?token=SECRET_TOKEN&x=1', url: '/petit-workshop/?session=s1&token=SECRET_TOKEN' })",
+  )
+  assert.doesNotMatch(out, /SECRET_TOKEN|SECRET_CODE/)
+  assert.match(out, /token=\[redacted\]/)
+  assert.match(out, /code=\[redacted\]/)
+  assert.match(out, /path=\/petit-workshop\/ url=\[redacted\]/)
+})

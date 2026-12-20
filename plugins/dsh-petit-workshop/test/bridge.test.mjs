@@ -520,3 +520,152 @@ test('页面 poll 支持长轮询：调用入队时立即返回', async (t) => {
   bridge.pageResult({ session: 's1', token, callId: polled.body.call.id, ok: true, result: 'y' })
   assert.equal(await call, 'y')
 })
+
+test('页面长轮询中止：已关闭的 waiter 被清理，不会吞掉后续调用', async (t) => {
+  const { bridge, collector } = await setup(t, { pagePollMaxWaitMs: 500, callTimeoutMs: 500 })
+  const token = await connectFresh(bridge, collector, 's1')
+  const ac = new AbortController()
+  const dead = bridge.pagePoll('s1', token, 500, ac.signal)
+  await flush()
+  ac.abort()
+  assert.equal((await dead).aborted, true)
+
+  const call = bridge.runScript('s1', 'return 9')
+  call.catch(() => {})
+  await flush()
+  assert.equal(eventsNamed(collector, 'bridge.call.delivered').length, 0)
+  const live = await bridge.pagePoll('s1', token, 100)
+  assert.equal(live.status, 200)
+  assert.equal(live.body.call?.kind, 'run_script')
+  assert.equal(live.body.call?.code, 'return 9')
+  bridge.pageResult({
+    session: 's1', token, callId: live.body.call.id, ok: true, result: 'done',
+  })
+  assert.equal(await call, 'done')
+})
+
+test('客户端长轮询中止：open 请求保留给后续轮询', async (t) => {
+  const { bridge } = await setup(t, { clientPollMaxWaitMs: 500, connectTimeoutMs: 300 })
+  const ac = new AbortController()
+  const dead = bridge.clientPoll('s9', 500, ac.signal)
+  await flush()
+  ac.abort()
+  assert.equal((await dead).aborted, true)
+
+  const pending = bridge.runScript('s9', 'return 1')
+  pending.catch(() => {})
+  await flush()
+  const live = await bridge.clientPoll('s9', 100)
+  assert.equal(live.request?.type, 'open')
+  assert.equal(live.request?.sessionId, 's9')
+  bridge.endSession('s9')
+  await assert.rejects(pending, (error) => error.code === 'page_closed')
+})
+
+test('调用投递会刷新租约心跳', async (t) => {
+  const { bridge, collector } = await setup(t, {
+    leaseTtlMs: 400,
+    pagePollMaxWaitMs: 350,
+    callTimeoutMs: 500,
+  })
+  const token = await connectFresh(bridge, collector, 's1')
+  const waiting = bridge.pagePoll('s1', token, 350)
+  const afterPollStart = bridge.getLease().expiresAt
+  await new Promise((resolve) => setTimeout(resolve, 120))
+  const call = bridge.runScript('s1', 'return 1')
+  call.catch(() => {})
+  const polled = await waiting
+  assert.equal(polled.body.call?.kind, 'run_script')
+  assert.ok(bridge.getLease().expiresAt > afterPollStart)
+  bridge.pageResult({
+    session: 's1', token, callId: polled.body.call.id, ok: true, result: 'ok',
+  })
+  assert.equal(await call, 'ok')
+})
+
+test('client/entry 对已连接会话不释放租约、不打断在途调用', async (t) => {
+  const { bridge, collector } = await setup(t, { callTimeoutMs: 500 })
+  const token = await connectFresh(bridge, collector, 's1')
+  const call = bridge.runScript('s1', 'return 1')
+  call.catch(() => {})
+  await flush()
+
+  const entry = bridge.issueEntry('s1')
+  const nextToken = new URL(entry.url, 'http://x').searchParams.get('token')
+  assert.notEqual(nextToken, token)
+  assert.equal(bridge.getLease()?.session, 's1')
+  assert.equal(bridge.pageAuth('s1', token).ok, true)
+  assert.equal(eventsNamed(collector, 'bridge.ensure.failed').length, 0)
+
+  const polled = await bridge.pagePoll('s1', token, 100)
+  assert.equal(polled.body.call?.kind, 'run_script')
+  bridge.pageResult({
+    session: 's1', token, callId: polled.body.call.id, ok: true, result: 'still-ok',
+  })
+  assert.equal(await call, 'still-ok')
+})
+
+test('令牌记录有上限，清理旧记录后最新令牌仍可连接', async (t) => {
+  const { bridge, collector } = await setup(t)
+  const ownerToken = await connectFresh(bridge, collector, 'owner')
+  let lastUrl = ''
+  for (let index = 0; index < 700; index += 1) {
+    lastUrl = bridge.issueEntry(`s-${index}`).url
+  }
+  assert.ok(bridge.tokenCount() <= 512)
+  assert.equal(bridge.pageAuth('owner', ownerToken).ok, true)
+  const token = new URL(lastUrl, 'http://x').searchParams.get('token')
+  const connected = bridge.pageConnect({
+    session: 's-699', token, pageVersion: '0.1.0', protocol: 1,
+  })
+  assert.equal(connected.status, 409)
+  assert.equal(connected.body.error, 'busy')
+  bridge.pageDisconnect({ session: 'owner', token: ownerToken })
+  const connectedAgain = bridge.pageConnect({
+    session: 's-699', token, pageVersion: '0.1.0', protocol: 1,
+  })
+  assert.equal(connectedAgain.status, 200)
+})
+
+test('endSession 使令牌失效、释放租约、失败在途调用并清理请求', async (t) => {
+  const { bridge, collector } = await setup(t, { clientPollMaxWaitMs: 200, callTimeoutMs: 500 })
+  const token = await connectFresh(bridge, collector, 's1')
+  const call = bridge.runScript('s1', 'return 1')
+  call.catch(() => {})
+  await flush()
+
+  const waiter = bridge.clientPoll('s2', 200)
+  await flush()
+  bridge.endSession('s2')
+  assert.equal((await waiter).request, null)
+
+  bridge.endSession('s1')
+  await assert.rejects(call, (error) => {
+    assert.equal(error.code, 'page_closed')
+    assert.equal(error.message, MESSAGES.pageClosed)
+    return true
+  })
+  assert.equal(bridge.getLease(), null)
+  assert.equal(bridge.pageAuth('s1', token).ok, false)
+  assert.equal(bridge.pageAuth('s1', token).error, 'bad_token')
+  const cleared = await bridge.clientPoll('s1', 0)
+  assert.equal(cleared.request, null)
+  assert.equal(cleared.state.pageConnected, false)
+  assert.equal(cleared.state.busy, false)
+  assert.ok(eventsNamed(collector, 'bridge.lease.released').some((item) =>
+    item.fields.sessionId === 's1' && item.fields.reason === 'session_end'))
+
+  // 未连接会话的等待连接与 open 请求也会随会话结束清理。
+  const pending = bridge.runScript('s3', 'return 2')
+  pending.catch(() => {})
+  await flush()
+  bridge.endSession('s3')
+  await assert.rejects(pending, (error) => error.code === 'page_closed')
+  assert.equal((await bridge.clientPoll('s3', 0)).request, null)
+  const fresh = bridge.issueEntry('s3')
+  const freshToken = new URL(fresh.url, 'http://x').searchParams.get('token')
+  assert.equal(
+    bridge.pageConnect({ session: 's3', token: freshToken, pageVersion: '0.1.0', protocol: 1 }).status,
+    200,
+  )
+})

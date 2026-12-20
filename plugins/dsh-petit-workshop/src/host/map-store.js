@@ -79,7 +79,9 @@ export function createWorkshopMapStore({ dir, maxBytes = MAX_MAP_BYTES, log = ho
 
   /** @param {Record<string, any>} fields */
   function logLoad(fields) {
-    log.info('map.load', fields)
+    if (fields.outcome === 'corrupt') log.warn('map.load', fields)
+    else if (fields.outcome === 'read_failed') log.error('map.load', fields)
+    else log.info('map.load', fields)
   }
 
   /**
@@ -96,20 +98,17 @@ export function createWorkshopMapStore({ dir, maxBytes = MAX_MAP_BYTES, log = ho
       logLoad({ outcome: 'ok', revision: current.revision, bytes: current.bytes })
       return { document: current.document, revision: current.revision }
     } catch (error) {
-      if (error instanceof WorkshopMapError && error.code === 'corrupt') {
-        logLoad({ outcome: 'corrupt', revision: 0, bytes: 0 })
-      } else if (error instanceof WorkshopMapError && error.code === 'read_failed') {
-        logLoad({ outcome: 'read_failed', revision: 0, bytes: 0 })
-      } else {
-        logLoad({ outcome: 'read_failed', revision: 0, bytes: 0 })
-      }
+      const outcome =
+        error instanceof WorkshopMapError && error.code === 'corrupt' ? 'corrupt' : 'read_failed'
+      logLoad({ outcome, revision: 0, bytes: 0 })
       throw error
     }
   }
 
   /** @param {string} reason @param {unknown} expectedRevision @param {number | null} currentRevision */
   function reject(reason, expectedRevision, currentRevision) {
-    log.warn('map.save.rejected', { reason, expectedRevision, currentRevision })
+    const write = reason === 'write_failed' ? log.error : log.warn
+    write('map.save.rejected', { reason, expectedRevision, currentRevision })
     if (reason === 'conflict') {
       return new WorkshopMapError('conflict', '地图版本冲突', { currentRevision: currentRevision ?? 0 })
     }
@@ -145,10 +144,8 @@ export function createWorkshopMapStore({ dir, maxBytes = MAX_MAP_BYTES, log = ho
       let current
       try {
         current = await readMap()
-      } catch (error) {
-        const currentRevision =
-          error instanceof WorkshopMapError && error.code === 'read_failed' ? null : null
-        throw reject('write_failed', expectedRevision, currentRevision)
+      } catch {
+        throw reject('write_failed', expectedRevision, null)
       }
       const currentRevision = current.missing ? 0 : current.revision
       if (expectedRevision !== currentRevision) {

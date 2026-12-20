@@ -29,12 +29,17 @@ function readJson(req, limit, invalidStatus = 400) {
     let size = 0
     let done = false
     const chunks = []
-    const finish = (result) => {
+    function finish(result) {
       if (done) return
       done = true
+      req.off('data', onData)
+      req.off('end', onEnd)
+      req.off('error', onError)
+      req.off('aborted', onAborted)
+      req.off('close', onClose)
       resolve(result)
     }
-    req.on('data', (chunk) => {
+    function onData(chunk) {
       if (done) return
       size += chunk.length
       if (size > limit) {
@@ -43,8 +48,8 @@ function readJson(req, limit, invalidStatus = 400) {
         return
       }
       chunks.push(chunk)
-    })
-    req.on('end', () => {
+    }
+    function onEnd() {
       if (done) return
       const text = Buffer.concat(chunks).toString('utf8')
       if (text.trim() === '') {
@@ -61,9 +66,57 @@ function readJson(req, limit, invalidStatus = 400) {
       } catch {
         finish({ ok: false, status: invalidStatus, error: 'invalid' })
       }
-    })
-    req.on('error', () => finish({ ok: false, status: 400, error: 'invalid' }))
+    }
+    function onError() {
+      finish({ ok: false, status: 400, error: 'invalid' })
+    }
+    function onAborted() {
+      finish({ ok: false, status: 400, error: 'invalid', aborted: true })
+    }
+    function onClose() {
+      if (!req.complete) onAborted()
+    }
+    req.on('data', onData)
+    req.on('end', onEnd)
+    req.on('error', onError)
+    req.on('aborted', onAborted)
+    req.on('close', onClose)
   })
+}
+
+function pollWithAbort(req, res, run) {
+  const controller = new AbortController()
+  const abort = () => {
+    if (!controller.signal.aborted) controller.abort()
+  }
+  const onClose = () => {
+    if (!res.writableEnded) abort()
+  }
+  req.on('aborted', abort)
+  res.on('close', onClose)
+  const cleanup = () => {
+    req.off('aborted', abort)
+    res.off('close', onClose)
+  }
+  return Promise.resolve()
+    .then(() => run(controller.signal))
+    .then(
+      (result) => {
+        cleanup()
+        if (result?.aborted || controller.signal.aborted || res.destroyed || res.writableEnded) {
+          return
+        }
+        if (result && typeof result.status === 'number' && 'body' in result) {
+          sendJson(res, result.status, result.body)
+        } else {
+          sendJson(res, 200, result)
+        }
+      },
+      (error) => {
+        cleanup()
+        throw error
+      },
+    )
 }
 
 function sessionOf(value) {
@@ -86,9 +139,11 @@ export function createWorkshopRoutes({ bridge, mapStore, assetsDir, log = hostLo
   const staticAssets = createStaticAssets({ assetsDir, log })
 
   return async function handler(req, res) {
+    let safePath = ''
     try {
       const url = new URL(req.url ?? '/', 'http://localhost')
       const pathname = url.pathname
+      safePath = pathname
       if (!pathname.startsWith(ROUTE_PREFIX)) {
         sendJson(res, 404, { error: 'not_found' })
         return
@@ -119,38 +174,50 @@ export function createWorkshopRoutes({ bridge, mapStore, assetsDir, log = hostLo
         if (method !== 'GET') return sendJson(res, 405, { error: 'method_not_allowed' })
         const session = sessionOf(url.searchParams.get('session'))
         if (!session) return sendJson(res, 400, { error: 'missing_session' })
-        const result = await bridge.clientPoll(session, url.searchParams.get('wait') ?? undefined)
-        return sendJson(res, 200, result)
+        return pollWithAbort(req, res, (signal) =>
+          bridge.clientPoll(session, url.searchParams.get('wait') ?? undefined, signal),
+        )
       }
 
       if (sub === '/api/page/connect') {
         if (method !== 'POST') return sendJson(res, 405, { error: 'method_not_allowed' })
         const parsed = await readJson(req, MAX_JSON_BODY_BYTES)
-        if (!parsed.ok) return sendJson(res, parsed.status, { error: parsed.error })
+        if (!parsed.ok) {
+          if (parsed.aborted) return
+          return sendJson(res, parsed.status, { error: parsed.error })
+        }
         return sendBridgeResult(res, bridge.pageConnect(parsed.value))
       }
 
       if (sub === '/api/page/poll') {
         if (method !== 'GET') return sendJson(res, 405, { error: 'method_not_allowed' })
-        const result = await bridge.pagePoll(
-          url.searchParams.get('session') ?? '',
-          url.searchParams.get('token') ?? '',
-          url.searchParams.get('wait') ?? undefined,
+        return pollWithAbort(req, res, (signal) =>
+          bridge.pagePoll(
+            url.searchParams.get('session') ?? '',
+            url.searchParams.get('token') ?? '',
+            url.searchParams.get('wait') ?? undefined,
+            signal,
+          ),
         )
-        return sendBridgeResult(res, result)
       }
 
       if (sub === '/api/page/result') {
         if (method !== 'POST') return sendJson(res, 405, { error: 'method_not_allowed' })
         const parsed = await readJson(req, MAX_MAP_BODY_BYTES)
-        if (!parsed.ok) return sendJson(res, parsed.status, { error: parsed.error })
+        if (!parsed.ok) {
+          if (parsed.aborted) return
+          return sendJson(res, parsed.status, { error: parsed.error })
+        }
         return sendBridgeResult(res, bridge.pageResult(parsed.value))
       }
 
       if (sub === '/api/page/disconnect') {
         if (method !== 'POST') return sendJson(res, 405, { error: 'method_not_allowed' })
         const parsed = await readJson(req, MAX_JSON_BODY_BYTES)
-        if (!parsed.ok) return sendJson(res, parsed.status, { error: parsed.error })
+        if (!parsed.ok) {
+          if (parsed.aborted) return
+          return sendJson(res, parsed.status, { error: parsed.error })
+        }
         return sendBridgeResult(res, bridge.pageDisconnect(parsed.value))
       }
 
@@ -176,6 +243,7 @@ export function createWorkshopRoutes({ bridge, mapStore, assetsDir, log = hostLo
         }
         const parsed = await readJson(req, MAX_MAP_BODY_BYTES, 422)
         if (!parsed.ok) {
+          if (parsed.aborted) return
           if (parsed.status === 413) {
             log.warn('map.save.rejected', {
               reason: 'too_large',
@@ -209,10 +277,10 @@ export function createWorkshopRoutes({ bridge, mapStore, assetsDir, log = hostLo
       return sendJson(res, 404, { error: 'not_found' })
     } catch (error) {
       log.error('routes.error', {
-        path: req.url ?? '',
+        path: safePath,
         message: error instanceof Error ? error.message : String(error),
       })
-      if (!res.headersSent) sendJson(res, 500, { error: 'internal' })
+      if (!res.headersSent && !res.destroyed && !res.writableEnded) sendJson(res, 500, { error: 'internal' })
       else if (!res.writableEnded) res.end()
     }
   }

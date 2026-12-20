@@ -126,9 +126,16 @@ export function createStaticAssets({ assetsDir, log = hostLog }) {
       return
     }
 
+    let baseReal
+    try {
+      baseReal = await realpath(base)
+    } catch {
+      fail(503, MESSAGES.missingAssets)
+      return
+    }
+
     let bytes
     try {
-      const baseReal = await realpath(base)
       const targetReal = await realpath(target)
       if (targetReal !== baseReal && !targetReal.startsWith(baseReal + sep)) {
         fail(404, NOT_FOUND_TEXT)

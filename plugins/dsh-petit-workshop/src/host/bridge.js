@@ -12,6 +12,7 @@ import {
   CLIENT_POLL_MAX_WAIT_MS,
   CONNECT_TIMEOUT_MS,
   LEASE_TTL_MS,
+  MAX_TOKEN_RECORDS,
   MESSAGES,
   PAGE_POLL_MAX_WAIT_MS,
   PAGE_PROTOCOL,
@@ -110,6 +111,23 @@ export function createWorkshopBridge({
     }
   }
 
+  function detachWaiterAbort(waiter) {
+    if (waiter?.signal && waiter.onAbort) {
+      waiter.signal.removeEventListener('abort', waiter.onAbort)
+    }
+    if (waiter) waiter.onAbort = null
+  }
+
+  function resolveWaiter(map, sessionId, waiter, value) {
+    if (waiter.done) return false
+    waiter.done = true
+    removeWaiter(map, sessionId, waiter)
+    clearWaiterTimer(waiter)
+    detachWaiterAbort(waiter)
+    waiter.resolve(value)
+    return true
+  }
+
   function clientState(sessionId) {
     return {
       pageConnected: !!lease && lease.sessionId === sessionId,
@@ -140,11 +158,14 @@ export function createWorkshopBridge({
   function wakeClientWaiters(sessionId) {
     const set = clientWaiters.get(sessionId)
     if (!set) return
-    clientWaiters.delete(sessionId)
     for (const waiter of [...set]) {
-      clearWaiterTimer(waiter)
+      if (waiter.done) {
+        removeWaiter(clientWaiters, sessionId, waiter)
+        detachWaiterAbort(waiter)
+        continue
+      }
       const request = takePendingClientRequest(sessionId)
-      waiter.resolve({ request, state: clientState(sessionId) })
+      resolveWaiter(clientWaiters, sessionId, waiter, { request, state: clientState(sessionId) })
     }
   }
 
@@ -188,7 +209,7 @@ export function createWorkshopBridge({
   /**
    * Release the active lease (if any), invalidating its token and failing any
    * pending call with page_closed.
-   * @param {'client' | 'lease_timeout' | 'replaced'} reason
+   * @param {'client' | 'lease_timeout' | 'replaced' | 'session_end'} reason
    */
   function releaseLease(reason) {
     if (!lease) return false
@@ -197,7 +218,12 @@ export function createWorkshopBridge({
     lease = null
     const record = tokenRecords.get(token)
     if (record) {
-      record.state = reason === 'client' ? 'invalid' : reason === 'lease_timeout' ? 'stale' : 'replaced'
+      record.state =
+        reason === 'client' || reason === 'session_end'
+          ? 'invalid'
+          : reason === 'lease_timeout'
+            ? 'stale'
+            : 'replaced'
     }
 
     // Waiters on the old page's long poll can no longer be served.
@@ -205,8 +231,7 @@ export function createWorkshopBridge({
     if (waiters) {
       pageWaiters.delete(sessionId)
       for (const waiter of [...waiters]) {
-        clearWaiterTimer(waiter)
-        waiter.resolve({ status: 401, body: { error: 'lease_lost' } })
+        resolveWaiter(pageWaiters, sessionId, waiter, { status: 401, body: { error: 'lease_lost' } })
       }
     }
 
@@ -217,11 +242,12 @@ export function createWorkshopBridge({
       call.settled = true
       if (call.timer) clearTimeout(call.timer)
       inFlight.delete(sessionId)
-      log.info('bridge.ensure.failed', { sessionId, stage: 'call', errorCode: 'page_closed' })
+      log.warn('bridge.ensure.failed', { sessionId, stage: 'call', errorCode: 'page_closed' })
       call.reject(new BridgeError('page_closed', MESSAGES.pageClosed))
     }
 
-    log.info('bridge.page.disconnect', { sessionId, reason, pendingCallFailed })
+    const disconnectLog = reason === 'client' ? log.info : log.warn
+    disconnectLog('bridge.page.disconnect', { sessionId, reason, pendingCallFailed })
     log.info('bridge.lease.released', { sessionId, reason })
     wakeAllClientWaiters()
     return pendingCallFailed
@@ -234,8 +260,10 @@ export function createWorkshopBridge({
     if (!set) return
     connectWaiters.delete(sessionId)
     for (const waiter of [...set]) {
+      waiter.done = true
       clearWaiterTimer(waiter)
-      log.info('bridge.ensure.failed', { sessionId, stage, errorCode })
+      detachWaiterAbort(waiter)
+      log.warn('bridge.ensure.failed', { sessionId, stage, errorCode })
       waiter.reject(new BridgeError(code, message))
     }
   }
@@ -245,7 +273,9 @@ export function createWorkshopBridge({
     if (!set) return
     connectWaiters.delete(sessionId)
     for (const waiter of [...set]) {
+      waiter.done = true
       clearWaiterTimer(waiter)
+      detachWaiterAbort(waiter)
       waiter.resolve()
     }
   }
@@ -262,14 +292,57 @@ export function createWorkshopBridge({
     const token = makeToken()
     tokenRecords.set(token, { sessionId, state: 'issued' })
     currentTokens.set(sessionId, token)
+    pruneTokens()
     return token
+  }
+
+  function pruneTokens() {
+    if (tokenRecords.size <= MAX_TOKEN_RECORDS) return
+    const protectedToken = lease?.token
+    for (const [token, record] of tokenRecords) {
+      if (tokenRecords.size <= MAX_TOKEN_RECORDS) break
+      if (token === protectedToken || record.state === 'active') continue
+      tokenRecords.delete(token)
+      if (currentTokens.get(record.sessionId) === token) currentTokens.delete(record.sessionId)
+    }
   }
 
   /** Issue a fresh page token for a session, replacing any older token. */
   function issueEntry(sessionId) {
-    if (lease && lease.sessionId === sessionId) releaseLease('replaced')
     const token = issueToken(sessionId)
     return { url: pageUrl(sessionId, token) }
+  }
+
+  /** Drop all state owned by a disposed DSH session. */
+  function endSession(sessionId) {
+    if (closed || typeof sessionId !== 'string' || sessionId === '') return
+    for (const [token, record] of tokenRecords) {
+      if (record.sessionId === sessionId) record.state = 'invalid'
+    }
+    currentTokens.delete(sessionId)
+    pendingClient.delete(sessionId)
+
+    const hadConnectWaiters = connectWaiters.has(sessionId)
+    failConnectWaiters(sessionId, {
+      code: 'page_closed',
+      message: MESSAGES.pageClosed,
+      stage: 'connect',
+      errorCode: 'session_end',
+    })
+
+    if (lease && lease.sessionId === sessionId) {
+      releaseLease('session_end')
+    } else if (!hadConnectWaiters) {
+      const call = inFlight.get(sessionId)
+      if (call && !call.settled) {
+        call.settled = true
+        if (call.timer) clearTimeout(call.timer)
+        inFlight.delete(sessionId)
+        log.warn('bridge.ensure.failed', { sessionId, stage: 'call', errorCode: 'page_closed' })
+        call.reject(new BridgeError('page_closed', MESSAGES.pageClosed))
+      }
+    }
+    wakeClientWaiters(sessionId)
   }
 
   /** Validate a page-channel request and refresh the lease heartbeat. */
@@ -301,6 +374,7 @@ export function createWorkshopBridge({
 
   function deliverCall(call) {
     call.delivered = true
+    touchLease()
     const fields = { sessionId: call.sessionId, callId: call.id, kind: call.kind }
     if (call.kind === 'run_script') fields.codeLength = call.codeLength
     else fields.section = call.section
@@ -311,12 +385,17 @@ export function createWorkshopBridge({
   function deliverPendingCall(call) {
     if (!call || call.settled || call.delivered) return
     const set = pageWaiters.get(call.sessionId)
-    if (!set || set.size === 0) return
-    const waiter = set.values().next().value
-    set.delete(waiter)
-    if (set.size === 0) pageWaiters.delete(call.sessionId)
-    clearWaiterTimer(waiter)
-    waiter.resolve(deliverCall(call))
+    if (!set) return
+    for (const waiter of [...set]) {
+      if (waiter.done) {
+        removeWaiter(pageWaiters, call.sessionId, waiter)
+        detachWaiterAbort(waiter)
+        continue
+      }
+      const response = deliverCall(call)
+      resolveWaiter(pageWaiters, call.sessionId, waiter, response)
+      return
+    }
   }
 
   function rejectConnect(sessionId, reason, extra = {}) {
@@ -326,7 +405,7 @@ export function createWorkshopBridge({
       protocol: extra.protocol,
       accepted: false,
     })
-    log.info('bridge.page.connect.rejected', { sessionId: sessionId ?? '', reason })
+    log.warn('bridge.page.connect.rejected', { sessionId: sessionId ?? '', reason })
     if (reason === 'version_mismatch') {
       failConnectWaiters(sessionId, {
         code: 'version_mismatch',
@@ -429,9 +508,10 @@ export function createWorkshopBridge({
     }
   }
 
-  async function pagePoll(session, token, waitMs) {
+  async function pagePoll(session, token, waitMs, signal) {
     const auth = pageAuth(session, token)
     if (!auth.ok) return { status: 401, body: { error: auth.error } }
+    if (signal?.aborted) return { aborted: true, status: 200, body: { call: null } }
 
     const call = inFlight.get(session)
     if (call && !call.delivered && !call.settled) return deliverCall(call)
@@ -440,13 +520,34 @@ export function createWorkshopBridge({
     if (wait <= 0) return { status: 200, body: { call: null } }
 
     return new Promise((resolve) => {
-      const waiter = { sessionId: session, token, resolve, timer: null, done: false }
+      const waiter = {
+        sessionId: session,
+        token,
+        resolve,
+        timer: null,
+        done: false,
+        aborted: false,
+        signal,
+        onAbort: null,
+      }
+      waiter.onAbort = () => {
+        waiter.aborted = true
+        resolveWaiter(pageWaiters, session, waiter, {
+          aborted: true,
+          status: 200,
+          body: { call: null },
+        })
+      }
       addWaiter(pageWaiters, session, waiter)
+      if (signal) {
+        if (signal.aborted) {
+          waiter.onAbort()
+          return
+        }
+        signal.addEventListener('abort', waiter.onAbort, { once: true })
+      }
       waiter.timer = setTimeout(() => {
-        if (waiter.done) return
-        waiter.done = true
-        removeWaiter(pageWaiters, session, waiter)
-        resolve({ status: 200, body: { call: null } })
+        resolveWaiter(pageWaiters, session, waiter, { status: 200, body: { call: null } })
       }, wait)
     })
   }
@@ -474,7 +575,8 @@ export function createWorkshopBridge({
     const resultText =
       typeof result === 'string' ? result : result === undefined || result === null ? '' : String(result)
     const errorText = error === undefined || error === null ? '' : String(error)
-    log.info('bridge.call.completed', {
+    const completedLog = ok ? log.info : log.warn
+    completedLog('bridge.call.completed', {
       sessionId: call.sessionId,
       callId: call.id,
       ok,
@@ -509,8 +611,11 @@ export function createWorkshopBridge({
 
   // ---------------------------------------------------------------- client channel
 
-  function clientPoll(sessionId, waitMs) {
+  function clientPoll(sessionId, waitMs, signal) {
     if (closed) return Promise.resolve({ request: null, state: clientState(sessionId) })
+    if (signal?.aborted) {
+      return Promise.resolve({ request: null, state: clientState(sessionId), aborted: true })
+    }
     const request = takePendingClientRequest(sessionId)
     if (request) return Promise.resolve({ request, state: clientState(sessionId) })
 
@@ -518,13 +623,36 @@ export function createWorkshopBridge({
     if (wait <= 0) return Promise.resolve({ request: null, state: clientState(sessionId) })
 
     return new Promise((resolve) => {
-      const waiter = { sessionId, resolve, timer: null, done: false }
+      const waiter = {
+        sessionId,
+        resolve,
+        timer: null,
+        done: false,
+        aborted: false,
+        signal,
+        onAbort: null,
+      }
+      waiter.onAbort = () => {
+        waiter.aborted = true
+        resolveWaiter(clientWaiters, sessionId, waiter, {
+          request: null,
+          state: clientState(sessionId),
+          aborted: true,
+        })
+      }
       addWaiter(clientWaiters, sessionId, waiter)
+      if (signal) {
+        if (signal.aborted) {
+          waiter.onAbort()
+          return
+        }
+        signal.addEventListener('abort', waiter.onAbort, { once: true })
+      }
       waiter.timer = setTimeout(() => {
-        if (waiter.done) return
-        waiter.done = true
-        removeWaiter(clientWaiters, sessionId, waiter)
-        resolve({ request: null, state: clientState(sessionId) })
+        resolveWaiter(clientWaiters, sessionId, waiter, {
+          request: null,
+          state: clientState(sessionId),
+        })
       }, wait)
     })
   }
@@ -533,7 +661,7 @@ export function createWorkshopBridge({
 
   async function ensureOpen(sessionId) {
     if (lease && lease.sessionId !== sessionId) {
-      log.info('bridge.ensure.failed', { sessionId, stage: 'occupied', errorCode: 'occupied' })
+      log.warn('bridge.ensure.failed', { sessionId, stage: 'occupied', errorCode: 'occupied' })
       throw new BridgeError('occupied', MESSAGES.occupied)
     }
     if (lease && lease.sessionId === sessionId) {
@@ -557,7 +685,7 @@ export function createWorkshopBridge({
         if (record && record.state === 'issued') record.state = 'invalid'
         if (currentTokens.get(sessionId) === token) currentTokens.delete(sessionId)
         clearPendingOpen(sessionId, token)
-        log.info('bridge.ensure.failed', { sessionId, stage: 'connect', errorCode: 'connect_timeout' })
+        log.warn('bridge.ensure.failed', { sessionId, stage: 'connect', errorCode: 'connect_timeout' })
         reject(new BridgeError('connect_timeout', MESSAGES.notReady))
       }, connectTimeoutMs)
     })
@@ -570,12 +698,12 @@ export function createWorkshopBridge({
       if (call.settled) return
       call.settled = true
       if (inFlight.get(call.sessionId) === call) inFlight.delete(call.sessionId)
-      log.info('bridge.call.timed_out', {
+      log.warn('bridge.call.timed_out', {
         sessionId: call.sessionId,
         callId: call.id,
         timeoutMs: callTimeoutMs,
       })
-      log.info('bridge.ensure.failed', {
+      log.warn('bridge.ensure.failed', {
         sessionId: call.sessionId,
         stage: 'call',
         errorCode: 'call_timeout',
@@ -595,8 +723,8 @@ export function createWorkshopBridge({
 
     const existing = inFlight.get(sessionId)
     if (existing) {
-      log.info('bridge.call.rejected_busy', { sessionId, inFlightCallId: existing.id })
-      log.info('bridge.ensure.failed', { sessionId, stage: 'busy', errorCode: 'busy' })
+      log.warn('bridge.call.rejected_busy', { sessionId, inFlightCallId: existing.id })
+      log.warn('bridge.ensure.failed', { sessionId, stage: 'busy', errorCode: 'busy' })
       throw new BridgeError('busy', MESSAGES.busy)
     }
 
@@ -634,7 +762,7 @@ export function createWorkshopBridge({
     if (!lease || lease.sessionId !== sessionId) {
       call.settled = true
       if (inFlight.get(sessionId) === call) inFlight.delete(sessionId)
-      log.info('bridge.ensure.failed', { sessionId, stage: 'call', errorCode: 'page_closed' })
+      log.warn('bridge.ensure.failed', { sessionId, stage: 'call', errorCode: 'page_closed' })
       wakeAllClientWaiters()
       throw new BridgeError('page_closed', MESSAGES.pageClosed)
     }
@@ -668,7 +796,9 @@ export function createWorkshopBridge({
     for (const map of [pageWaiters, clientWaiters, connectWaiters]) {
       for (const set of map.values()) {
         for (const waiter of set) {
+          waiter.done = true
           clearWaiterTimer(waiter)
+          detachWaiterAbort(waiter)
           if (map === pageWaiters) waiter.resolve({ status: 401, body: { error: 'lease_lost' } })
           else if (map === clientWaiters) waiter.resolve({ request: null, state: clientState(waiter.sessionId) })
           else waiter.reject(new BridgeError('page_closed', MESSAGES.pageClosed))
@@ -691,8 +821,10 @@ export function createWorkshopBridge({
     ensureOpen,
     runScript,
     guide,
+    endSession,
     isConnected: (sessionId) => !!lease && lease.sessionId === sessionId,
     getLease: () => (lease ? { session: lease.sessionId, expiresAt: lease.expiresAt } : null),
+    tokenCount: () => tokenRecords.size,
     close,
   }
 }

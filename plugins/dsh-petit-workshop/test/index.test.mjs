@@ -7,7 +7,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 
-import { apply, inject, name, resolveStoreDir } from '../src/host/index.js'
+import {
+  apply,
+  inject,
+  name,
+  registerSessionDisposed,
+  resolveStoreDir,
+} from '../src/host/index.js'
 import { GUIDE_TOOL, RUN_SCRIPT_TOOL } from '../src/host/constants.js'
 
 test('apply 注册 /petit-workshop 前缀路由与两个工具，释放时调用 disposer', async (t) => {
@@ -27,8 +33,10 @@ test('apply 注册 /petit-workshop 前缀路由与两个工具，释放时调用
   const routes = []
   const tools = []
   const effects = []
+  const listeners = new Map()
   let routeDisposed = 0
   let toolDisposed = 0
+  let listenerDisposed = 0
   const ctx = {
     webServer: {
       register(options) {
@@ -49,6 +57,13 @@ test('apply 注册 /petit-workshop 前缀路由与两个工具，释放时调用
     effect(factory, label) {
       effects.push({ label, disposer: factory() })
     },
+    on(event, listener) {
+      listeners.set(event, listener)
+      return () => {
+        listenerDisposed += 1
+        listeners.delete(event)
+      }
+    },
   }
 
   apply(ctx)
@@ -56,6 +71,7 @@ test('apply 注册 /petit-workshop 前缀路由与两个工具，释放时调用
   assert.equal(routes[0].kind, 'prefix')
   assert.equal(routes[0].path, '/petit-workshop')
   assert.equal(typeof routes[0].handler, 'function')
+  assert.equal(typeof listeners.get('session/disposed'), 'function')
   assert.deepEqual(
     tools.map((tool) => tool.name),
     [RUN_SCRIPT_TOOL, GUIDE_TOOL],
@@ -70,10 +86,38 @@ test('apply 注册 /petit-workshop 前缀路由与两个工具，释放时调用
   }
   assert.equal(routeDisposed, 1)
   assert.equal(toolDisposed, 2)
+  assert.equal(listenerDisposed, 1)
+  assert.equal(listeners.size, 0)
 })
 
 test('DSH_HOME 为空或空白时回退到 ~/.dsh/petit_workshop', () => {
   assert.match(resolveStoreDir({}), /[/\\]\.dsh[/\\]petit_workshop$/)
   assert.match(resolveStoreDir({ DSH_HOME: '   ' }), /[/\\]\.dsh[/\\]petit_workshop$/)
   assert.equal(resolveStoreDir({ DSH_HOME: '/tmp/custom-dsh' }), join('/tmp/custom-dsh', 'petit_workshop'))
+})
+
+test('session/disposed 事件通过桥接结束会话，并随插件释放注销', () => {
+  const ended = []
+  const listeners = new Map()
+  let disposed = 0
+  const ctx = {
+    on(event, listener) {
+      listeners.set(event, listener)
+      return () => {
+        disposed += 1
+        listeners.delete(event)
+      }
+    },
+  }
+  const dispose = registerSessionDisposed(ctx, {
+    endSession(sessionId) {
+      ended.push(sessionId)
+    },
+  })
+  const listener = listeners.get('session/disposed')
+  listener({ id: 'session-1' })
+  listener({})
+  assert.deepEqual(ended, ['session-1'])
+  dispose()
+  assert.equal(disposed, 1)
 })

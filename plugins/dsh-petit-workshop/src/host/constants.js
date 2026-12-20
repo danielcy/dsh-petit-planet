@@ -12,6 +12,7 @@ export const CLIENT_POLL_MAX_WAIT_MS = 25_000
 export const PAGE_POLL_MAX_WAIT_MS = 10_000
 export const MAX_MAP_BYTES = 32 * 1024 * 1024
 export const MAX_JSON_BODY_BYTES = 1024 * 1024
+export const MAX_TOKEN_RECORDS = 512
 
 export const PAGE_CSP = [
   "default-src 'self'",

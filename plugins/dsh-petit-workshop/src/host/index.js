@@ -18,6 +18,19 @@ export const name = PLUGIN_ID
 export const inject = ['webServer', 'tools']
 
 /**
+ * End the session's workshop state when DSH disposes the session. Returns the
+ * `ctx.on` disposer so plugin teardown also removes the listener.
+ * @param {any} ctx
+ * @param {{ endSession: (sessionId: string) => void }} bridge
+ */
+export function registerSessionDisposed(ctx, bridge) {
+  return ctx.on('session/disposed', (session) => {
+    const sessionId = typeof session?.id === 'string' ? session.id : ''
+    if (sessionId !== '') bridge.endSession(sessionId)
+  })
+}
+
+/**
  * The map store lives under `$DSH_HOME/petit_workshop`, falling back to
  * `~/.dsh/petit_workshop` when DSH_HOME is unset or blank.
  * @param {Record<string, string | undefined>} [env]
@@ -52,4 +65,8 @@ export function apply(ctx) {
     'petit-workshop: routes',
   )
   ctx.effect(() => registerWorkshopTools(ctx, { bridge }), 'petit-workshop: tools')
+  ctx.effect(
+    () => registerSessionDisposed(ctx, bridge),
+    'petit-workshop: session disposed',
+  )
 }
