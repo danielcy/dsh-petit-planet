@@ -45,6 +45,7 @@ const {
   consumePendingWorkshopRequest,
   resetWorkshopState,
   setWorkshopPollState,
+  subscribeWorkshopState,
 } = mod
 
 after(() => {
@@ -155,7 +156,7 @@ function makePoller(overrides = {}) {
       return pollImpl(session, waitMs, options)
     },
     waitMs: 1234,
-    retryMs: 5000,
+    retryMs: 1000,
     noSessionMs: 777,
     timers: fakeTimers.timers,
     publish: overrides.publish ?? publishWorkshopRequest,
@@ -222,6 +223,29 @@ test('publishing with a mounted panel switches the tab immediately and preserves
   assert.equal(getWorkshopState().panelMounted, false)
   assert.equal(getWorkshopState().tab, 'archive')
   assert.equal(getWorkshopState().activeRequest, null)
+})
+
+test('identical poll state does not replace shared state or notify subscribers', () => {
+  resetWorkshopState()
+  let notifications = 0
+  const unsubscribe = subscribeWorkshopState(() => {
+    notifications += 1
+  })
+  try {
+    const initial = getWorkshopState()
+    setWorkshopPollState({ pageConnected: false, busy: false, occupiedByOther: false })
+    assert.equal(notifications, 0)
+    assert.equal(getWorkshopState(), initial)
+
+    setWorkshopPollState({ pageConnected: true, busy: false, occupiedByOther: false })
+    assert.equal(notifications, 1)
+    const changed = getWorkshopState()
+    setWorkshopPollState({ pageConnected: true, busy: false, occupiedByOther: false })
+    assert.equal(notifications, 1)
+    assert.equal(getWorkshopState(), changed)
+  } finally {
+    unsubscribe()
+  }
 })
 
 test('setWorkshopPollState logs notice transitions only when busy changes', () => {
@@ -361,7 +385,7 @@ test('poller waits without fetching when no session is active, then polls after 
   }
 })
 
-test('poller reports plugin_missing with backoff, logs poll errors, and recovers on success', async () => {
+test('poller reports plugin_missing with exponential backoff, logs poll errors with sessionId, caps delay, resets on success, and recovers', async () => {
   resetWorkshopState()
   const log = captureLog()
   const harness = makePoller({
@@ -386,29 +410,34 @@ test('poller reports plugin_missing with backoff, logs poll errors, and recovers
     assert.equal(getWorkshopState().pollError, false)
     const errors = events(log.lines, 'workshop.poll.error')
     assert.equal(errors.length, 1)
-    assert.match(errors[0], /status=404 reason=plugin_missing/)
-    assert.equal(harness.fakeTimers.delays.at(-1), 5000)
+    assert.match(errors[0], /sessionId=sess-1 status=404 reason=plugin_missing/)
+    assert.equal(harness.fakeTimers.delays.at(-1), 1000, 'first retry uses the base delay')
     assert.equal(harness.fakeTimers.count(), 1)
 
-    harness.fakeTimers.fireNext()
-    await flush()
-    assert.equal(harness.calls.length, 2)
-    harness.polls[1].resolve({
-      ok: false,
-      kind: 'error',
-      status: null,
-      reason: 'network',
-    })
-    await flush()
-    assert.equal(getWorkshopState().pollMissing, false)
-    assert.equal(getWorkshopState().pollError, true)
+    // Consecutive failures double the delay until the 30s cap is reached.
+    const expectedDelays = [2000, 4000, 8000, 16000, 30000, 30000]
+    for (let index = 0; index < expectedDelays.length; index += 1) {
+      harness.fakeTimers.fireNext()
+      await flush()
+      assert.equal(harness.calls.length, index + 2)
+      harness.polls[index + 1].resolve({
+        ok: false,
+        kind: 'error',
+        status: null,
+        reason: 'network',
+      })
+      await flush()
+      assert.equal(getWorkshopState().pollMissing, false)
+      assert.equal(getWorkshopState().pollError, true)
+      assert.equal(harness.fakeTimers.delays.at(-1), expectedDelays[index])
+    }
+    // Identical failures do not repeat the error log line.
     assert.equal(events(log.lines, 'workshop.poll.error').length, 2)
-    assert.match(events(log.lines, 'workshop.poll.error')[1], /status=null reason=network/)
-    assert.equal(harness.fakeTimers.delays.at(-1), 5000)
+    assert.match(events(log.lines, 'workshop.poll.error')[1], /sessionId=sess-1 status=null reason=network/)
 
     harness.fakeTimers.fireNext()
     await flush()
-    harness.polls[2].resolve({
+    harness.polls[7].resolve({
       ok: true,
       request: null,
       state: { pageConnected: true, busy: false, occupiedByOther: false },
@@ -416,7 +445,19 @@ test('poller reports plugin_missing with backoff, logs poll errors, and recovers
     await flush()
     assert.equal(getWorkshopState().pollMissing, false)
     assert.equal(getWorkshopState().pollError, false)
-    assert.equal(harness.fakeTimers.delays.at(-1), 0)
+    assert.equal(harness.fakeTimers.delays.at(-1), 0, 'success resumes the long poll')
+
+    // A failure after a success starts again at the base delay.
+    harness.fakeTimers.fireNext()
+    await flush()
+    harness.polls[8].resolve({
+      ok: false,
+      kind: 'error',
+      status: 500,
+      reason: 'server',
+    })
+    await flush()
+    assert.equal(harness.fakeTimers.delays.at(-1), 1000, 'backoff resets after success')
   } finally {
     harness.poller.stop()
     log.restore()
@@ -598,5 +639,81 @@ test('apply installs a client-level poller that uses uiSession current and openT
   } finally {
     globalThis.fetch = originalFetch
     log.restore()
+  }
+})
+
+test('apply falls back to the sessions list when uiSession and sidebar mounted are unavailable', async () => {
+  resetWorkshopState()
+  const effects = []
+  const opened = []
+  const fetchCalls = []
+  const originalFetch = globalThis.fetch
+  let activeId = 'sess-list'
+  const subscribers = new Set()
+  const list = {
+    getSnapshot: () => ({ activeId }),
+    subscribe(listener) {
+      subscribers.add(listener)
+      return () => subscribers.delete(listener)
+    },
+  }
+  globalThis.fetch = async (url, init) => {
+    fetchCalls.push({ url: String(url), init })
+    if (String(url).startsWith('/petit-workshop/api/client/poll')) {
+      return new Promise((resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => {
+          const error = new Error('aborted')
+          error.name = 'AbortError'
+          reject(error)
+        })
+      })
+    }
+    return new Response('{}', { status: 404 })
+  }
+  const ctx = {
+    effect(factory, label) {
+      effects.push({ label, dispose: factory() })
+      return () => {}
+    },
+    slots: {
+      inject(name, callback) {
+        callback({ register: () => () => {} })
+        return () => {}
+      },
+      register() {
+        return () => {}
+      },
+    },
+    sidebarRightTabs: { register: () => () => {} },
+    sidebarRight: {
+      openTab() {},
+      openTabIn(session, kind) {
+        opened.push({ session, kind })
+      },
+    },
+    get(name) {
+      if (name === 'sessions') return { list }
+      return undefined
+    },
+  }
+
+  try {
+    mod.apply(ctx)
+    const pollerEffect = effects.find((effect) => effect.label === 'petit-planet: workshop poller')
+    assert.ok(pollerEffect, 'poller effect is registered')
+    await flush(20)
+    assert.ok(fetchCalls.some((call) => call.url.startsWith('/petit-workshop/api/client/poll?session=sess-list')))
+
+    activeId = 'sess-list-2'
+    for (const listener of subscribers) listener()
+    await flush(10)
+    assert.ok(
+      fetchCalls.some((call) => call.url.startsWith('/petit-workshop/api/client/poll?session=sess-list-2')),
+      'session switch from sessions.list starts polling the new session',
+    )
+    pollerEffect.dispose()
+    await flush(10)
+  } finally {
+    globalThis.fetch = originalFetch
   }
 })

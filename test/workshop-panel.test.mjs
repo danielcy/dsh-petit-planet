@@ -79,6 +79,7 @@ const {
   setWorkshopPollState,
   publishWorkshopRequest,
   getWorkshopState,
+  createWorkshopPoller,
 } = await import(pathToFileURL(outfile).href)
 
 after(() => {
@@ -200,6 +201,36 @@ function installFetch(entryHandler) {
     },
     restore() {
       globalThis.fetch = original
+    },
+  }
+}
+
+function createFakeTimers() {
+  let nextId = 1
+  const pending = new Map()
+  const delays = []
+  return {
+    timers: {
+      setTimeout(callback, ms) {
+        const id = nextId
+        nextId += 1
+        pending.set(id, { callback, ms })
+        delays.push(ms)
+        return id
+      },
+      clearTimeout(id) {
+        pending.delete(id)
+      },
+    },
+    delays,
+    pending,
+    fireNext() {
+      const first = pending.entries().next()
+      if (first.done) return false
+      const [id, entry] = first.value
+      pending.delete(id)
+      entry.callback()
+      return true
     },
   }
 }
@@ -461,6 +492,216 @@ test('version mismatch message shows the exact message', async () => {
   }
 })
 
+test('focus request without URL keeps the ready iframe and does not fetch a new entry', async () => {
+  resetWorkshopState()
+  const log = captureLog()
+  const fetchStub = installFetch((count) => entryOk(`tok-${count}`))
+  try {
+    await renderPanel({ sessionId: 'sess-1' })
+    await clickTab('工坊')
+    const frame = iframe()
+    assert.ok(frame)
+    assert.equal(fetchStub.calls.entry.length, 1)
+    assert.equal(frame.getAttribute('src'), '/petit-workshop/?session=sess-1&token=tok-1')
+    const mountsBefore = events(log.lines, 'workshop.iframe.mount').length
+
+    await act(async () => {
+      publishWorkshopRequest({ type: 'focus', sessionId: 'sess-1' })
+    })
+    await flush()
+
+    assert.equal(getWorkshopState().tab, 'workshop')
+    assert.equal(iframe(), frame, 'focus keeps the same iframe mounted')
+    assert.equal(iframe().getAttribute('src'), '/petit-workshop/?session=sess-1&token=tok-1')
+    assert.equal(fetchStub.calls.entry.length, 1, 'focus does not fetch a new entry/token')
+    assert.equal(events(log.lines, 'workshop.iframe.mount').length, mountsBefore, 'focus does not re-key the iframe')
+    const received = events(log.lines, 'workshop.autoopen.received')
+    assert.ok(received.some((line) => /sessionId=sess-1 requestType=focus panelMounted=true/.test(line)))
+  } finally {
+    await unmountPanel()
+    fetchStub.restore()
+    log.restore()
+  }
+})
+
+test('poll transient error keeps the ready iframe mounted, shows a retryable banner, and recovery keeps src', async () => {
+  resetWorkshopState()
+  const log = captureLog()
+  const fetchStub = installFetch((count) => entryOk(`tok-${count}`))
+  const fakeTimers = createFakeTimers()
+  let resolveFirst
+  let pollCalls = 0
+  const poller = createWorkshopPoller({
+    getSessionId: () => 'sess-1',
+    poll: () => {
+      pollCalls += 1
+      if (pollCalls === 1) {
+        return new Promise((resolve) => {
+          resolveFirst = resolve
+        })
+      }
+      return Promise.resolve({ ok: true, request: null, state: { ...IDLE } })
+    },
+    timers: fakeTimers.timers,
+    retryMs: 1000,
+    waitMs: 0,
+    publish: publishWorkshopRequest,
+  })
+  try {
+    await renderPanel({ sessionId: 'sess-1' })
+    await clickTab('工坊')
+    const frame = iframe()
+    assert.ok(frame)
+    assert.equal(fetchStub.calls.entry.length, 1)
+
+    poller.start()
+    await flush()
+    assert.equal(pollCalls, 1)
+    await act(async () => {
+      resolveFirst({ ok: false, kind: 'error', status: null, reason: 'network' })
+    })
+    await flush()
+
+    assert.equal(getWorkshopState().pollError, true)
+    assert.equal(iframe(), frame, 'transient poll failure keeps the same iframe mounted')
+    assert.equal(iframe().getAttribute('src'), '/petit-workshop/?session=sess-1&token=tok-1')
+    let pane = workshopPane()
+    assert.ok(pane.textContent.includes('工坊连接暂时中断'))
+    assert.ok(buttonByText(pane, '重试'))
+    assert.ok(events(log.lines, 'workshop.poll.error').some((line) => /sessionId=sess-1/.test(line)))
+    assert.ok(events(log.lines, 'workshop.state').some((line) => /kind=error/.test(line)))
+    assert.equal(fakeTimers.delays.at(-1), 1000)
+
+    await act(async () => {
+      fakeTimers.fireNext()
+    })
+    await flush()
+    assert.equal(pollCalls, 2)
+    assert.equal(getWorkshopState().pollError, false)
+    assert.equal(iframe(), frame, 'recovery does not remount the iframe')
+    assert.equal(iframe().getAttribute('src'), '/petit-workshop/?session=sess-1&token=tok-1')
+    assert.equal(fetchStub.calls.entry.length, 1, 'recovery does not fetch another token')
+    pane = workshopPane()
+    assert.ok(!pane.textContent.includes('工坊连接暂时中断'))
+    assert.ok(events(log.lines, 'workshop.state').some((line) => /kind=ready/.test(line)))
+  } finally {
+    poller.stop()
+    await unmountPanel()
+    fetchStub.restore()
+    log.restore()
+  }
+})
+
+test('poll 404 marks plugin missing, unmounts the iframe, and recovery fetches a fresh entry', async () => {
+  resetWorkshopState()
+  const log = captureLog()
+  const fetchStub = installFetch((count) => entryOk(`tok-${count}`))
+  const fakeTimers = createFakeTimers()
+  let resolveFirst
+  let resolveSecond
+  let pollCalls = 0
+  const poller = createWorkshopPoller({
+    getSessionId: () => 'sess-1',
+    poll: () => {
+      pollCalls += 1
+      if (pollCalls === 1) {
+        return new Promise((resolve) => {
+          resolveFirst = resolve
+        })
+      }
+      if (pollCalls === 2) {
+        return new Promise((resolve) => {
+          resolveSecond = resolve
+        })
+      }
+      return Promise.resolve({ ok: true, request: null, state: { ...IDLE } })
+    },
+    timers: fakeTimers.timers,
+    retryMs: 1000,
+    waitMs: 0,
+    publish: publishWorkshopRequest,
+  })
+  try {
+    await renderPanel({ sessionId: 'sess-1' })
+    await clickTab('工坊')
+    assert.ok(iframe())
+    assert.equal(fetchStub.calls.entry.length, 1)
+
+    poller.start()
+    await flush()
+    await act(async () => {
+      resolveFirst({ ok: false, kind: 'plugin_missing', status: 404, reason: 'plugin_missing' })
+    })
+    await flush()
+
+    assert.equal(getWorkshopState().pollMissing, true)
+    assert.equal(iframe(), null)
+    let pane = workshopPane()
+    assert.ok(pane.textContent.includes(PLUGIN_MISSING))
+    assert.ok(buttonByText(pane, '重试'))
+    const errors = events(log.lines, 'workshop.poll.error')
+    assert.match(errors[0], /sessionId=sess-1 status=404 reason=plugin_missing/)
+
+    await act(async () => {
+      fakeTimers.fireNext()
+    })
+    await flush()
+    assert.equal(pollCalls, 2)
+    await act(async () => {
+      resolveSecond({ ok: true, request: null, state: { ...IDLE } })
+    })
+    await flush()
+
+    assert.equal(getWorkshopState().pollMissing, false)
+    assert.equal(fetchStub.calls.entry.length, 2, 'recovery refetches the entry')
+    assert.ok(iframe())
+    assert.equal(iframe().getAttribute('src'), '/petit-workshop/?session=sess-1&token=tok-2')
+    pane = workshopPane()
+    assert.ok(!pane.textContent.includes(PLUGIN_MISSING))
+  } finally {
+    poller.stop()
+    await unmountPanel()
+    fetchStub.restore()
+    log.restore()
+  }
+})
+
+test('iframe load error shows a retryable error and retry reloads the page', async () => {
+  resetWorkshopState()
+  const log = captureLog()
+  const fetchStub = installFetch((count) => entryOk(`tok-${count}`))
+  try {
+    await renderPanel({ sessionId: 'sess-1' })
+    await clickTab('工坊')
+    const frame = iframe()
+    assert.ok(frame)
+    await act(async () => {
+      frame.dispatchEvent(new window.Event('error', { bubbles: true }))
+    })
+    await flush()
+
+    const pane = workshopPane()
+    assert.ok(pane.textContent.includes('工坊页面加载失败'))
+    assert.equal(iframe(), null, 'a page load error unmounts the broken iframe')
+    const retry = buttonByText(pane, '重试')
+    assert.ok(retry)
+    assert.ok(events(log.lines, 'workshop.state').some((line) => /kind=error/.test(line)))
+
+    fetchStub.setEntryHandler(() => entryOk('tok-retry'))
+    await act(async () => {
+      retry.click()
+    })
+    await flush()
+    assert.ok(iframe(), 'retry loads a fresh iframe')
+    assert.equal(iframe().getAttribute('src'), '/petit-workshop/?session=sess-1&token=tok-retry')
+    assert.equal(fetchStub.calls.entry.length, 2)
+  } finally {
+    await unmountPanel()
+    fetchStub.restore()
+    log.restore()
+  }
+})
+
 // ---------------------------------------------------------------------------
 // Notice bar
 // ---------------------------------------------------------------------------
@@ -538,6 +779,11 @@ test('need-entry from the iframe fetches a fresh entry; wrong origin/source are 
     assert.match(needLogs[0], /sessionId=sess-1/)
     const entryLogs = events(log.lines, 'workshop.entry.requested')
     assert.match(entryLogs[1], /status=200/)
+    const mountLogs = events(log.lines, 'workshop.iframe.mount')
+    assert.equal(mountLogs.length, 2, 'a fresh token logs a new iframe mount')
+    assert.match(mountLogs[1], /sessionId=sess-1 lazy=true/)
+    const readyLogs = events(log.lines, 'workshop.state').filter((line) => /kind=ready/.test(line))
+    assert.ok(readyLogs.length >= 2, 'a fresh token logs the ready state again')
     assert.ok(!log.lines.some((line) => line.includes('tok-')), 'tokens never appear in logs')
   } finally {
     await unmountPanel()

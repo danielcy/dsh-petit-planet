@@ -61,6 +61,16 @@ let panelCount = 0
 const listeners = new Set<() => void>()
 
 function setState(patch: Partial<WorkshopClientState>): void {
+  const previous = state as unknown as Record<string, unknown>
+  const next = patch as unknown as Record<string, unknown>
+  let changed = false
+  for (const key of Object.keys(next)) {
+    if (previous[key] !== next[key]) {
+      changed = true
+      break
+    }
+  }
+  if (!changed) return
   state = { ...state, ...patch }
   for (const listener of [...listeners]) {
     try {
@@ -107,7 +117,15 @@ export function setWorkshopPollState(next: WorkshopPollState): void {
     busy: Boolean(next.busy),
     occupiedByOther: Boolean(next.occupiedByOther),
   }
-  const busyChanged = state.pollState.busy !== normalized.busy
+  const current = state.pollState
+  if (
+    current.pageConnected === normalized.pageConnected &&
+    current.busy === normalized.busy &&
+    current.occupiedByOther === normalized.occupiedByOther
+  ) {
+    return
+  }
+  const busyChanged = current.busy !== normalized.busy
   if (!busyChanged) {
     setState({ pollState: normalized })
     return
@@ -182,7 +200,10 @@ export interface WorkshopPollerOptions {
   openTabIn?: (sessionId: string, kind: string) => void
   poll?: (sessionId: string, waitMs: number, options: WorkshopRequestOptions) => Promise<WorkshopPollResult>
   waitMs?: number
+  /** Base delay for the first retry; doubles on each consecutive failure. */
   retryMs?: number
+  /** Upper bound for the exponential retry delay (default 30000ms). */
+  maxRetryMs?: number
   noSessionMs?: number
   timers?: WorkshopPollerTimers
   publish?: (request: WorkshopOpenRequest) => void
@@ -213,7 +234,8 @@ const defaultTimers: WorkshopPollerTimers = {
 export function createWorkshopPoller(options: WorkshopPollerOptions): WorkshopPoller {
   const timers = options.timers ?? defaultTimers
   const waitMs = options.waitMs ?? WORKSHOP_WAIT_MS
-  const retryMs = options.retryMs ?? 3000
+  const retryMs = Math.max(1, options.retryMs ?? 1000)
+  const maxRetryMs = Math.max(retryMs, options.maxRetryMs ?? 30000)
   const noSessionMs = options.noSessionMs ?? 1000
   const poll = options.poll ?? requestWorkshopPoll
   const publish = options.publish ?? publishWorkshopRequest
@@ -225,6 +247,7 @@ export function createWorkshopPoller(options: WorkshopPollerOptions): WorkshopPo
   let hasTimer = false
   let unsubscribe: (() => void) | null = null
   let lastErrorKey = ''
+  let failureCount = 0
 
   function clearTimer(): void {
     if (!hasTimer) return
@@ -276,11 +299,17 @@ export function createWorkshopPoller(options: WorkshopPollerOptions): WorkshopPo
     if (disposed) return
     const sessionId = options.getSessionId()
     if (typeof sessionId !== 'string' || sessionId.length === 0) {
+      failureCount = 0
+      lastErrorKey = ''
       if (state.sessionId !== null) setState({ sessionId: null })
       schedule(noSessionMs)
       return
     }
-    if (state.sessionId !== sessionId) setState({ sessionId })
+    if (state.sessionId !== sessionId) {
+      failureCount = 0
+      lastErrorKey = ''
+      setState({ sessionId })
+    }
 
     const controller = new AbortController()
     activeController = controller
@@ -298,14 +327,17 @@ export function createWorkshopPoller(options: WorkshopPollerOptions): WorkshopPo
       const key = `${result.status}:${reason}`
       if (key !== lastErrorKey) {
         lastErrorKey = key
-        writeClientLog('warn', 'workshop.poll.error', { status: result.status, reason })
+        writeClientLog('warn', 'workshop.poll.error', { sessionId, status: result.status, reason })
       }
       if (result.kind === 'plugin_missing') setState({ pollMissing: true, pollError: false })
       else setState({ pollMissing: false, pollError: true })
-      schedule(retryMs)
+      const delay = Math.min(maxRetryMs, retryMs * 2 ** Math.min(failureCount, 30))
+      failureCount += 1
+      schedule(delay)
       return
     }
 
+    failureCount = 0
     lastErrorKey = ''
     setState({ pollMissing: false, pollError: false, sessionId })
     if (result.request !== null) handleRequest(result.request)

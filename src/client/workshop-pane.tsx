@@ -41,6 +41,8 @@ const WORKSHOP_PANE_STYLES = `
 .pp-workshop-body iframe{flex:1;width:100%;height:100%;min-height:0;border:0;border-radius:12px;background:#0f1c30;}
 .pp-workshop-loading{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;}
 .pp-workshop-card{display:flex;flex:1;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:10px;padding:24px;}
+.pp-workshop-banner{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;border-radius:10px;
+  background:rgba(245,200,75,.12);border:1px solid rgba(245,200,75,.4);color:#FBF3E2;font-size:12px;}
 `
 
 export function WorkshopPane({ sessionId }: WorkshopPaneProps): ReactNode {
@@ -48,15 +50,17 @@ export function WorkshopPane({ sessionId }: WorkshopPaneProps): ReactNode {
 
   const [phase, setPhase] = useState<Phase>('loading')
   const [src, setSrc] = useState<string | null>(null)
+  const [readySession, setReadySession] = useState<string | null>(null)
   const [srcKey, setSrcKey] = useState(0)
   const [errorText, setErrorText] = useState('')
   const [frameLoaded, setFrameLoaded] = useState(false)
+  const [keepFrame, setKeepFrame] = useState(false)
 
   const iframeRef = useRef<HTMLIFrameElement | null>(null)
   const mountedRef = useRef(true)
   const entrySeq = useRef(0)
-  const phaseRef = useRef<Phase | null>(null)
-  const loggedMountRef = useRef(false)
+  const lastStateKeyRef = useRef('')
+  const lastMountKeyRef = useRef('')
 
   const activeRequest = store.activeRequest
   const effectiveSession =
@@ -77,6 +81,7 @@ export function WorkshopPane({ sessionId }: WorkshopPaneProps): ReactNode {
       const seq = entrySeq.current + 1
       entrySeq.current = seq
       setErrorText('')
+      setKeepFrame(false)
       setPhase('loading')
       const result = await requestWorkshopEntry(targetSession)
       if (!mountedRef.current || entrySeq.current !== seq) return
@@ -85,6 +90,7 @@ export function WorkshopPane({ sessionId }: WorkshopPaneProps): ReactNode {
         status: result.status,
       })
       if (!result.ok) {
+        setKeepFrame(false)
         if (result.kind === 'plugin_missing') {
           setPhase('plugin_missing')
           return
@@ -97,16 +103,28 @@ export function WorkshopPane({ sessionId }: WorkshopPaneProps): ReactNode {
       // page, or that the plugin went away while the entry was in flight.
       const latest = getWorkshopState()
       if (latest.pollState.occupiedByOther) {
+        setKeepFrame(false)
         setPhase('occupied')
         return
       }
       if (latest.pollMissing) {
+        setKeepFrame(false)
         setPhase('plugin_missing')
         return
       }
       setSrc(result.url)
       setSrcKey((key) => key + 1)
+      setReadySession(targetSession)
       setFrameLoaded(false)
+      if (latest.pollError) {
+        // The entry worked, but polling is currently failing: keep the page
+        // mounted and show a retryable connection banner instead of dropping it.
+        setErrorText('工坊连接暂时中断，请稍后重试')
+        setKeepFrame(true)
+        setPhase('error')
+        return
+      }
+      setKeepFrame(false)
       setPhase('ready')
     },
     [],
@@ -115,25 +133,58 @@ export function WorkshopPane({ sessionId }: WorkshopPaneProps): ReactNode {
   // Decide what the pane shows from the shared state: supplied open URL first,
   // then plugin/occupancy state, then a fresh entry fetch for the session.
   useEffect(() => {
-    if (store.pollMissing || store.pollError) {
+    if (store.pollMissing) {
+      setKeepFrame(false)
       setPhase('plugin_missing')
       return
     }
     if (store.pollState.occupiedByOther) {
+      setKeepFrame(false)
       setPhase('occupied')
       return
     }
-    if (
-      activeRequest !== null &&
-      activeRequest.url &&
-      activeRequest.sessionId === effectiveSession
-    ) {
-      setSrc(activeRequest.url)
-      setSrcKey((key) => key + 1)
-      setFrameLoaded(false)
+    const liveFrame =
+      src !== null &&
+      readySession === effectiveSession &&
+      (phase === 'ready' || (phase === 'error' && keepFrame))
+    if (store.pollError) {
+      setErrorText('工坊连接暂时中断，请稍后重试')
+      setKeepFrame(liveFrame)
+      setPhase('error')
+      return
+    }
+    if (activeRequest !== null && activeRequest.sessionId === effectiveSession) {
+      // A focus request only brings the existing page forward. It must never
+      // fetch a new token or reset an already-ready iframe for that session.
+      if (activeRequest.type === 'focus' && liveFrame) {
+        setKeepFrame(false)
+        setPhase('ready')
+        return
+      }
+      if (activeRequest.url) {
+        if (liveFrame && src === activeRequest.url) {
+          setKeepFrame(false)
+          setPhase('ready')
+          return
+        }
+        setSrc(activeRequest.url)
+        setSrcKey((key) => key + 1)
+        setReadySession(activeRequest.sessionId)
+        setFrameLoaded(false)
+        setErrorText('')
+        setKeepFrame(false)
+        setPhase('ready')
+        return
+      }
+    }
+    if (liveFrame) {
+      setKeepFrame(false)
       setPhase('ready')
       return
     }
+    // A version mismatch is a terminal state until the user retries; never
+    // silently refetch while it is showing.
+    if (phase === 'version_mismatch') return
     if (effectiveSession !== null) {
       void loadEntry(effectiveSession)
       return
@@ -142,32 +193,50 @@ export function WorkshopPane({ sessionId }: WorkshopPaneProps): ReactNode {
   }, [
     activeRequest?.sessionId,
     activeRequest?.url,
+    activeRequest?.type,
     effectiveSession,
     loadEntry,
+    readySession,
+    src,
     store.pollError,
     store.pollMissing,
     store.pollState.occupiedByOther,
   ])
 
-  // Log every state transition once; this is the pane's public outcome record.
+  // Log state changes, including session changes and token re-keys.
   useEffect(() => {
-    if (phaseRef.current === phase) return
-    phaseRef.current = phase
+    const key = `${effectiveSession ?? ''}:${phase}:${srcKey}`
+    if (lastStateKeyRef.current === key) return
+    lastStateKeyRef.current = key
     const level = phase === 'error' || phase === 'plugin_missing' ? 'warn' : 'info'
     writeClientLog(level, 'workshop.state', { kind: phase, sessionId: effectiveSession })
-  }, [effectiveSession, phase])
+  }, [effectiveSession, phase, srcKey])
 
-  // Log the iframe mount once per pane lifetime; re-entries are still lazy.
+  // Log each iframe mount/re-key (new token or session), not only the first.
   useEffect(() => {
     if (phase !== 'ready' || src === null) return
-    if (loggedMountRef.current) return
-    loggedMountRef.current = true
+    const key = `${effectiveSession ?? ''}:${srcKey}`
+    if (lastMountKeyRef.current === key) return
+    lastMountKeyRef.current = key
     writeClientLog('info', 'workshop.iframe.mount', { sessionId: effectiveSession, lazy: true })
-  }, [effectiveSession, phase, src])
+  }, [effectiveSession, phase, src, srcKey])
 
   useEffect(() => {
     setFrameLoaded(false)
   }, [src, srcKey])
+
+  // React does not wire onError for <iframe>, so listen natively on the frame.
+  useEffect(() => {
+    const frame = iframeRef.current
+    if (frame === null) return
+    const onError = (): void => {
+      setKeepFrame(false)
+      setErrorText('工坊页面加载失败，请重试')
+      setPhase('error')
+    }
+    frame.addEventListener('error', onError)
+    return () => frame.removeEventListener('error', onError)
+  }, [effectiveSession, phase, readySession, src, srcKey])
 
   // The page asks for a fresh entry when its token is rejected (401) or when
   // it detects a protocol mismatch.
@@ -182,6 +251,7 @@ export function WorkshopPane({ sessionId }: WorkshopPaneProps): ReactNode {
       if (typeof data !== 'object' || data === null) return
       const record = data as { type?: unknown; sessionId?: unknown }
       if (record.type === 'petit-workshop:version-mismatch') {
+        setKeepFrame(false)
         setPhase('version_mismatch')
         return
       }
@@ -207,6 +277,10 @@ export function WorkshopPane({ sessionId }: WorkshopPaneProps): ReactNode {
   }
 
   const noticeBusy = store.notice.busy
+  const liveFrame =
+    src !== null &&
+    readySession === effectiveSession &&
+    (phase === 'ready' || (phase === 'error' && keepFrame))
 
   return (
     <div className="pp-workshop-root">
@@ -222,10 +296,19 @@ export function WorkshopPane({ sessionId }: WorkshopPaneProps): ReactNode {
           </div>
         ) : null}
 
-        {phase === 'error' ? (
+        {phase === 'error' && !liveFrame ? (
           <div className="pp-workshop-card">
             <div className="pp-bind-title">工坊暂时打不开</div>
             <div className="pp-muted">{errorText}</div>
+            <button type="button" className="pp-btn" onClick={retry}>
+              重试
+            </button>
+          </div>
+        ) : null}
+
+        {phase === 'error' && liveFrame ? (
+          <div className="pp-workshop-banner" role="alert">
+            <span>{errorText || '工坊连接暂时中断，请稍后重试'}</span>
             <button type="button" className="pp-btn" onClick={retry}>
               重试
             </button>
@@ -262,7 +345,7 @@ export function WorkshopPane({ sessionId }: WorkshopPaneProps): ReactNode {
           </div>
         ) : null}
 
-        {phase === 'ready' && src !== null ? (
+        {liveFrame && src !== null ? (
           <>
             <iframe
               key={srcKey}
@@ -272,12 +355,8 @@ export function WorkshopPane({ sessionId }: WorkshopPaneProps): ReactNode {
               sandbox="allow-scripts allow-same-origin allow-forms allow-downloads"
               referrerPolicy="same-origin"
               onLoad={() => setFrameLoaded(true)}
-              onError={() => {
-                setErrorText('工坊页面加载失败，请重试')
-                setPhase('error')
-              }}
             />
-            {!frameLoaded ? (
+            {!frameLoaded && phase === 'ready' ? (
               <div className="pp-workshop-loading">
                 <Spinner />
               </div>
