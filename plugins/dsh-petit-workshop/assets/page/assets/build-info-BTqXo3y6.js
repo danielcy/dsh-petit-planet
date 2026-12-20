@@ -1,0 +1,1 @@
+import"./edition-Bdr_wxk4.js";var e=`2.5.882`,t=`12194`,n=`5f852a899f`,r=`2026-12-16`,i=2026,a=e.endsWith(`-dev`);export{i as a,n as i,r as n,a as o,t as r,e as t};

@@ -1,0 +1,1 @@
+import{ii as e}from"./trim-apply-6ZYVxzt1.js";var t=0,n=e(!1);function r(e){return n.subscribe(e)}function i(){return t>0}function a(){t++,t===1&&n.emit(!0);let e=!1;return()=>{e||(e=!0,t=Math.max(0,t-1),t===0&&n.emit(!1))}}export{i as n,r,a as t};

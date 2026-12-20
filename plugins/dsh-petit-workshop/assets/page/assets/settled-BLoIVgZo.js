@@ -1,0 +1,1 @@
+function e(e){let t=typeof document<`u`?document.fonts:void 0;if(!t)return()=>{};let n=!0,r=()=>{n&&e()};return t.ready?.then(r),t.addEventListener?.(`loadingdone`,r),()=>{n=!1,t.removeEventListener?.(`loadingdone`,r)}}export{e as t};

@@ -1,0 +1,1 @@
+function e(e,t){let n=new Map;for(let r in e){let i=r.slice(r.lastIndexOf(`/`)+1);n.set(i.endsWith(t)?i.slice(0,-t.length):i,e[r])}return n}export{e as t};

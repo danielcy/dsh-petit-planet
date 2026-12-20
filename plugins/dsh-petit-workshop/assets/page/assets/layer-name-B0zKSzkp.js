@@ -1,0 +1,1 @@
+import{$t as e}from"./catalog-qqpkZz5X.js";function t(t,n){return t(`layer.name`,{n:e(n)})}function n(t,n){return t(`layer.tile`,{n:e(n)})}function r(t){return String(e(t))}export{r as n,n as r,t};

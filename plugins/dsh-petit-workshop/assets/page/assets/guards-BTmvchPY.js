@@ -1,0 +1,1 @@
+var e=e=>typeof e==`object`&&!!e&&!Array.isArray(e),t=e=>typeof e==`string`&&e.length<=64&&/^[A-Za-z0-9_-]+$/.test(e);function n(e){return typeof e==`number`&&Number.isFinite(e)}var r=e=>typeof e==`number`&&Number.isSafeInteger(e)&&e>=0;export{t as i,e as n,r,n as t};

@@ -1,0 +1,1 @@
+var e=class extends Map{max;constructor(e){super(),this.max=e}set(e,t){if(!this.has(e)&&this.size>=this.max){let e=this.keys().next();e.done||this.delete(e.value)}return super.set(e,t)}touch(e){if(!this.has(e))return;let t=super.get(e);return this.delete(e),super.set(e,t),t}},t=t=>new e(t);export{t};
