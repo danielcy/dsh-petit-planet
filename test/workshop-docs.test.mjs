@@ -87,7 +87,7 @@ test('ADR-0011 records the vendoring, host storage, bridge, tool and licence dec
   const assetBytes = assetFiles.reduce((total, file) => total + statSync(file).size, 0)
   const formattedBytes = assetBytes.toLocaleString('en-US')
   assert.equal(assetFiles.length, 361)
-  assert.equal(formattedBytes, '83,641,078')
+  assert.equal(formattedBytes, '83,659,364')
 
   for (const needle of [
     TAG,
@@ -126,12 +126,18 @@ test('ADR-0011 records the vendoring, host storage, bridge, tool and licence dec
     'petit-workshop:log',
     '静态守卫',
     '上游 Vitest',
+    'dropConsole',
+    'console.info',
   ]) {
     assert.ok(compact.includes(needle), `ADR-0011 should mention: ${needle}`)
   }
   assert.ok(
     !compact.includes('验证与测试覆盖了默认静默以及打开后每条流程的事件序列'),
     'ADR-0011 must not claim every page-side log point is covered by CI behavior tests',
+  )
+  assert.ok(
+    !compact.includes('会移除 `console.info` 调用'),
+    'ADR-0011 must not claim the DSH production page strips console.info',
   )
 
   // The version pair documented in the ADR matches the shipped plugin.
@@ -181,6 +187,9 @@ test('workshop-upstream-sync.md documents apply, build, audit, tests, provenance
     'workshop.map.save',
     '旧工作树',
     '--reuse',
+    'dropConsole',
+    'console.info',
+    'git reset',
   ]) {
     assert.ok(compact.includes(needle), `sync guide should mention: ${needle}`)
   }

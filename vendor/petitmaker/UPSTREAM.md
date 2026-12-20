@@ -33,7 +33,10 @@ All changes are in `tools/petit-workshop/patches/dsh-edition.patch` (65 files: 2
   folded `edition-surfaces`/`agent-boot`/help-edition/windows, and stubs for model-only,
   moderation, stylize, planet-scan, tour, app-install/install-check and live-link modules, plus
   the DSH edition-review policy (`automaticExportReview = false`, `liveMapCheck = null`).
-- `vite.config.ts`: `DSH_ALIASES` for the `dsh` web host only.
+- `vite.config.ts`: `DSH_ALIASES` for the `dsh` web host only, and
+  `dropConsole: WEB_HOST?.id !== 'dsh'` so the DSH production bundle keeps the gated
+  `console.info` workshop page logger (`dropDebugger` and the rest of the minify settings are
+  unchanged).
 - Folded UI: `EditorRoot` mounts the bridge; `ModeRow`, `frame`, `ShareWindow`, command table,
   Help pages, greetings/tour offer, autosave facts; tool filter hook in `agent/tools`; the DSH
   `index.html` omits the web CSP meta tag (`web-host-build.mts`, host header authoritative).

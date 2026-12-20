@@ -107,7 +107,7 @@ The shared baseline `/tmp/petit-repo` is never modified. The work tree must be a
 ## Pruning and sizes
 
 `build-page.mjs` removes `dist-dsh/moderation/` (nsfw weights + tesseract/OCR data), `asset-sizes.json`
-and any source maps. The installed page is **361 files / 79.8 MB** (83,641,078 bytes), down from
+and any source maps. The installed page is **361 files / 79.8 MB** (83,659,364 bytes), down from
 the upstream 160 MB baseline; the largest remaining files are the furniture/decoration/utility/greenery/
 outdoor model chunks and the 3D scene worker. Required languages, models, 3D and wasm stay.
 

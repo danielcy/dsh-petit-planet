@@ -162,7 +162,7 @@ test('the real page assets are served by the host plugin with the frozen CSP hea
     const bytes = new Uint8Array(await res.arrayBuffer())
     assert.ok(bytes.byteLength > 0, `${assetPath} should not be empty`)
 
-    if (ref === './assets/index-DkMPWWUK.js') {
+    if (ref === './assets/index-DBwc_PeE.js') {
       assert.match(res.headers.get('content-type') ?? '', /javascript/)
       assert.equal(res.headers.get('cache-control'), 'public, max-age=31536000, immutable')
     }
@@ -177,7 +177,7 @@ test('audit-page-assets exits 0 on the installed page and the reported figure ma
   const onDisk = walkFiles(ASSETS_DIR)
   const diskBytes = onDisk.reduce((total, file) => total + statSync(file).size, 0)
   assert.equal(onDisk.length, 361)
-  assert.equal(diskBytes, 83641078)
+  assert.equal(diskBytes, 83659364)
 
   const result = spawnSync(process.execPath, [AUDIT_SCRIPT, '--dir', ASSETS_DIR, '--json'], {
     cwd: ROOT,
@@ -203,13 +203,16 @@ test('audit-page-assets exits 0 on the installed page and the reported figure ma
   assert.match(text.stdout, /findings: 0 — OK/)
 })
 
-test('static guard: built page assets keep the three page-side log events and the page log switches (not behavioral coverage)', () => {
+test('static guard: built page assets keep the three page-side log literals, log switches, and a console-emitting gated logger (presence only; runtime behavior is upstream-gated)', () => {
   // The host/client log events and their sequences are asserted behaviorally by
   // test/workshop-integration.test.mjs and test/workshop-client-integration.test.mjs.
   // Three brief log_points are emitted only by page code inside the built Vite
-  // bundles, which the t4 HTTP harness does not execute. This test is a static
-  // rename/removal guard over the shipped assets, not proof the emitters run:
-  // behavioral coverage of the page bridge/autosave comes from the upstream
+  // bundles, which the t4 HTTP harness does not execute. The DSH patch sets
+  // `dropConsole: WEB_HOST?.id !== 'dsh'` so the production page bundle keeps
+  // workshop's gated console.info logger when the log switch is on. This test
+  // only asserts presence in the shipped assets (event names, switches, and a
+  // console-emitting gated logger); it does not prove runtime emission.
+  // Behavioral coverage of the page bridge/autosave comes from the upstream
   // Vitest gate documented in docs/workshop-upstream-sync.md. Do not delete or
   // weaken this guard on an upstream sync; update the event names together with
   // the page patch and the brief if upstream/DSH ever renames them.
@@ -240,6 +243,20 @@ test('static guard: built page assets keep the three page-side log events and th
   assert.ok(
     storageSwitch.some((file) => /petit-workshop:log[`'"][^;]{0,120}[`'"]1[`'"]/.test(sources.get(file))),
     "the 'petit-workshop:log' switch must still be compared against '1'",
+  )
+
+  // Regression guard for the DSH vite patch: if dropConsole were true for the
+  // dsh host again, the minifier would strip the gated console.info call while
+  // leaving the literals/switches above intact.
+  const gatedConsoleLogger = files.filter((file) => {
+    const source = sources.get(file)
+    return source.includes('__PETIT_WORKSHOP_LOG__')
+      && source.includes('console.info(')
+      && source.includes('[petit-workshop] event=')
+  })
+  assert.ok(
+    gatedConsoleLogger.length >= 1,
+    'the DSH built page must keep a console-emitting gated workshop logger; check dropConsole for WEB_HOST.id === "dsh" in vite.config.ts',
   )
 })
 

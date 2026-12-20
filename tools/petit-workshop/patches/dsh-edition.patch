@@ -2513,7 +2513,7 @@ index e5724b1..6122431 100644
  
  /** The i18n key naming mode `id`, inside a planet session or outside one. */
 diff --git a/vite.config.ts b/vite.config.ts
-index 99ce368..8aa9971 100644
+index 99ce368..e47f4f2 100644
 --- a/vite.config.ts
 +++ b/vite.config.ts
 @@ -119,6 +119,52 @@ const TARGET = webHostTarget(WEB_HOST, activeTarget());
@@ -2569,6 +2569,15 @@ index 99ce368..8aa9971 100644
  const APP_VERSION = resolveVersion({
    pkgVersion: pkgVersion(), buildNumber: BUILD_INFO.buildNumber, release: BUILD_INFO.release,
    lastRelease: BUILD_INFO.lastRelease,
+@@ -252,7 +298,7 @@ export default defineConfig(({ mode, command }) => {
+   // Console and debugger statements leave the production bundle here; the Oxc transform has no drop option.
+   // A Lite package may not carry another host's name, so its minifier never coins one for a binding.
+   const mangle = lite ? { mangle: { reserved: coinablePlatformNames(LITE_HOST.id) } } : {};
+-  const minify = mode !== 'development' ? { compress: { dropConsole: true, dropDebugger: true }, ...mangle } : undefined;
++  const minify = mode !== 'development' ? { compress: { dropConsole: WEB_HOST?.id !== 'dsh', dropDebugger: true }, ...mangle } : undefined;
+   // Production must identify a source build; local development can run before its first stamp.
+   if (!BUILD_IS_STAMPED) {
+     if (command === 'build') throw new Error(unstampedMessage(true));
 @@ -287,14 +333,14 @@ export default defineConfig(({ mode, command }) => {
          viteEnv.VITE_EXTRA_FONT_SRC ?? process.env.VITE_EXTRA_FONT_SRC,
        )] : []),
