@@ -1,0 +1,2588 @@
+diff --git a/scripts/web-host-build.mts b/scripts/web-host-build.mts
+index 0dd2433..fbd95c5 100644
+--- a/scripts/web-host-build.mts
++++ b/scripts/web-host-build.mts
+@@ -43,7 +43,7 @@ export function enginePolyfills(): Plugin {
+ 
+ /** The entry page and output folder a host's package takes: none of `OWN_SITE_FILES`, the entry page
+  *  naming neither the manifest nor the install offer. */
+-export function webHostBuildPlugin(): Plugin[] {
++export function webHostBuildPlugin(host: WebHostId): Plugin[] {
+   let outDir = '';
+   return [enginePolyfills(), {
+     name: 'petit:web-host-page',
+@@ -53,9 +53,16 @@ export function webHostBuildPlugin(): Plugin[] {
+     },
+     transformIndexHtml: {
+       order: 'post',
+-      handler: (html: string) => html
+-        .replace(/\s*<link rel="manifest"[^>]*>/, '')
+-        .replace(/\s*<!--[^>]*install offer[^>]*-->\s*<script src="[^"]*install-offer\.js"><\/script>/, ''),
++      handler: (html: string) => {
++        let out = html
++          .replace(/\s*<link rel="manifest"[^>]*>/, '')
++          .replace(/\s*<!--[^>]*install offer[^>]*-->\s*<script src="[^"]*install-offer\.js"><\/script>/, '');
++        // The DSH page is served by the plugin's response header; a meta fallback written for the
++        // public site would intersect with that header and narrow it (no 'unsafe-eval', no blob
++        // workers, no worker-src). Remove it for this host so the header is the only policy.
++        if (host === 'dsh') out = out.replace(/\s*<meta http-equiv="Content-Security-Policy"[^>]*>/, '');
++        return out;
++      },
+     },
+     closeBundle() {
+       for (const file of OWN_SITE_FILES) rmSync(join(outDir, file), { recursive: true, force: true });
+diff --git a/src/__tests__/dsh/bridge.test.ts b/src/__tests__/dsh/bridge.test.ts
+new file mode 100644
+index 0000000..432898f
+--- /dev/null
++++ b/src/__tests__/dsh/bridge.test.ts
+@@ -0,0 +1,172 @@
++// @vitest-environment jsdom
++import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
++
++const mocks = vi.hoisted(() => {
++  const leave = vi.fn();
++  const call = vi.fn(async () => ({ content: 'ok', isError: false }));
++  const host = {
++    tools: vi.fn(async () => []),
++    call,
++    resources: vi.fn(async () => []),
++    read: vi.fn(async () => 'guide text'),
++  };
++  const mount = vi.fn(async () => ({ host, totalTools: 0, editingTools: 0, leave }));
++  return { leave, call, host, mount };
++});
++
++vi.mock('../../dsh/operator', () => ({ mountWorkshopOperator: mocks.mount }));
++vi.mock('../../dsh/map-store', () => ({ loadWorkshopMap: vi.fn(async () => undefined) }));
++
++import { startWorkshopBridge, __resetWorkshopBridge } from '../../dsh/bridge';
++import { clearNotice } from '../../dsh/notice';
++
++const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
++
++beforeEach(() => {
++  window.history.replaceState({}, '', '/petit-workshop/?session=s1&token=t1');
++  clearNotice();
++  __resetWorkshopBridge();
++  mocks.mount.mockClear();
++  mocks.leave.mockClear();
++  mocks.call.mockClear();
++});
++
++afterEach(() => {
++  __resetWorkshopBridge();
++  vi.unstubAllGlobals();
++  vi.useRealTimers();
++  clearNotice();
++});
++
++interface FetchOptions { signal?: AbortSignal; keepalive?: boolean; body?: string }
++
++function pageFetch(options: {
++  onPoll?: (signal: AbortSignal | undefined, count: number) => Promise<Response>;
++  onResult?: (body: Record<string, unknown>, init: FetchOptions) => Promise<Response>;
++}): ReturnType<typeof vi.fn> {
++  let polls = 0;
++  return vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
++    const url = String(input);
++    if (url.includes('/api/page/connect')) return Promise.resolve(json(200, { ok: true, protocol: 1 }));
++    if (url.includes('/api/page/map')) return Promise.resolve(json(200, { revision: 1, document: null }));
++    if (url.includes('/api/page/poll')) {
++      polls += 1;
++      if (options.onPoll) return options.onPoll(init?.signal ?? undefined, polls);
++      return new Promise<Response>((_resolve, reject) => {
++        const signal = init?.signal;
++        if (signal?.aborted) { reject(new DOMException('Aborted', 'AbortError')); return; }
++        signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true });
++      });
++    }
++    if (url.includes('/api/page/result')) {
++      const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
++      if (options.onResult) return options.onResult(body, (init ?? {}) as FetchOptions);
++      return Promise.resolve(json(200, { ok: true }));
++    }
++    if (url.includes('/api/page/disconnect')) return Promise.resolve(json(200, { ok: true }));
++    return Promise.resolve(json(404, { error: 'not_found' }));
++  });
++}
++
++describe('DSH page bridge lifecycle', () => {
++  it('fully tears down on cleanup (operator seat, poll abort, keepalive disconnect) and reconnects on remount', async () => {
++    const pollSignals: Array<AbortSignal | undefined> = [];
++    const fetchMock = pageFetch({
++      onPoll: (signal) => {
++        pollSignals.push(signal);
++        return new Promise<Response>((_resolve, reject) => {
++          if (signal?.aborted) { reject(new DOMException('Aborted', 'AbortError')); return; }
++          signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true });
++        });
++      },
++    });
++    vi.stubGlobal('fetch', fetchMock);
++
++    const cleanup1 = startWorkshopBridge();
++    await vi.waitFor(() => expect(mocks.mount).toHaveBeenCalledTimes(1));
++    await vi.waitFor(() => expect(pollSignals.length).toBeGreaterThan(0));
++    expect(pollSignals[0]?.aborted).toBe(false);
++    expect(mocks.leave).not.toHaveBeenCalled();
++
++    cleanup1();
++    expect(mocks.leave).toHaveBeenCalledTimes(1);
++    expect(pollSignals[0]?.aborted).toBe(true);
++    await vi.waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/disconnect'))).toBe(true));
++    const disconnect = fetchMock.mock.calls.find(([url]) => String(url).includes('/disconnect')) as unknown as [string, RequestInit];
++    expect(disconnect[1].keepalive).toBe(true);
++    expect(JSON.parse(String(disconnect[1].body))).toMatchObject({ session: 's1', token: 't1' });
++
++    // A remount must create a fresh bridge and connect again.
++    const cleanup2 = startWorkshopBridge();
++    await vi.waitFor(() => expect(mocks.mount).toHaveBeenCalledTimes(2));
++    await vi.waitFor(() => expect(fetchMock.mock.calls.filter(([url]) => String(url).includes('/connect')).length).toBe(2));
++    await vi.waitFor(() => expect(pollSignals.length).toBeGreaterThan(1));
++    cleanup2();
++    expect(mocks.leave).toHaveBeenCalledTimes(2);
++    expect(pollSignals[pollSignals.length - 1]?.aborted).toBe(true);
++    await vi.waitFor(() => expect(fetchMock.mock.calls.filter(([url]) => String(url).includes('/disconnect')).length).toBe(2));
++  });
++
++  it('survives StrictMode\'s start-cleanup-start sequence and leaves one live bridge', async () => {
++    const pollSignals: Array<AbortSignal | undefined> = [];
++    const fetchMock = pageFetch({
++      onPoll: (signal) => {
++        pollSignals.push(signal);
++        return new Promise<Response>((_resolve, reject) => {
++          if (signal?.aborted) { reject(new DOMException('Aborted', 'AbortError')); return; }
++          signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true });
++        });
++      },
++    });
++    vi.stubGlobal('fetch', fetchMock);
++
++    const cleanup1 = startWorkshopBridge();
++    cleanup1(); // StrictMode runs the effect cleanup before the first connect settles
++    const cleanup2 = startWorkshopBridge();
++    await vi.waitFor(() => expect(mocks.mount).toHaveBeenCalledTimes(1));
++    await vi.waitFor(() => expect(pollSignals.length).toBeGreaterThan(0));
++    expect(fetchMock.mock.calls.filter(([url]) => String(url).includes('/connect')).length).toBe(2);
++    expect(pollSignals[0]?.aborted).toBe(false);
++    expect(mocks.leave).not.toHaveBeenCalled();
++    cleanup2();
++    expect(mocks.leave).toHaveBeenCalledTimes(1);
++  });
++
++  it('aborts a timed-out run_script host call, posts script_timeout and does not overlap the next script', async () => {
++    vi.useFakeTimers();
++    const callSignals: Array<AbortSignal | undefined> = [];
++    (mocks.call as unknown as { mockImplementationOnce: (fn: (...args: unknown[]) => Promise<unknown>) => void })
++      .mockImplementationOnce((_name: unknown, _input: unknown, signal: unknown) => {
++        callSignals.push(signal as AbortSignal | undefined);
++        return new Promise((resolve) => {
++          (signal as AbortSignal | undefined)?.addEventListener('abort', () => resolve({ content: 'aborted', isError: true }), { once: true });
++        });
++      });
++    const results: Array<Record<string, unknown>> = [];
++    const fetchMock = pageFetch({
++      onPoll: (_signal, count) => {
++        if (count === 1) return Promise.resolve(json(200, { call: { id: 'c1', kind: 'run_script', code: 'print(1)' } }));
++        return new Promise<Response>((_resolve, reject) => {
++          const signal = (_signal ?? undefined) && _signal;
++          signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true });
++        });
++      },
++      onResult: (body) => { results.push(body); return Promise.resolve(json(200, { ok: true })); },
++    });
++    vi.stubGlobal('fetch', fetchMock);
++
++    const cleanup = startWorkshopBridge();
++    await vi.advanceTimersByTimeAsync(0);
++    await vi.advanceTimersByTimeAsync(0);
++    await vi.advanceTimersByTimeAsync(0);
++    await vi.advanceTimersByTimeAsync(25_000);
++    await vi.advanceTimersByTimeAsync(0);
++    await vi.advanceTimersByTimeAsync(0);
++
++    expect(results.length).toBe(1);
++    expect(results[0]).toMatchObject({ callId: 'c1', ok: false, error: 'script_timeout' });
++    expect(callSignals[0]?.aborted).toBe(true);
++    cleanup();
++    await vi.advanceTimersByTimeAsync(0);
++  });
++});
+diff --git a/src/__tests__/dsh/map-autosave.test.ts b/src/__tests__/dsh/map-autosave.test.ts
+new file mode 100644
+index 0000000..b79a12d
+--- /dev/null
++++ b/src/__tests__/dsh/map-autosave.test.ts
+@@ -0,0 +1,150 @@
++// @vitest-environment jsdom
++import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
++import { configureMapAutosave, createAutosave, mapRevision, readRestorableAutosave, resetMapAutosave } from '../../dsh/map-autosave';
++import { noticeText, clearNotice } from '../../dsh/notice';
++import { makeState, setTerrain } from '../_support/map-state';
++import { TerrainType } from '../../core/model/types';
++
++const originalFetch = globalThis.fetch;
++
++beforeEach(() => {
++  vi.useFakeTimers();
++  window.history.replaceState({}, '', '/petit-workshop/?session=s1&token=t1');
++  clearNotice();
++  resetMapAutosave();
++});
++afterEach(() => {
++  vi.useRealTimers();
++  vi.unstubAllGlobals();
++  globalThis.fetch = originalFetch;
++  resetMapAutosave();
++  clearNotice();
++});
++
++const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
++
++describe('DSH map storage adapter', () => {
++  it('never restores a map from localStorage', () => {
++    expect(readRestorableAutosave()).toBeNull();
++  });
++
++  it('saves through the bridge with expectedRevision and never writes a map to localStorage', async () => {
++    const fetchMock = vi.fn(async () => json(200, { ok: true, revision: 8 }));
++    vi.stubGlobal('fetch', fetchMock);
++    const state = makeState(8, 8);
++    configureMapAutosave({ revision: 7 });
++    const autosave = createAutosave({ camera: () => undefined, history: () => undefined });
++    const baseline = Object.keys(localStorage).length;
++    autosave.schedule(state, 'edit');
++    await vi.advanceTimersByTimeAsync(2100);
++    expect(fetchMock).toHaveBeenCalledTimes(1);
++    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
++    expect(url).toBe('/petit-workshop/api/page/map');
++    const body = JSON.parse(String(init.body));
++    expect(body.session).toBe('s1');
++    expect(body.token).toBe('t1');
++    expect(body.expectedRevision).toBe(7);
++    expect(body.document).toMatchObject({ templateId: 'test' });
++    expect(mapRevision()).toBe(8);
++    expect(Object.keys(localStorage).length).toBe(baseline);
++    expect(noticeText()).toBeNull();
++  });
++
++  it('on a conflict shows a refresh notice, stops saving and logs both conflict events', async () => {
++    const logs: string[] = [];
++    vi.spyOn(console, 'info').mockImplementation((...args: unknown[]) => { logs.push(String(args[0])); });
++    vi.stubGlobal('__PETIT_WORKSHOP_LOG__', true);
++    const fetchMock = vi.fn(async () => json(409, { error: 'conflict', currentRevision: 12 }));
++    vi.stubGlobal('fetch', fetchMock);
++    const state = makeState(8, 8);
++    configureMapAutosave({ revision: 4 });
++    const autosave = createAutosave({ camera: () => undefined, history: () => undefined });
++    autosave.schedule(state, 'edit');
++    await vi.advanceTimersByTimeAsync(2100);
++    expect(fetchMock).toHaveBeenCalledTimes(1);
++    expect(noticeText()).toContain('12');
++    expect(autosave.fault()).toBe('refused');
++    autosave.schedule(state, 'edit');
++    await vi.advanceTimersByTimeAsync(10_000);
++    expect(fetchMock).toHaveBeenCalledTimes(1);
++    expect(logs.some((l) => l.includes('workshop.map.conflict'))).toBe(true);
++    expect(logs.some((l) => l.includes('workshop.map.save') && l.includes('outcome=conflict'))).toBe(true);
++    vi.unstubAllGlobals();
++  });
++
++  it('turns an oversized save into a visible error and a fault, with no localStorage fallback', async () => {
++    const fetchMock = vi.fn(async () => json(413, { error: 'too_large' }));
++    vi.stubGlobal('fetch', fetchMock);
++    const state = makeState(8, 8);
++    configureMapAutosave({ revision: 1 });
++    const autosave = createAutosave({ camera: () => undefined, history: () => undefined });
++    autosave.schedule(state, 'edit');
++    await vi.advanceTimersByTimeAsync(2100);
++    expect(autosave.fault()).toBe('oversize');
++    expect(noticeText()).toContain('地图数据过大');
++    expect(localStorage.length).toBe(0);
++  });
++
++  it('resaves the newest edit after a slow in-flight save and never overwrites it with the stale state', async () => {
++    const first = makeState(8, 8);
++    const second = makeState(8, 8);
++    setTerrain(second, 0, 0, TerrainType.Grass, 2);
++    let release!: (response: Response) => void;
++    const bodies: Array<Record<string, any>> = [];
++    let calls = 0;
++    const fetchMock = vi.fn((_url: string, init?: RequestInit) => {
++      calls += 1;
++      bodies.push(JSON.parse(String(init?.body)));
++      if (calls === 1) return new Promise<Response>((resolve) => { release = resolve; });
++      return Promise.resolve(json(200, { ok: true, revision: 9 }));
++    });
++    vi.stubGlobal('fetch', fetchMock);
++    configureMapAutosave({ revision: 7 });
++    const autosave = createAutosave({ camera: () => undefined, history: () => undefined });
++    autosave.schedule(first, 'edit');
++    await vi.advanceTimersByTimeAsync(2100);
++    expect(fetchMock).toHaveBeenCalledTimes(1);
++    autosave.schedule(second, 'edit');
++    await vi.advanceTimersByTimeAsync(2100);
++    expect(fetchMock).toHaveBeenCalledTimes(1);
++    release(json(200, { ok: true, revision: 8 }));
++    await vi.advanceTimersByTimeAsync(0);
++    await vi.advanceTimersByTimeAsync(2100);
++    expect(fetchMock).toHaveBeenCalledTimes(2);
++    expect(bodies[1]?.expectedRevision).toBe(8);
++    expect(JSON.stringify(bodies[1]?.document)).not.toBe(JSON.stringify(bodies[0]?.document));
++    expect(mapRevision()).toBe(9);
++    await vi.advanceTimersByTimeAsync(10_000);
++    expect(fetchMock).toHaveBeenCalledTimes(2);
++  });
++
++  it('halts with the invalid-connection notice on 401 instead of retrying as a network error', async () => {
++    const fetchMock = vi.fn(async () => json(401, { error: 'bad_token' }));
++    vi.stubGlobal('fetch', fetchMock);
++    const state = makeState(8, 8);
++    configureMapAutosave({ revision: 3 });
++    const autosave = createAutosave({ camera: () => undefined, history: () => undefined });
++    autosave.schedule(state, 'edit');
++    await vi.advanceTimersByTimeAsync(2100);
++    expect(autosave.fault()).toBe('refused');
++    expect(noticeText()).toContain('连接已失效');
++    autosave.schedule(state, 'edit');
++    await vi.advanceTimersByTimeAsync(10_000);
++    expect(fetchMock).toHaveBeenCalledTimes(1);
++  });
++
++  it('halts with a clear notice on a 500 store failure instead of retrying as a network error', async () => {
++    const fetchMock = vi.fn(async () => json(500, { error: 'write_failed' }));
++    vi.stubGlobal('fetch', fetchMock);
++    const state = makeState(8, 8);
++    configureMapAutosave({ revision: 3 });
++    const autosave = createAutosave({ camera: () => undefined, history: () => undefined });
++    autosave.schedule(state, 'edit');
++    await vi.advanceTimersByTimeAsync(2100);
++    expect(autosave.fault()).toBe('unavailable');
++    expect(noticeText()).toContain('服务错误');
++    autosave.schedule(state, 'edit');
++    await vi.advanceTimersByTimeAsync(10_000);
++    expect(fetchMock).toHaveBeenCalledTimes(1);
++  });
++});
+diff --git a/src/__tests__/dsh/operator.test.ts b/src/__tests__/dsh/operator.test.ts
+new file mode 100644
+index 0000000..c8e88fa
+--- /dev/null
++++ b/src/__tests__/dsh/operator.test.ts
+@@ -0,0 +1,66 @@
++import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
++import { makeState, makeExecutor } from '../_support/map-state';
++import { resetStore } from '../_support/store';
++import { useEditorStore } from '../../state/store';
++import { createLog } from '../../agent/core/log';
++
++beforeEach(resetStore);
++afterEach(() => { useEditorStore.setState({ gridState: null, commandExecutor: null, selection: [] }); vi.restoreAllMocks(); });
++
++describe('DSH model-less operator runner', () => {
++  it('mounts an outside seat with the editing tool subset and no app actions', async () => {
++    const fetchSpy = vi.fn();
++    vi.stubGlobal('fetch', fetchSpy);
++    const { mountWorkshopOperator, isEditingTool } = await import('../../dsh/operator');
++    const state = makeState(12, 12);
++    const executor = makeExecutor(state);
++    useEditorStore.setState({ gridState: state, commandExecutor: executor, selection: [] });
++    const op = await mountWorkshopOperator();
++    expect(op).not.toBeNull();
++    const names = (await op!.host.tools()).map((t) => t.name);
++    expect(names).toContain('run_script');
++    expect(names).toContain('place_object');
++    expect(names).toContain('undo');
++    expect(names).not.toContain('list_app_actions');
++    expect(names).not.toContain('run_app_action');
++    expect(names).not.toContain('ask_user');
++    expect(names).not.toContain('delegate_task');
++    expect(op!.editingTools).toBe(names.length);
++    expect(op!.totalTools).toBeGreaterThanOrEqual(op!.editingTools);
++    expect(isEditingTool('place_object')).toBe(true);
++    expect(isEditingTool('run_app_action')).toBe(false);
++    expect(fetchSpy).not.toHaveBeenCalled();
++    op!.leave();
++    vi.unstubAllGlobals();
++  });
++
++  it('runs run_script with a fake map through the seat and records DSH provenance', async () => {
++    const { mountWorkshopOperator, makeWorkshopDeps } = await import('../../dsh/operator');
++    const state = makeState(12, 12);
++    const executor = makeExecutor(state);
++    useEditorStore.setState({ gridState: state, commandExecutor: executor, selection: [] });
++    const op = await mountWorkshopOperator();
++    const answer = await op!.host.call('run_script', { code: 'print(6 * 7)' });
++    expect(answer.isError).toBe(false);
++    expect(answer.content).toContain('42');
++    const deps = makeWorkshopDeps({ log: () => createLog(), watch: () => () => {}, returnNotes: () => {}, setLive: () => {}, setChildLive: () => {} }, 'dsh');
++    expect(deps.getProvenanceSource?.('call-1')).toMatchObject({ provider: 'dsh', model: 'dsh', toolCallId: 'call-1' });
++    expect(deps.toolFilter?.('run_app_action')).toBe(false);
++    expect(deps.listAppActions).toBeUndefined();
++    expect(deps.runAppAction).toBeUndefined();
++    op!.leave();
++  });
++
++  it('answers the guide resources from the host and keeps capabilities honest', async () => {
++    const { createToolHost } = await import('../../agent/exec/tool-host');
++    const { mountWorkshopOperator } = await import('../../dsh/operator');
++    const state = makeState(12, 12);
++    const executor = makeExecutor(state);
++    useEditorStore.setState({ gridState: state, commandExecutor: executor, selection: [] });
++    const op = await mountWorkshopOperator();
++    expect(await op!.host.read('petitmaker://guide/script')).toContain('run_script');
++    expect(await op!.host.read('petitmaker://skills')).toBeTruthy();
++    expect(typeof createToolHost).toBe('function');
++    op!.leave();
++  });
++});
+diff --git a/src/__tests__/platform/build/dsh-edition.test.ts b/src/__tests__/platform/build/dsh-edition.test.ts
+new file mode 100644
+index 0000000..68dda1f
+--- /dev/null
++++ b/src/__tests__/platform/build/dsh-edition.test.ts
+@@ -0,0 +1,94 @@
++import { afterEach, describe, expect, it, vi } from 'vitest';
++
++type Edition = typeof import('../../../platform/build/edition');
++
++async function dsh(): Promise<Edition> {
++  vi.resetModules();
++  vi.stubGlobal('__PETIT_LITE__', false);
++  vi.stubGlobal('__PETIT_WEB_HOST__', 'dsh');
++  vi.stubGlobal('__PETIT_TARGET__', 'cn');
++  return import('../../../platform/build/edition');
++}
++
++afterEach(() => { vi.unstubAllGlobals(); vi.resetModules(); });
++
++describe('DSH workshop edition capabilities', () => {
++  it('turns the assistant and the disabled surfaces off, and turns the bridge on', async () => {
++    const e = await dsh();
++    expect({
++      assistant: e.SUPPORTS_ASSISTANT,
++      bridge: e.SUPPORTS_WORKSHOP_BRIDGE,
++      appInstall: e.SUPPORTS_APP_INSTALL,
++      signIn: e.SUPPORTS_SIGN_IN,
++      outsideAgent: e.SUPPORTS_OUTSIDE_AGENT,
++      tourReels: e.SUPPORTS_TOUR_REELS,
++      generation: e.SUPPORTS_WORKSHOP_GENERATION,
++      stylize: e.SUPPORTS_STYLIZE,
++      planetScan: e.SUPPORTS_PLANET_SCAN,
++      share: e.SUPPORTS_SHARE,
++      tour: e.SUPPORTS_TOUR,
++      imageModeration: e.SUPPORTS_IMAGE_MODERATION,
++    }).toEqual({
++      assistant: false, bridge: true, appInstall: false, signIn: false, outsideAgent: false, tourReels: false,
++      generation: false, stylize: false, planetScan: false, share: false, tour: false, imageModeration: false,
++    });
++  });
++
++  it('keeps the editing core, catalog/models, SaveFile, JSON files and workers', async () => {
++    const e = await dsh();
++    expect([e.SUPPORTS_WORKERS, e.SUPPORTS_JSON_FILES, e.SUPPORTS_DOWNLOADS, e.SUPPORTS_PICTURE_IMPORT]).toEqual([true, true, true, false]);
++    expect([e.SUPPORTS_LETTER_GENERATION, e.SUPPORTS_PICTURE_GENERATION, e.SUPPORTS_VIDEO_IMPORT]).toEqual([false, false, false]);
++  });
++
++  it('leaves disabled Help pages and sections out of the DSH Help Center', async () => {
++    await dsh();
++    const { HELP_PAGES, HELP_GROUPS } = await import('../../../editor/help/catalog');
++    const ids = Object.keys(HELP_PAGES);
++    expect(ids).toContain('json');
++    expect(ids).toContain('checklist');
++    expect(ids).toContain('welcome');
++    for (const hidden of ['agent-intro', 'agent-setup', 'agent-run', 'generate', 'gen-island', 'maze', 'tour', 'share']) {
++      expect(ids, hidden).not.toContain(hidden);
++    }
++    expect(HELP_GROUPS.map((g) => g.id)).not.toContain('agent');
++    expect(HELP_GROUPS.map((g) => g.id)).not.toContain('generate');
++    const frame = HELP_PAGES.frame.sections.map((s) => ('anchor' in s ? s.anchor : null));
++    expect(frame).not.toContain('frame-assistant');
++  });
++
++  it('offers no commands for the folded-out assistant, generation, stylize, share or tour', async () => {
++    await dsh();
++    const { ALL_COMMANDS } = await import('../../../editor/commands/run');
++    const ids = new Set(ALL_COMMANDS.map((c) => c.id));
++    for (const gone of ['app.assistant', 'assistant.pinned', 'generate.land', 'generate.clear', 'export.illustration', 'share.range_set', 'app.export_image', 'app.import', 'app.blueprintShare', 'tour.start']) {
++      expect(ids.has(gone), gone).toBe(false);
++    }
++    for (const kept of ['app.export_json', 'app.reset_local_data', 'view.toggle', 'settings.language', 'map.notes']) {
++      expect(ids.has(kept), kept).toBe(true);
++    }
++  });
++
++  it('starts no live link and has no model catalog or model adapter in the DSH stubs', async () => {
++    const { outsideLink } = await import('../../../dsh/stubs/live-link');
++    expect(outsideLink.state).toBe('off');
++    await expect(outsideLink.start()).rejects.toThrow('no live link');
++    const catalog = await import('../../../dsh/stubs/model-catalog');
++    expect(catalog.MODEL_CATALOG_URL).toBe('');
++    await expect(catalog.ensureModelCatalog()).rejects.toThrow('no model catalog');
++    const connect = await import('../../../dsh/stubs/connect');
++    expect(() => connect.buildAdapter()).toThrow('no model adapter');
++  });
++
++  it('uses the DSH review policy: no automatic export review and no live map check', async () => {
++    const review = await import('../../../dsh/stubs/edition-review');
++    expect(review.automaticExportReview).toBe(false);
++    expect(review.liveMapCheck).toBeNull();
++    expect(review.automaticTextReview).toBe(true);
++    expect(review.textReviewAtCommit).toBe(false);
++    expect(Object.keys(review.exportPresetDescriptions).sort()).toEqual(['plain', 'share']);
++    const { ReviewTooLong } = await import('../../../pipelines/moderation/text/run/review-here');
++    expect(review.isReviewTooLong(new ReviewTooLong())).toBe(true);
++    expect(review.isReviewTooLong(new Error('x'))).toBe(false);
++    expect(typeof review.reviewBlueprintText).toBe('function');
++  });
++});
+diff --git a/src/__tests__/platform/build/lite-hosts.test.ts b/src/__tests__/platform/build/lite-hosts.test.ts
+index f7d47da..8ad3bc8 100644
+--- a/src/__tests__/platform/build/lite-hosts.test.ts
++++ b/src/__tests__/platform/build/lite-hosts.test.ts
+@@ -25,6 +25,8 @@ const OFFLINE = {
+   SUPPORTS_VIDEO_IMPORT: false, BUNDLES_LICENSE_TEXTS: true, SUPPORTS_CSS_MIN: false, WRAPS_EXPORT_OPTION_LABELS: true,
+   SUPPORTS_PICTURE_IMPORT: true, SUPPORTS_LETTER_GENERATION: true, SUPPORTS_TYPED_AUTHOR: true, SUPPORTS_PICTURE_GENERATION: true,
+   SUPPORTS_PICTURE_DOWNLOAD: false,
++  SUPPORTS_WORKSHOP_BRIDGE: false, SUPPORTS_WORKSHOP_GENERATION: true, SUPPORTS_STYLIZE: true,
++  SUPPORTS_PLANET_SCAN: true, SUPPORTS_SHARE: true, SUPPORTS_TOUR: true, SUPPORTS_IMAGE_MODERATION: true,
+ };
+ 
+ afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.resetModules(); });
+@@ -55,7 +57,8 @@ describe('[UI-25] what each Lite host offers', () => {
+ 
+   it('leaves the web edition every capability whatever host is named', async () => {
+     const web = capabilities(await edition(false, 'bilibili'));
+-    expect(Object.entries(web).filter(([name, value]) => value !== !/^(?:BUNDLES|WRAPS)_/.test(name))).toEqual([]);
++    expect(Object.entries(web).filter(([name, value]) => name !== 'SUPPORTS_WORKSHOP_BRIDGE' && value !== !/^(?:BUNDLES|WRAPS)_/.test(name))).toEqual([]);
++    expect(web.SUPPORTS_WORKSHOP_BRIDGE).toBe(false);
+   });
+ 
+   it('offers the web edition every language whatever host is named, and every host English, which every lookup falls back to', async () => {
+diff --git a/src/agent/tools/deps.ts b/src/agent/tools/deps.ts
+index fef0c0b..07e503c 100644
+--- a/src/agent/tools/deps.ts
++++ b/src/agent/tools/deps.ts
+@@ -130,4 +130,7 @@ export interface AgentToolDeps {
+   listAppActions?(): CommandInfo[];
+   /** Runs one command by id; an unknown id, a bad argument or a refusal answers with its reason. */
+   runAppAction?(id: string, args: Record<string, unknown>): Promise<CommandOutcome>;
++  /** Narrows the tool surface to the names this host may offer or run. Absent, every wired tool is
++   *  offered; a host with a smaller editing boundary (the DSH workshop page) sets it. */
++  toolFilter?(name: string): boolean;
+ }
+diff --git a/src/agent/tools/registry.ts b/src/agent/tools/registry.ts
+index ce3eaea..b2f5606 100644
+--- a/src/agent/tools/registry.ts
++++ b/src/agent/tools/registry.ts
+@@ -194,10 +194,10 @@ export interface HostTool { name: string; description: string; parameters: Recor
+ 
+ /** The tools with a handler whose every need `wires` answers for, in wire order. A protocol tool has no handler,
+  *  since the in-app loop answers it, so no host but that loop offers one. */
+-function offeredBy(wires: (seam: keyof AgentToolDeps) => boolean): HostTool[] {
++function offeredBy(wires: (seam: keyof AgentToolDeps) => boolean, allow: (name: string) => boolean = () => true): HostTool[] {
+   return TOOL_SCHEMAS.flatMap((schema) => {
+     const spec = toolSpec(schema.name)!;
+-    if (!spec.run || spec.needs?.some((seam) => !wires(seam))) return [];
++    if (!allow(schema.name) || !spec.run || spec.needs?.some((seam) => !wires(seam))) return [];
+     const readOnly = spec.access === 'read' && !spec.reaches && !spec.nests;
+     return [{ name: schema.name, description: schema.description, parameters: schema.inputSchema, readOnly }];
+   });
+@@ -205,7 +205,7 @@ function offeredBy(wires: (seam: keyof AgentToolDeps) => boolean): HostTool[] {
+ 
+ /** What a host that wires `has` offers: every tool with a handler whose `needs` the host wires. */
+ export function hostTools(has: Partial<AgentToolDeps>): HostTool[] {
+-  return offeredBy((seam) => has[seam] !== undefined);
++  return offeredBy((seam) => has[seam] !== undefined, (name) => has.toolFilter?.(name) ?? true);
+ }
+ 
+ /**
+@@ -254,9 +254,11 @@ export async function executeToolCall(call: ToolCall, deps: AgentToolDeps): Prom
+     // The one door: a call that can reach the map's history or an edit in flight waits here for a stroke the user or a
+     // generation run holds open, and is refused where that one stays open. Nothing behind the door runs under such a stroke.
+     const held = spec?.run && !('refusal' in args) && reachesMap(spec, scoped, args.input) && !(await freeToWrite(scoped));
+-    body = !spec?.run
++    body = deps.toolFilter && !deps.toolFilter(call.name)
+       ? { isError: true, content: unknownTool(call.name) }
+-      : 'refusal' in args ? args.refusal : held ? heldResult(scoped) : await spec.run(scoped, args.input);
++      : !spec?.run
++        ? { isError: true, content: unknownTool(call.name) }
++        : 'refusal' in args ? args.refusal : held ? heldResult(scoped) : await spec.run(scoped, args.input);
+   } catch (err) {
+     body = loopNoteResult(toolCrashed(err));
+   }
+diff --git a/src/agent/tools/script/run.ts b/src/agent/tools/script/run.ts
+index 8316830..4344286 100644
+--- a/src/agent/tools/script/run.ts
++++ b/src/agent/tools/script/run.ts
+@@ -345,7 +345,12 @@ export function scriptTool(host: ScriptHost) {
+     nests: true,
+     example: 'code: "print(look(region))"',
+     run: async (deps, { code }) => {
+-      try { return await runScript(deps, host, code); } catch (err) {
++      // A host that narrows its tool surface narrows the script's kit the same way: a filtered name is
++      // not in `tools`, not in help(), and is refused by the registry's own dispatch if called.
++      const kit = deps.toolFilter
++        ? { ...host, schema: (name: string) => (deps.toolFilter!(name) ? host.schema(name) : undefined), reach: (role: ScriptSession['role']) => host.reach(role).filter((name) => deps.toolFilter!(name)) }
++        : host;
++      try { return await runScript(deps, kit, code); } catch (err) {
+         // A fault of the kit's own fails this one script, and the next still runs.
+         if (deps.script) deps.script.running = false;
+         const why = quotedText(err instanceof Error ? err.message : String(err), LINE_CAP, true);
+diff --git a/src/dsh/agent-boot.ts b/src/dsh/agent-boot.ts
+new file mode 100644
+index 0000000..e7bca50
+--- /dev/null
++++ b/src/dsh/agent-boot.ts
+@@ -0,0 +1,15 @@
++/** DSH workshop: the assistant has no connection, session or pairing to hydrate at boot. */
++export function hydrateAssistantConnection(): Promise<void> { return Promise.resolve(); }
++export function watchRestoredSession(): () => void { return () => {}; }
++export function watchPairAddress(): () => void { return () => {}; }
++export function assistantJobRunning(): boolean { return false; }
++export const isConnected = (_state?: unknown): boolean => false;
++export const jobRunningIn = (_state?: unknown): boolean => false;
++export const PHASE_TRAITS = {};
++export const connectionGaps = (): string[] => ['no-assistant'];
++export const connectionReady = (): boolean => false;
++export const connectionStamp = (): null => null;
++export const effortKey = (): string => '';
++export const runnerSettings = (): never => { throw new Error('This edition has no assistant runner.'); };
++export function useAgentSession(): never { throw new Error('This edition has no assistant session.'); }
++export function useAgentConnection(): never { throw new Error('This edition has no assistant connection.'); }
+diff --git a/src/dsh/bridge.ts b/src/dsh/bridge.ts
+new file mode 100644
+index 0000000..af964b4
+--- /dev/null
++++ b/src/dsh/bridge.ts
+@@ -0,0 +1,364 @@
++/**
++ * The DSH workshop page bridge client. It connects the page to the host plugin's page channel
++ * (`/petit-workshop/api/page/*`), long-polls for `run_script` and `guide` calls, runs them through
++ * the model-less operator runner's tool host, posts results, and answers the host's lease with the
++ * poll's heartbeat. It never starts live-link, pairing, MCP, a model catalog or a model request.
++ */
++import {
++  SUPPORTS_ASSISTANT, SUPPORTS_WORKSHOP_BRIDGE, SUPPORTS_WORKSHOP_GENERATION, SUPPORTS_STYLIZE,
++  SUPPORTS_PLANET_SCAN, SUPPORTS_SHARE, SUPPORTS_TOUR, SUPPORTS_IMAGE_MODERATION, SUPPORTS_TOUR_REELS,
++} from '../platform/build/edition';
++import type { ToolHost } from '../agent/exec/tool-host';
++import { workshopLog } from './log';
++import { pageCredentials, pageGet, pagePost, postNeedEntry } from './page-client';
++import { setNotice, clearNotice } from './notice';
++import { loadWorkshopMap } from './map-store';
++import { mountWorkshopOperator, type WorkshopOperator } from './operator';
++
++/** Kept in step with the plugin package's version (`plugins/dsh-petit-workshop/package.json`). */
++export const PAGE_VERSION = '0.1.0';
++export const PROTOCOL = 1;
++
++interface PageCall { id: string; kind: 'run_script' | 'guide'; code?: string; section?: string }
++interface ConnectBody { ok?: boolean; error?: string; holderSession?: string; expected?: string; actual?: string }
++interface PollBody { call?: PageCall | null; error?: string }
++
++const GUIDE_SECTIONS = ['script', 'rules', 'traits', 'catalog', 'skills', 'tools', 'capabilities'] as const;
++type GuideSection = typeof GUIDE_SECTIONS[number];
++
++function logBoot(): void {
++  workshopLog('workshop.edition.boot', {
++    assistant: SUPPORTS_ASSISTANT,
++    bridge: SUPPORTS_WORKSHOP_BRIDGE,
++    generation: SUPPORTS_WORKSHOP_GENERATION,
++    stylize: SUPPORTS_STYLIZE,
++    scan: SUPPORTS_PLANET_SCAN,
++    shareGlyph: SUPPORTS_SHARE,
++    tourReels: SUPPORTS_TOUR_REELS,
++    moderation: SUPPORTS_IMAGE_MODERATION,
++  });
++  const hidden: [string, boolean][] = [
++    ['assistant', !SUPPORTS_ASSISTANT],
++    ['generation', !SUPPORTS_WORKSHOP_GENERATION],
++    ['stylize', !SUPPORTS_STYLIZE],
++    ['planet-scan', !SUPPORTS_PLANET_SCAN],
++    ['share', !SUPPORTS_SHARE],
++    ['tour', !SUPPORTS_TOUR],
++    ['image-moderation', !SUPPORTS_IMAGE_MODERATION],
++  ];
++  for (const [surface, isHidden] of hidden) {
++    if (isHidden) workshopLog('workshop.disabled.surface.hidden', { surface, count: 1 });
++  }
++}
++
++/** The capabilities text for the guide's `capabilities` section: what the page can do and what it
++ *  deliberately leaves out, plus the editing boundary of the exposed tools. */
++function capabilitiesGuide(tools: string): string {
++  return [
++    '# DSH workshop page capabilities',
++    '',
++    'This page is the PetitMaker map editor inside DeepSeek Harness. The host tool calls arrive over the page bridge and are executed by the page\'s model-less operator runner; the page never calls a model, a model catalog or a BYOK provider.',
++    '',
++    '## Kept',
++    '- Map editing core in 2D and 3D: terrain, water, roads, objects, planning annotations, grouping and selection',
++    '- The item catalog and its 2D/3D models',
++    '- Undo/redo, SaveFile v3 with migrations, JSON save export and JSON import',
++    '- Local text check, skill texts (playbooks), all interface languages, workers and wasm where the editor needs them',
++    '- `run_script` with its 20 second script limit, validation, auto-rollback, undo records and per-edit source records',
++    '',
++    '## Deliberately left out (no UI entry, no model request)',
++    '- The built-in assistant: chat, character, docked panel, assistant commands, welcome/help assistant pages',
++    '- BYOK provider settings, model catalog requests, key storage and account sign-in',
++    '- PWA install, pairing links, external program/MCP live-link',
++    '- Generation: island from a picture, maze, letter text and item pictures',
++    '- Illustration (local and online stylize)',
++    '- Planet scan from a recorded game video',
++    '- Pictorial sharing: share glyph, picture export and picture import',
++    '- The welcome tour and its reels',
++    '- Picture content moderation and OCR (the local text check stays)',
++    '',
++    `## Editing boundary`,
++    'The bridge exposes only the editing subset of the tool registry: map reading, placement, terrain and annotation edits, build checks, catalog/skills readings, undo/redo and `run_script`. App actions, editor commands, settings, reply suggestions, user questions, delegation and sharing tools are not offered or runnable.',
++    '',
++    `Tools exposed (${tools.split('\n').filter((line) => line.startsWith('- ')).length}):`,
++    tools,
++  ].join('\n');
++}
++
++async function readGuide(host: ToolHost, section: GuideSection): Promise<string | undefined> {
++  if (section === 'script' || section === 'rules' || section === 'traits' || section === 'catalog') {
++    return host.read(`petitmaker://guide/${section}`);
++  }
++  switch (section) {
++    case 'skills':
++      return host.read('petitmaker://skills');
++    case 'tools': {
++      const tools = await host.tools();
++      return [`# DSH workshop editing tools (${tools.length})`, '',
++        ...tools.map((tool) => `- \`${tool.name}\` (${tool.readOnly ? 'read' : 'write'}): ${tool.description}`)].join('\n');
++    }
++    case 'capabilities':
++      return capabilitiesGuide(await readGuide(host, 'tools') ?? '');
++    default:
++      return undefined;
++  }
++}
++
++function isGuideSection(section: string | undefined): section is GuideSection {
++  return section !== undefined && (GUIDE_SECTIONS as readonly string[]).includes(section);
++}
++
++function scriptTimedOut(content: string): boolean {
++  return /run too long|did not finish and was stopped|timed out|took too long/i.test(content);
++}
++
++type ScriptOutcome = { ok: boolean; result?: string; error?: string; settled: Promise<void> };
++
++/** Runs one `run_script` call through the operator's host, honoring the page's 20 second script limit
++ *  (the script engine's own bound) and mapping a timeout to the host's `script_timeout` result.
++ *  A timeout aborts the host call and the returned `settled` promise lets the poll loop wait for it
++ *  before accepting another call, so two scripts never overlap on the map. */
++async function runScriptCall(host: ToolHost, code: string, stopSignal?: AbortSignal): Promise<ScriptOutcome> {
++  const local = new AbortController();
++  const onStop = (): void => { local.abort(); };
++  if (stopSignal) {
++    if (stopSignal.aborted) local.abort();
++    else stopSignal.addEventListener('abort', onStop, { once: true });
++  }
++  let timer: ReturnType<typeof setTimeout> | null = null;
++  const call = Promise.resolve().then(() => host.call('run_script', { code }, local.signal))
++    .then((answer) => ({ answer }), (error: unknown) => ({ error: error instanceof Error ? error.message : String(error) }));
++  const settled = call.then(() => {}, () => {});
++  const timeout = new Promise<{ timeout: true }>((resolve) => {
++    timer = setTimeout(() => { local.abort(); resolve({ timeout: true }); }, 25_000);
++  });
++  try {
++    const outcome = await Promise.race([call, timeout]);
++    if ('timeout' in outcome) return { ok: false, error: 'script_timeout', settled };
++    if ('error' in outcome) {
++      return { ok: false, error: scriptTimedOut(outcome.error) ? 'script_timeout' : outcome.error, settled };
++    }
++    const answer = outcome.answer;
++    if (answer.isError) {
++      return { ok: false, error: scriptTimedOut(answer.content) ? 'script_timeout' : answer.content, settled };
++    }
++    return { ok: true, result: answer.content, settled };
++  } finally {
++    if (timer !== null) clearTimeout(timer);
++    stopSignal?.removeEventListener('abort', onStop);
++  }
++}
++
++const delay = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
++
++interface BridgeInstance {
++  creds: { session: string; token: string } | null;
++  stopped: boolean;
++  tornDown: boolean;
++  disconnectLogged: boolean;
++  operator: WorkshopOperator | null;
++  abort: AbortController;
++  retryTimer: ReturnType<typeof setTimeout> | null;
++  pageHide: (() => void) | null;
++}
++
++let active: BridgeInstance | null = null;
++
++function finish(inst: BridgeInstance, reason: 'pagehide' | 'error' | null, disconnect: boolean): void {
++  if (inst.tornDown) return;
++  inst.tornDown = true;
++  inst.stopped = true;
++  inst.abort.abort();
++  if (inst.retryTimer !== null) { clearTimeout(inst.retryTimer); inst.retryTimer = null; }
++  if (inst.pageHide) { window.removeEventListener('pagehide', inst.pageHide); inst.pageHide = null; }
++  const held = inst.operator;
++  inst.operator = null;
++  held?.leave();
++  if (disconnect && inst.creds) {
++    try { void pagePost('/disconnect', inst.creds, {}, true); } catch { /* keepalive best effort */ }
++  }
++  if (reason !== null && !inst.disconnectLogged) {
++    inst.disconnectLogged = true;
++    workshopLog('workshop.bridge.disconnect', { reason });
++  }
++  if (active === inst) active = null;
++}
++
++/** Starts the page bridge. It logs the edition boot, connects, mounts the operator runner, loads
++ *  the map, and long-polls for calls until the page hides, the lease is lost, or the caller's cleanup
++ *  runs. The returned cleanup tears down the whole lifecycle (timers, aborts, listener, operator seat,
++ *  best-effort disconnect), so a remount or StrictMode's second effect can start a fresh bridge. */
++export function startWorkshopBridge(): () => void {
++  if (active) return () => { finish(active!, 'pagehide', true); };
++  logBoot();
++  const creds = pageCredentials();
++  if (!creds) {
++    workshopLog('workshop.bridge.connect', { outcome: 'bad_token', protocol: PROTOCOL, pageVersion: PAGE_VERSION });
++    setNotice('工坊页面缺少会话参数，请从插件重新打开。');
++    return () => {};
++  }
++
++  const inst: BridgeInstance = {
++    creds, stopped: false, tornDown: false, disconnectLogged: false,
++    operator: null, abort: new AbortController(), retryTimer: null, pageHide: null,
++  };
++  active = inst;
++  const cleanup = (): void => { finish(inst, 'pagehide', true); };
++
++  const disconnectOnHide = (): void => { finish(inst, 'pagehide', true); };
++  inst.pageHide = disconnectOnHide;
++  window.addEventListener('pagehide', disconnectOnHide, { once: true });
++
++  const connect = async (): Promise<void> => {
++    if (inst.stopped) return;
++    const res = await pagePost<ConnectBody>('/connect', creds, { pageVersion: PAGE_VERSION, protocol: PROTOCOL });
++    if (inst.stopped) return;
++    if (res.status === 200 && res.body?.ok) {
++      workshopLog('workshop.bridge.connect', { outcome: 'ok', protocol: PROTOCOL, pageVersion: PAGE_VERSION });
++      clearNotice();
++      if (!inst.operator) {
++        const mounted = await mountWorkshopOperator();
++        if (inst.stopped) { mounted?.leave(); return; }
++        inst.operator = mounted;
++        if (mounted) {
++          workshopLog('workshop.operator.mount', {
++            model: false, toolsCount: mounted.totalTools, editingToolsCount: mounted.editingTools, seatName: 'dsh',
++          });
++        } else {
++          workshopLog('workshop.operator.mount', { model: false, toolsCount: 0, editingToolsCount: 0, seatName: 'dsh' });
++        }
++      }
++      try { await loadWorkshopMap(creds); } catch { /* notice set; saving stays disabled */ }
++      if (!inst.stopped) void poll();
++      return;
++    }
++    const outcome: 'bad_token' | 'busy' | 'version_mismatch' | 'network' =
++      res.status === 401 ? 'bad_token'
++        : res.status === 409 && res.body?.error === 'busy' ? 'busy'
++          : res.status === 409 ? 'version_mismatch' : 'network';
++    workshopLog('workshop.bridge.connect', { outcome, protocol: PROTOCOL, pageVersion: PAGE_VERSION });
++    if (outcome === 'bad_token') {
++      postNeedEntry(creds.session);
++      workshopLog('workshop.bridge.need_entry', { sessionId: creds.session });
++      setNotice('工坊页面连接已失效，请关闭本页并从插件重新打开。');
++      finish(inst, null, false);
++      return;
++    }
++    if (outcome === 'version_mismatch') {
++      setNotice('工坊页面版本与插件不匹配，请刷新页面或升级工坊插件。');
++      finish(inst, null, false);
++      return;
++    }
++    setNotice(outcome === 'busy' ? '工坊正在另一个会话中使用，正在等待连接…' : '工坊页面连接失败，正在重试…');
++    inst.retryTimer = setTimeout(() => {
++      inst.retryTimer = null;
++      if (!inst.stopped) void connect();
++    }, 2000);
++  };
++
++  const poll = async (): Promise<void> => {
++    while (!inst.stopped) {
++      const res = await pageGet<PollBody>('/poll', creds, { wait: '10000' }, inst.abort.signal);
++      if (inst.stopped) break;
++      if (res.status !== 200 || !res.body) {
++        workshopLog('workshop.bridge.poll', { outcome: 'error' });
++        if (res.status === 401) {
++          const error = res.body?.error;
++          if (error === 'bad_token' || error === undefined) {
++            postNeedEntry(creds.session);
++            workshopLog('workshop.bridge.need_entry', { sessionId: creds.session });
++          }
++          setNotice('工坊页面连接已失效，请关闭本页并从插件重新打开。');
++          finish(inst, 'error', false);
++          break;
++        }
++        await delay(1000);
++        continue;
++      }
++      const call = res.body.call ?? null;
++      if (!call) {
++        workshopLog('workshop.bridge.poll', { outcome: 'idle' });
++        await delay(120);
++        continue;
++      }
++      workshopLog('workshop.bridge.poll', { outcome: 'call', callId: call.id, kind: call.kind });
++      const began = performance.now();
++      let ok = true;
++      let result: string | undefined;
++      let error: string | undefined;
++      let scriptSettled: Promise<void> | null = null;
++      if (!inst.operator) {
++        const mounted = await mountWorkshopOperator();
++        if (inst.stopped) { mounted?.leave(); break; }
++        inst.operator = mounted;
++      }
++      if (!inst.operator) {
++        ok = false;
++        error = 'the workshop has no map to work on';
++      } else if (call.kind === 'run_script') {
++        if (typeof call.code !== 'string') { ok = false; error = 'run_script requires code'; }
++        else {
++          const done = await runScriptCall(inst.operator.host, call.code, inst.abort.signal);
++          ok = done.ok;
++          result = done.result;
++          error = done.error;
++          scriptSettled = done.settled;
++        }
++      } else if (call.kind === 'guide') {
++        if (!isGuideSection(call.section)) { ok = false; error = `unknown guide section: ${String(call.section)}`; }
++        else {
++          const text = await readGuide(inst.operator.host, call.section);
++          if (text === undefined) { ok = false; error = `unknown guide section: ${call.section}`; }
++          else { result = text; workshopLog('workshop.guide.section', { section: call.section, chars: text.length }); }
++        }
++      } else {
++        ok = false;
++        error = `unknown call kind: ${String((call as { kind?: unknown }).kind)}`;
++      }
++      if (inst.stopped) break;
++      const durationMs = Math.round(performance.now() - began);
++      const sent = await pagePost<{ ok?: boolean; error?: string }>('/result', creds, {
++        callId: call.id,
++        ok,
++        ...(result !== undefined ? { result } : {}),
++        ...(ok ? {} : { error: error ?? 'script failed' }),
++      });
++      workshopLog('workshop.call.complete', {
++        callId: call.id, kind: call.kind, ok, durationMs, resultLength: result?.length ?? 0,
++      });
++      if (sent.status === 404) {
++        workshopLog('workshop.bridge.result', { callId: call.id, status: 404, error: sent.body?.error ?? 'unknown_call' });
++      } else if (sent.status !== 200 && sent.status !== 401) {
++        workshopLog('workshop.bridge.result', { callId: call.id, status: sent.status, outcome: 'error' });
++      }
++      if (sent.status === 401) {
++        workshopLog('workshop.bridge.poll', { outcome: 'error' });
++        if (sent.body?.error === 'bad_token') {
++          postNeedEntry(creds.session);
++          workshopLog('workshop.bridge.need_entry', { sessionId: creds.session });
++        }
++        setNotice('工坊页面连接已失效，请关闭本页并从插件重新打开。');
++        finish(inst, 'error', false);
++        break;
++      }
++      // Never start another script while a timed-out host call is still settling.
++      if (scriptSettled) await scriptSettled;
++      if (inst.stopped) break;
++    }
++  };
++
++  void connect();
++  return cleanup;
++}
++
++/** Stops the active bridge fully: timers, listener, poll abort, operator seat and a best-effort
++ *  disconnect. A later `startWorkshopBridge` connects again. */
++export function stopWorkshopBridge(): void {
++  if (active) finish(active, 'pagehide', true);
++}
++
++/** Tests only: stops any bridge and forgets its instance. */
++export function __resetWorkshopBridge(): void {
++  stopWorkshopBridge();
++  active = null;
++}
+diff --git a/src/dsh/edition-surfaces.tsx b/src/dsh/edition-surfaces.tsx
+new file mode 100644
+index 0000000..822d6e0
+--- /dev/null
++++ b/src/dsh/edition-surfaces.tsx
+@@ -0,0 +1,33 @@
++/**
++ * The DSH edition's surfaces: the workshop window set, no assistant panel or character, no
++ * illustration entry and no assistant's own warm files. The Help Center stays.
++ */
++import type { ComponentType } from 'react';
++import { Windows } from './windows/Windows';
++import { loadHelpFactsAbove, loadHelpModal, loadWhatsThisLayer } from '../ui/help/loaders';
++import { useContextHelp } from '../ui/help/use-context-help';
++import type { EditionSurfaces } from '../ui/shell/handed-surfaces';
++
++const None: ComponentType = () => null;
++const loadNothing = (): Promise<undefined> => Promise.resolve(undefined);
++
++export const surfaces: EditionSurfaces = {
++  Windows,
++  CharacterHost: None,
++  PanelColumn: None,
++  StylizeEntry: None,
++  loadPanelColumn: loadNothing,
++  loadStylizeWindow: loadNothing,
++  editionWarmFiles: () => [],
++  useAssistantConnected: () => false,
++  useAssistantJobRunning: () => false,
++  loadHelpModal,
++  loadWhatsThisLayer,
++  loadHelpFactsAbove,
++  useContextHelp,
++};
++
++export function clearAssistantSession(): void {}
++export function assistantJobRunning(): boolean { return false; }
++export function watchPairAddress(): () => void { return () => {}; }
++export function watchRestoredSession(): () => void { return () => {}; }
+diff --git a/src/dsh/help-edition.ts b/src/dsh/help-edition.ts
+new file mode 100644
+index 0000000..b55856f
+--- /dev/null
++++ b/src/dsh/help-edition.ts
+@@ -0,0 +1,18 @@
++/** DSH workshop: the Help Center keeps its text and demos; the web edition's live surface figures
++ *  (which mount the assistant, stylize and share windows) are folded out, as are the provider
++ *  console links and the tour reels. */
++import type { ComponentType } from 'react';
++import type { HelpFigure } from '../ui/help/page-figures';
++import type { helpProvider as webHelpProvider } from '../ui/help/edition-help';
++
++export const helpProvider = (): ReturnType<typeof webHelpProvider> | undefined => undefined;
++export const HELP_SURFACES: Record<string, ComponentType> = {};
++export const PROVIDER_IDS: readonly never[] = [];
++export const providerBaseUrls = (): string[] => [];
++
++export function editionFigure(figure: HelpFigure | undefined): HelpFigure | undefined {
++  if (!figure) return undefined;
++  if (figure.kind === 'surface') return undefined;
++  if (figure.kind === 'reel') return figure.fallback;
++  return figure;
++}
+diff --git a/src/dsh/log.ts b/src/dsh/log.ts
+new file mode 100644
+index 0000000..9e99763
+--- /dev/null
++++ b/src/dsh/log.ts
+@@ -0,0 +1,27 @@
++import { workshopLogStored } from '../platform/storage/prefs';
++
++/** Page-side log for the DSH workshop. Off by default; enabled with
++ *  localStorage['petit-workshop:log']='1' or globalThis.__PETIT_WORKSHOP_LOG__ = true.
++ *  Never pass tokens, map content or script source: log lengths and ids only. */
++const SECRET_KEY = /token|authorization|password|secret|document|code(s)?$/i;
++
++function logEnabled(): boolean {
++  const globalOn = (globalThis as { __PETIT_WORKSHOP_LOG__?: unknown }).__PETIT_WORKSHOP_LOG__;
++  if (globalOn === true) return true;
++  return workshopLogStored();
++}
++
++function render(value: unknown): string {
++  if (typeof value === 'string') return /\s/.test(value) ? JSON.stringify(value) : value;
++  return String(value);
++}
++
++export function workshopLog(event: string, fields: Record<string, unknown> = {}): void {
++  if (!logEnabled()) return;
++  const parts = Object.entries(fields)
++    .filter(([key, value]) => value !== undefined && !SECRET_KEY.test(key))
++    .map(([key, value]) => `${key}=${render(value)}`);
++  try { console.info(`[petit-workshop] event=${event}${parts.length ? ` ${parts.join(' ')}` : ''}`); } catch { /* logging never breaks the page */ }
++}
++
++export { logEnabled };
+diff --git a/src/dsh/map-autosave.ts b/src/dsh/map-autosave.ts
+new file mode 100644
+index 0000000..ec5d4d5
+--- /dev/null
++++ b/src/dsh/map-autosave.ts
+@@ -0,0 +1,200 @@
++/**
++ * The DSH map store's autosave half: the same `Autosave` interface the editor's session triggers call,
++ * but every write goes through the page bridge (`POST /petit-workshop/api/page/map` with
++ * `expectedRevision`) instead of localStorage. There is no localStorage map fallback: a failed write
++ * shows a visible notice and leaves the previous revision untouched; a conflict stops saving until
++ * the page is refreshed.
++ */
++import { buildSaveFile } from '../io/save/json-codec';
++import { host } from '../editor/host/host';
++import { persistedCamera } from '../io/save/sections/camera';
++import type { GridState } from '../core/model/types';
++import type { PersistedCamera } from '../io/save/format';
++import type { HistoryEntry } from '../core/commands/command-apply';
++import type { LandmarkClearance } from '../tools/repair';
++import { AUTOSAVE_DEBOUNCE_MS, AUTOSAVE_LONGEST_WAIT_MS } from '../io/storage/facts';
++import { pageCredentials, pagePost } from './page-client';
++import { setNotice } from './notice';
++import { workshopLog } from './log';
++
++export type AutosaveFault = 'unavailable' | 'full' | 'refused' | 'oversize';
++
++export interface Autosave {
++  schedule(state: GridState, reason?: 'initialize' | 'edit'): void;
++  flush(): void;
++  setHeld(on: boolean): void;
++  clear(): void;
++  setSuspended(on: boolean): void;
++  isSuspended(): boolean;
++  fault(): AutosaveFault | null;
++  onFault(listener: (fault: AutosaveFault | null) => void): () => void;
++}
++
++export interface RestoredAutosave {
++  state: GridState;
++  camera?: PersistedCamera;
++  history?: HistoryEntry[];
++  cleared?: LandmarkClearance;
++  source?: string;
++}
++
++let ready = false;
++let halted = false;
++let revision = 0;
++let latest: GridState | null = null;
++let timer: ReturnType<typeof setTimeout> | null = null;
++let longest: ReturnType<typeof setTimeout> | null = null;
++let inFlight = false;
++let again = false;
++let suspended = false;
++let held = false;
++let fault: AutosaveFault | null = null;
++const faultListeners = new Set<(fault: AutosaveFault | null) => void>();
++
++function setFault(next: AutosaveFault | null): void {
++  if (next === fault) return;
++  fault = next;
++  for (const listener of [...faultListeners]) listener(next);
++}
++
++function cancelTimers(): void {
++  if (timer !== null) { clearTimeout(timer); timer = null; }
++  if (longest !== null) { clearTimeout(longest); longest = null; }
++}
++
++/** Arms the store once the bridge map loaded (or was confirmed empty): the startup's default canvas
++ *  is never written over the stored map. */
++export function configureMapAutosave(next: { revision: number }): void {
++  cancelTimers();
++  ready = true;
++  halted = false;
++  revision = next.revision;
++  latest = null;
++  setFault(null);
++}
++
++/** Stops all writes; used by tests and a page losing its lease. */
++export function resetMapAutosave(): void {
++  cancelTimers();
++  ready = false;
++  halted = false;
++  revision = 0;
++  latest = null;
++  inFlight = false;
++  again = false;
++}
++
++export function mapRevision(): number { return revision; }
++
++async function write(): Promise<void> {
++  if (inFlight) { again = true; return; }
++  cancelTimers();
++  if (!ready || halted || suspended || held) return;
++  const state = latest;
++  latest = null;
++  if (!state) return;
++  const creds = pageCredentials();
++  if (!creds) return;
++  inFlight = true;
++  const expectedRevision = revision;
++  let document: ReturnType<typeof buildSaveFile>;
++  let json: string;
++  try {
++    document = buildSaveFile(state, persistedCamera(host.camera.get2d(), host.camera.get3d()));
++    json = JSON.stringify(document);
++  } catch {
++    inFlight = false;
++    setFault('refused');
++    return;
++  }
++  const bytes = new TextEncoder().encode(json).length;
++  const res = await pagePost<{ ok?: boolean; revision?: number; error?: string; currentRevision?: number }>('/map', creds, { expectedRevision, document });
++  inFlight = false;
++  if (res.status === 200 && res.body?.ok) {
++    revision = typeof res.body.revision === 'number' ? res.body.revision : revision + 1;
++    setFault(null);
++    workshopLog('workshop.map.save', { outcome: 'ok', revision, expectedRevision, bytes });
++  } else if (res.status === 409) {
++    const currentRevision = res.body?.currentRevision;
++    workshopLog('workshop.map.save', { outcome: 'conflict', revision, expectedRevision, bytes });
++    workshopLog('workshop.map.conflict', { expectedRevision, currentRevision });
++    halted = true;
++    setFault('refused');
++    setNotice(`地图已在另一个窗口中被修改（当前版本 ${String(currentRevision ?? '?')}），请刷新页面后重试。你的本次修改未保存。`);
++  } else if (res.status === 413) {
++    workshopLog('workshop.map.save', { outcome: 'too_large', revision, expectedRevision, bytes });
++    halted = true;
++    setFault('oversize');
++    setNotice(`地图数据过大（${bytes} 字节），无法保存。请删除部分内容后刷新页面重试。`);
++  } else if (res.status === 422) {
++    workshopLog('workshop.map.save', { outcome: 'invalid', revision, expectedRevision, bytes });
++    halted = true;
++    setFault('refused');
++    setNotice('地图数据无效，无法保存。请刷新页面后重试。');
++  } else if (res.status === 401 || res.status === 403) {
++    workshopLog('workshop.map.save', { outcome: 'invalid', status: res.status, revision, expectedRevision, bytes });
++    halted = true;
++    setFault('refused');
++    setNotice('工坊页面连接已失效，请关闭本页并从插件重新打开。');
++  } else if (res.status === 500) {
++    workshopLog('workshop.map.save', { outcome: 'invalid', status: res.status, revision, expectedRevision, bytes });
++    halted = true;
++    setFault('unavailable');
++    setNotice('地图保存失败（服务错误），当前编辑不会保存。请刷新页面后重试。');
++  } else {
++    workshopLog('workshop.map.save', { outcome: 'network', status: res.status, revision, expectedRevision, bytes });
++    setFault('unavailable');
++    setNotice('地图保存失败（网络或服务错误），稍后编辑会重试。若持续失败请刷新页面。');
++  }
++  if (again) {
++    again = false;
++    // A newer edit may have arrived while this write was in flight: never reschedule the stale
++    // pre-save snapshot (`state`); always hand the newest `latest` back to the debounce.
++    if (latest && !halted) schedule(latest, 'edit');
++  }
++}
++
++function schedule(state: GridState, reason?: 'initialize' | 'edit'): void {
++  if (!ready || halted || suspended) return;
++  latest = state;
++  if (held) return;
++  if (reason === 'initialize' && timer === null) return;
++  if (timer === null) {
++    timer = setTimeout(() => { timer = null; void write(); }, AUTOSAVE_DEBOUNCE_MS);
++  }
++  if (longest === null) {
++    longest = setTimeout(() => { longest = null; void write(); }, AUTOSAVE_LONGEST_WAIT_MS);
++  }
++}
++
++/** The live map's writer, matching the localStorage one's interface. */
++export function createAutosave(_sources: { camera(): PersistedCamera | undefined; history(state: GridState): readonly HistoryEntry[] | undefined }): Autosave {
++  return {
++    schedule,
++    flush: () => { if (ready && !halted && !suspended && !held) void write(); },
++    setHeld: (on) => {
++      if (held === on) return;
++      held = on;
++      if (held) cancelTimers();
++      else if (latest) { schedule(latest, 'edit'); }
++    },
++    clear: () => { cancelTimers(); latest = null; },
++    setSuspended: (on) => {
++      if (suspended === on) return;
++      suspended = on;
++      if (suspended) cancelTimers();
++      else if (latest) schedule(latest, 'edit');
++    },
++    isSuspended: () => suspended,
++    fault: () => fault,
++    onFault: (listener) => {
++      faultListeners.add(listener);
++      return () => { faultListeners.delete(listener); };
++    },
++  };
++}
++
++/** No map is restored from localStorage in the DSH page: the bridge's map endpoint is the only source. */
++export function readRestorableAutosave(): RestoredAutosave | null {
++  return null;
++}
+diff --git a/src/dsh/map-store.ts b/src/dsh/map-store.ts
+new file mode 100644
+index 0000000..24c89b6
+--- /dev/null
++++ b/src/dsh/map-store.ts
+@@ -0,0 +1,57 @@
++/** Loading the bridge map into the editor: parse/migrate through the same SaveFile v3 code as a file
++ *  import, then restore it through the editor's own restore path (repair, arrival, camera, history). */
++import { parseSave } from '../io/save/parse';
++import { loadParsedSave } from '../io/save/open-save';
++import { readParsedSaveCamera } from '../io/save/sections/camera';
++import { restoreSession } from '../editor/opening/restore';
++import { configureMapAutosave } from './map-autosave';
++import { pageGet, type PageCredentials } from './page-client';
++import { setNotice } from './notice';
++import { workshopLog } from './log';
++
++export class MapLoadError extends Error {
++  constructor(readonly status: number, readonly reason: string) {
++    super(`map load failed: ${reason}`);
++    this.name = 'MapLoadError';
++  }
++}
++
++/** Loads the stored map (if any) and arms autosave at its revision. Throws MapLoadError on a failed
++ *  load; the caller shows the notice and keeps saving disabled so the stored map is never replaced. */
++export async function loadWorkshopMap(creds: PageCredentials): Promise<void> {
++  const res = await pageGet<{ revision?: number; document?: unknown; error?: string }>('/map', creds);
++  if (res.status === 200 && res.body) {
++    const revision = typeof res.body.revision === 'number' ? res.body.revision : 0;
++    const document = res.body.document;
++    if (document === null || document === undefined) {
++      workshopLog('workshop.map.load', { outcome: 'empty', revision, bytes: 0 });
++      configureMapAutosave({ revision });
++      return;
++    }
++    const bytes = new TextEncoder().encode(JSON.stringify(document)).length;
++    try {
++      const raw = document as Record<string, unknown>;
++      const parsed = parseSave(raw);
++      const loaded = loadParsedSave(parsed);
++      const camera = readParsedSaveCamera(raw);
++      restoreSession({
++        state: loaded.state,
++        ...(loaded.cleared ? { cleared: loaded.cleared } : {}),
++        ...(camera ? { camera } : {}),
++      });
++      workshopLog('workshop.map.load', { outcome: 'ok', revision, bytes });
++      configureMapAutosave({ revision });
++    } catch {
++      workshopLog('workshop.map.load', { outcome: 'error', revision, bytes });
++      setNotice('地图加载失败，当前编辑不会保存。请刷新页面重试。');
++      throw new MapLoadError(res.status, 'corrupt');
++    }
++    return;
++  }
++  const reason = res.status === 422 ? 'corrupt' : res.status === 401 ? 'unauthorized' : res.status === 500 ? 'read_failed' : 'network';
++  workshopLog('workshop.map.load', { outcome: 'error', revision: 0, bytes: 0 });
++  setNotice(res.status === 401
++    ? '工坊页面连接已失效，请关闭本页并从插件重新打开。'
++    : '地图加载失败，当前编辑不会保存。请刷新页面重试。');
++  throw new MapLoadError(res.status, reason);
++}
+diff --git a/src/dsh/notice.ts b/src/dsh/notice.ts
+new file mode 100644
+index 0000000..68c32e9
+--- /dev/null
++++ b/src/dsh/notice.ts
+@@ -0,0 +1,50 @@
++/** A visible page notice for the workshop's connection, map load and map save states. The editor's own
++ *  toasts need the i18n tables and the editor root, which may not be mounted when the bridge starts. */
++
++let host: HTMLDivElement | null = null;
++let message: string | null = null;
++
++function element(): HTMLDivElement {
++  if (host) return host;
++  const box = document.createElement('div');
++  box.setAttribute('data-petit-workshop-notice', '');
++  box.setAttribute('role', 'status');
++  Object.assign(box.style, {
++    position: 'fixed', top: '12px', left: '50%', transform: 'translateX(-50%)', zIndex: '2147483647',
++    maxWidth: 'min(680px, calc(100vw - 32px))', padding: '10px 14px', borderRadius: '10px',
++    background: '#1f2937', color: '#f9fafb', font: '13px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif',
++    boxShadow: '0 6px 24px rgba(0,0,0,.28)', display: 'none', alignItems: 'center', gap: '12px',
++  } as CSSStyleDeclaration);
++  document.body.appendChild(box);
++  host = box;
++  return box;
++}
++
++/** Shows (or replaces) the workshop's page notice, with a refresh action. */
++export function setNotice(text: string): void {
++  message = text;
++  if (typeof document === 'undefined' || !document.body) return;
++  const box = element();
++  box.replaceChildren();
++  const label = document.createElement('span');
++  label.textContent = text;
++  label.style.flex = '1 1 auto';
++  const refresh = document.createElement('button');
++  refresh.type = 'button';
++  refresh.textContent = '刷新页面';
++  Object.assign(refresh.style, {
++    flex: '0 0 auto', padding: '4px 10px', borderRadius: '6px', border: '1px solid rgba(255,255,255,.35)',
++    background: 'transparent', color: '#f9fafb', font: 'inherit', cursor: 'pointer',
++  } as CSSStyleDeclaration);
++  refresh.addEventListener('click', () => location.reload());
++  box.append(label, refresh);
++  box.style.display = 'flex';
++}
++
++/** Clears the notice once the page is connected and the map loaded. */
++export function clearNotice(): void {
++  message = null;
++  if (host) host.style.display = 'none';
++}
++
++export function noticeText(): string | null { return message; }
+diff --git a/src/dsh/operator.ts b/src/dsh/operator.ts
+new file mode 100644
+index 0000000..b640584
+--- /dev/null
++++ b/src/dsh/operator.ts
+@@ -0,0 +1,144 @@
++/**
++ * The DSH workshop's model-less operator runner. It seats the page as an outside caller
++ * (`runner.outside('dsh')`) so the bridge's run_script calls go through the same loop, the same
++ * editing tools, the same 20s script limit, validation, auto-rollback, undo and source records as
++ * the assistant's own script mode. No provider adapter, model catalog, key or sign-in is ever built
++ * or requested: the runner's model seat is never opened.
++ */
++import { createLog, subscribe } from '../agent/core/log';
++import { createRunner } from '../agent/exec/runner';
++import type { SessionPort } from '../agent/exec/session-port';
++import type { ToolHost } from '../agent/exec/tool-host';
++import { pageHostTools } from '../agent/tools';
++import type { AgentToolDeps } from '../agent/tools/deps';
++import { executeToolCall } from '../agent/tools/registry';
++import { callApproved } from '../agent/core/loop/input/gates';
++import { jobUndoFloor } from '../agent/core/loop/job/job-reads';
++import { liveAnnotationsLayer, ownAnnotations } from '../agent/exec/annotations-layer';
++import { takeGroundSnapshot, takeMapRegionSnapshot, takeMapSnapshot } from '../agent/exec/snapshot';
++import { terrainRectUnder } from '../agent/tools/cells';
++import { localizedName } from '../i18n/context';
++import { getCatalogItem } from '../state/catalog/catalog';
++import { singleSelection } from '../state/selection/selection';
++import { useEditorStore } from '../state/store';
++import { shownMap } from '../state/map/map-stand-in';
++import { regionOf } from '../state/editing/region';
++import { host } from '../editor/host/host';
++import { editAnnotationsOn } from '../editor/editing/annotation-edit';
++import type { GridState } from '../core/model/types';
++
++/** Tools that are not part of the DSH editing boundary: chat/loop protocol, app commands, settings,
++ *  sharing and delegation. The bridge gets the map editing, reading, undo/redo and script tools. */
++const NOT_EDITING = new Set([
++  'list_app_actions', 'run_app_action', 'suggest_reply', 'ask_user', 'delegate_task', 'update_plan',
++  'share', 'export', 'settings', 'plan',
++]);
++
++export function isEditingTool(name: string): boolean {
++  return !NOT_EDITING.has(name);
++}
++
++/** A session port with one in-memory log: nothing of the assistant's session is stored or hydrated. */
++function createWorkshopSession(): SessionPort {
++  const log = createLog();
++  return {
++    log: () => log,
++    watch: (listener) => subscribe(log, listener),
++    returnNotes: () => {},
++    setLive: () => {},
++    setChildLive: () => {},
++  };
++}
++
++/** The editing boundary over the live editor: the assistant's tool dependencies without app
++ *  actions, connection state or a model; every edit is recorded as made by the DSH caller. */
++export function makeWorkshopDeps(session: SessionPort, outside?: string): AgentToolDeps {
++  const live = useEditorStore.getState();
++  const { gridState, commandExecutor } = live;
++  if (!gridState || !commandExecutor) throw new Error('the workshop has no map to work on');
++  const region = regionOf(live, 'agent');
++  const deps: AgentToolDeps = {
++    toolFilter: isEditingTool,
++    catalogName: (id) => {
++      const item = getCatalogItem(id);
++      return item ? localizedName(item.name, useEditorStore.getState().locale) : undefined;
++    },
++    interfaceLanguage: () => useEditorStore.getState().locale,
++    getState: () => gridState,
++    getExecutor: () => commandExecutor,
++    editAnnotations: (edit) => editAnnotationsOn(gridState, edit),
++    getRegion: () => region,
++    getSelectedBlock: () => singleSelection(useEditorStore.getState().selection),
++    undoFloor: () => jobUndoFloor(session.log()),
++    takenBack: new Map(),
++    onFlash: (sets) => { if (shownMap(useEditorStore.getState()) === gridState) host.feedback.flash(sets); },
++    onMapLeft: (listener) => {
++      const left = (st: { gridState: unknown; commandExecutor: unknown }) => st.gridState !== gridState || st.commandExecutor !== commandExecutor;
++      if (left(useEditorStore.getState())) { listener(); return () => {}; }
++      const off = useEditorStore.subscribe((st) => { if (left(st)) { off(); listener(); } });
++      return off;
++    },
++    getProvenanceSource: (toolCallId) => ({
++      provider: 'dsh',
++      model: outside ?? 'dsh',
++      ...(toolCallId !== undefined ? { toolCallId } : {}),
++      userApproved: toolCallId !== undefined && callApproved(session.log(), toolCallId),
++    }),
++    // The record pictures of what a call looked at: no model reads them in this edition.
++    scene: async ({ rect, layer }) => {
++      if (layer === 'ground') return (await takeGroundSnapshot(gridState, rect && terrainRectUnder(rect))).url;
++      return rect ? takeMapRegionSnapshot(gridState, rect, layer === 'plan') : takeMapSnapshot(gridState, layer === 'plan');
++    },
++  };
++  const layer = liveAnnotationsLayer();
++  if (layer) {
++    deps.annotationsLayer = layer;
++    deps.ownAnnotations = ownAnnotations(() => session.log(), layer);
++  }
++  return deps;
++}
++
++export interface WorkshopOperator {
++  host: ToolHost;
++  /** All tools the registry could offer a page. */
++  totalTools: number;
++  /** The editing subset the bridge may call. */
++  editingTools: number;
++  leave(): void;
++}
++
++/**
++ * Mounts the operator runner once the editor's command executor exists. The returned host is the
++ * bridge's only door to the map: run_script calls are seated as the outside caller `dsh`, and the
++ * guide resources are read from the same wiring. Returns null while the editor has no executor.
++ */
++export async function mountWorkshopOperator(): Promise<WorkshopOperator | null> {
++  const executor = useEditorStore.getState().commandExecutor;
++  if (!executor) return null;
++  const session = createWorkshopSession();
++  const registry = executor.getRegistry();
++  const runner = createRunner({
++    providerId: 'custom',
++    apiKey: '',
++    model: '',
++    oversight: 'yolo',
++    makeToolDeps: () => makeWorkshopDeps(session),
++    makeOutsideDeps: (caller) => makeWorkshopDeps(session, caller),
++    registry,
++    session,
++  });
++  const outside = runner.outside('dsh');
++  const tools = await outside.host.tools();
++  return {
++    host: outside.host,
++    totalTools: pageHostTools().length,
++    editingTools: tools.length,
++    leave: () => {
++      try { outside.leave(); } catch { /* already left */ }
++      try { runner.stop(); } catch { /* already stopped */ }
++    },
++  };
++}
++
++export { executeToolCall };
++export type { GridState };
+diff --git a/src/dsh/page-client.ts b/src/dsh/page-client.ts
+new file mode 100644
+index 0000000..2ade2cd
+--- /dev/null
++++ b/src/dsh/page-client.ts
+@@ -0,0 +1,62 @@
++/** The page channel's transport: same-origin requests to `/petit-workshop/api/page/*` only.
++ *  The session and token live in the page URL and are attached to every request; they are never logged. */
++
++export interface PageCredentials { session: string; token: string }
++
++const PAGE_API = '/petit-workshop/api/page';
++
++/** Reads `session` and `token` from the page URL. */
++export function pageCredentials(): PageCredentials | null {
++  try {
++    const query = new URLSearchParams(location.search);
++    const session = query.get('session');
++    const token = query.get('token');
++    return session && token ? { session, token } : null;
++  } catch {
++    return null;
++  }
++}
++
++export interface PageResponse<T> { status: number; body: T | null }
++
++async function readBody<T>(res: Response): Promise<T | null> {
++  try { return await res.json() as T; } catch { return null; }
++}
++
++/** POST one JSON request to the page channel. Network failures answer status 0. */
++export async function pagePost<T>(path: string, creds: PageCredentials, body: Record<string, unknown>, keepalive = false): Promise<PageResponse<T>> {
++  try {
++    const res = await fetch(`${PAGE_API}${path}`, {
++      method: 'POST',
++      headers: { 'content-type': 'application/json' },
++      body: JSON.stringify({ session: creds.session, token: creds.token, ...body }),
++      credentials: 'same-origin',
++      cache: 'no-store',
++      keepalive,
++    });
++    return { status: res.status, body: await readBody<T>(res) };
++  } catch {
++    return { status: 0, body: null };
++  }
++}
++
++/** GET one page-channel request with the session and token in the query. */
++export async function pageGet<T>(path: string, creds: PageCredentials, query: Record<string, string> = {}, signal?: AbortSignal): Promise<PageResponse<T>> {
++  try {
++    const params = new URLSearchParams({ session: creds.session, token: creds.token, ...query });
++    const res = await fetch(`${PAGE_API}${path}?${params.toString()}`, {
++      method: 'GET',
++      credentials: 'same-origin',
++      cache: 'no-store',
++      ...(signal ? { signal } : {}),
++    });
++    return { status: res.status, body: await readBody<T>(res) };
++  } catch {
++    return { status: 0, body: null };
++  }
++}
++
++/** Tells the host frame that a reloaded page lost its token and needs a fresh entry. */
++export function postNeedEntry(sessionId: string): void {
++  try { window.parent?.postMessage({ type: 'petit-workshop:need-entry', sessionId }, location.origin); } catch { /* no parent */ }
++}
+diff --git a/src/dsh/stubs/BlueprintShareWindow.tsx b/src/dsh/stubs/BlueprintShareWindow.tsx
+new file mode 100644
+index 0000000..4e01196
+--- /dev/null
++++ b/src/dsh/stubs/BlueprintShareWindow.tsx
+@@ -0,0 +1,2 @@
++/** DSH workshop: sharing blueprints as pictures/files is folded out. */
++export function BlueprintShareWindow(_props?: unknown) { return null; }
+diff --git a/src/dsh/stubs/DockedAssistant.tsx b/src/dsh/stubs/DockedAssistant.tsx
+new file mode 100644
+index 0000000..c087393
+--- /dev/null
++++ b/src/dsh/stubs/DockedAssistant.tsx
+@@ -0,0 +1,2 @@
++/** DSH workshop: there is no in-page assistant panel. */
++export function DockedAssistant(_props: { hidden?: boolean; onClose?: () => void }) { return null; }
+diff --git a/src/dsh/stubs/ExportPanel.tsx b/src/dsh/stubs/ExportPanel.tsx
+new file mode 100644
+index 0000000..b3ad768
+--- /dev/null
++++ b/src/dsh/stubs/ExportPanel.tsx
+@@ -0,0 +1,2 @@
++/** DSH workshop: pictorial sharing (picture export) is folded out; the JSON save stays in the share window. */
++export function ExportPanel(_props: unknown) { return null; }
+diff --git a/src/dsh/stubs/GenerateShelf.tsx b/src/dsh/stubs/GenerateShelf.tsx
+new file mode 100644
+index 0000000..3c4ebf9
+--- /dev/null
++++ b/src/dsh/stubs/GenerateShelf.tsx
+@@ -0,0 +1,2 @@
++/** DSH workshop: the generation shelves are folded out. */
++export function GenerateShelf(_props?: { initialKind?: string }) { return null; }
+diff --git a/src/dsh/stubs/HelpReel.tsx b/src/dsh/stubs/HelpReel.tsx
+new file mode 100644
+index 0000000..811c260
+--- /dev/null
++++ b/src/dsh/stubs/HelpReel.tsx
+@@ -0,0 +1,5 @@
++/** DSH workshop: no tour reels ship; Help figures fall back to their demos. */
++export function useHelpReel(_kind: unknown): { files: null; form: string } {
++  return { files: null, form: 'mouse-land' };
++}
++export function HelpReel(_props: { kind: string }) { return null; }
+diff --git a/src/dsh/stubs/PlanetImportWindow.tsx b/src/dsh/stubs/PlanetImportWindow.tsx
+new file mode 100644
+index 0000000..d794e35
+--- /dev/null
++++ b/src/dsh/stubs/PlanetImportWindow.tsx
+@@ -0,0 +1,3 @@
++/** DSH workshop: planet scan from video is folded out. */
++export function PlanetImportWindow(_props: unknown) { return null; }
++export default PlanetImportWindow;
+diff --git a/src/dsh/stubs/StylizeEntry.tsx b/src/dsh/stubs/StylizeEntry.tsx
+new file mode 100644
+index 0000000..248916d
+--- /dev/null
++++ b/src/dsh/stubs/StylizeEntry.tsx
+@@ -0,0 +1,2 @@
++/** DSH workshop: no illustration entry is shown. */
++export function StylizeEntry() { return null; }
+diff --git a/src/dsh/stubs/StylizeWindow.tsx b/src/dsh/stubs/StylizeWindow.tsx
+new file mode 100644
+index 0000000..2c5c6b5
+--- /dev/null
++++ b/src/dsh/stubs/StylizeWindow.tsx
+@@ -0,0 +1,4 @@
++/** DSH workshop: the illustration (stylize) window is folded out. */
++export const STUDIO_CARD = { width: 880, height: 672 } as const;
++export function StylizeWindow(_props: unknown) { return null; }
++export default StylizeWindow;
+diff --git a/src/dsh/stubs/Tour.tsx b/src/dsh/stubs/Tour.tsx
+new file mode 100644
+index 0000000..f9bcb74
+--- /dev/null
++++ b/src/dsh/stubs/Tour.tsx
+@@ -0,0 +1,2 @@
++/** DSH workshop: the welcome tour and its reels are folded out. */
++export function Tour() { return null; }
+diff --git a/src/dsh/stubs/app-install.ts b/src/dsh/stubs/app-install.ts
+new file mode 100644
+index 0000000..7959916
+--- /dev/null
++++ b/src/dsh/stubs/app-install.ts
+@@ -0,0 +1,7 @@
++/** DSH workshop: PWA install is not offered and no manifest or install prompt is read. */
++export function watchInstallOffer(): () => void { return () => {}; }
++export function installWay(): null { return null; }
++export function installMayArrive(): boolean { return false; }
++export function onInstallWayChange(_listener: () => void): () => void { return () => {}; }
++export async function openInstallDialog(): Promise<null> { return null; }
++export type HomeScreenSteps = 'share' | 'menu' | 'android';
+diff --git a/src/dsh/stubs/connect.ts b/src/dsh/stubs/connect.ts
+new file mode 100644
+index 0000000..4493358
+--- /dev/null
++++ b/src/dsh/stubs/connect.ts
+@@ -0,0 +1,4 @@
++/** DSH workshop: no provider adapter is ever built or called. */
++export const preloadAdapter = (_provider?: unknown): void => {};
++export const buildAdapter = (_cfg?: unknown): never => { throw new Error('The DSH workshop page has no model adapter.'); };
++export type AdapterConfig = Record<string, unknown>;
+diff --git a/src/dsh/stubs/connection-store.ts b/src/dsh/stubs/connection-store.ts
+new file mode 100644
+index 0000000..974375e
+--- /dev/null
++++ b/src/dsh/stubs/connection-store.ts
+@@ -0,0 +1,18 @@
++/** DSH workshop: there is no model connection store in this edition. Every helper here is inert. */
++export type FailedOn = { provider?: string; model?: string; at?: number } | null;
++export const connectionStamp = (_armed?: unknown): FailedOn => null;
++export const isConnected = (_state?: unknown): boolean => false;
++export const connectionGaps = (_state?: unknown): string[] => ['no-assistant'];
++export const connectionReady = (_state?: unknown): boolean => false;
++export const providerRegion = (_provider?: unknown): undefined => undefined;
++export const providerForSavedKey = (_provider?: unknown): null => null;
++export const runnerSettings = (_state?: unknown): never => { throw new Error('This edition has no assistant runner settings.'); };
++export const setLiveJobStop = (_stop?: unknown): void => {};
++export const effortKey = (_choice?: unknown): string => '';
++export const useAgentConnection = Object.assign(function useAgentConnection(): { provider: string; model: Record<string, string>; connected: false } {
++  return { provider: 'dsh', model: {}, connected: false };
++}, {
++  getState: () => ({ provider: 'dsh', model: {}, connected: false }),
++  subscribe: (_listener: () => void) => () => {},
++});
++export const __resetAgentConnection = (): void => {};
+diff --git a/src/dsh/stubs/credential-store.ts b/src/dsh/stubs/credential-store.ts
+new file mode 100644
+index 0000000..5130b8b
+--- /dev/null
++++ b/src/dsh/stubs/credential-store.ts
+@@ -0,0 +1,5 @@
++/** DSH workshop: no API keys are stored or read in the page. */
++export interface CredentialStore { get(_provider?: string): Promise<undefined>; put(_provider?: string, _key?: string): Promise<void>; remove(_provider?: string): Promise<void>; }
++export function createCredentialStore(_options?: unknown): CredentialStore {
++  return { get: async () => undefined, put: async () => {}, remove: async () => {} };
++}
+diff --git a/src/dsh/stubs/edition-review.ts b/src/dsh/stubs/edition-review.ts
+new file mode 100644
+index 0000000..06cc5ba
+--- /dev/null
++++ b/src/dsh/stubs/edition-review.ts
+@@ -0,0 +1,16 @@
++// The DSH edition's review policy: no assistant and no image moderation, so the map is never
++// checked automatically on export; typing and arriving text still pass the local text check.
++import type { ExportPreset } from '../../io/export/types';
++import type { I18nKey } from '../../i18n/keys';
++import { applyPreset } from '../../io/export/types';
++import { ReviewTooLong } from '../../pipelines/moderation/text-check';
++
++export { reviewBlueprintText, reviewCustomTags, reviewGroupText, reviewPlanetNames } from '../../editor/review/background';
++
++export const exportPresetDescriptions: Readonly<Record<ExportPreset, I18nKey>> = { share: 'export.preset_share_desc', plain: 'export.preset_plain_desc' };
++export const automaticExportReview = false;
++export const liveMapCheck = null;
++export const automaticTextReview = true;
++export const textReviewAtCommit = false;
++export const isReviewTooLong = (error: unknown): boolean => error instanceof ReviewTooLong;
++export const applyExportPreset = applyPreset;
+diff --git a/src/dsh/stubs/install-check.ts b/src/dsh/stubs/install-check.ts
+new file mode 100644
+index 0000000..b838ef5
+--- /dev/null
++++ b/src/dsh/stubs/install-check.ts
+@@ -0,0 +1,4 @@
++/** DSH has no PWA install check: the build's install readout is never bundled or asked. */
++export function installCheckAsked(): boolean { return false; }
++export function installCheckFacts(): string[] { return []; }
++export function watchInstallCheck(_report: (line: string) => void): () => void { return () => {}; }
+diff --git a/src/dsh/stubs/live-link.ts b/src/dsh/stubs/live-link.ts
+new file mode 100644
+index 0000000..80eb12b
+--- /dev/null
++++ b/src/dsh/stubs/live-link.ts
+@@ -0,0 +1,11 @@
++/** DSH workshop: the external live link and pairing code never start here. */
++export type LinkState = { state: 'off'; code?: undefined };
++export const outsideLink = {
++  state: 'off' as const,
++  subscribe: (_listener: () => void) => () => {},
++  on: (_listener: (state: LinkState) => void) => () => {},
++  status: (): LinkState => ({ state: 'off' }),
++  start: async (): Promise<never> => { throw new Error('This edition has no live link.'); },
++  stop: async (): Promise<void> => {},
++};
++export const lendSeat = (_seat?: unknown): void => {};
+diff --git a/src/dsh/stubs/model-catalog.ts b/src/dsh/stubs/model-catalog.ts
+new file mode 100644
+index 0000000..4516d69
+--- /dev/null
++++ b/src/dsh/stubs/model-catalog.ts
+@@ -0,0 +1,14 @@
++/** DSH workshop: no model catalog is requested or read. */
++export const MODEL_CATALOG_URL = '';
++export const catalogVersion = (): number => 0;
++export const subscribeCatalog = (_listener: () => void): (() => void) => () => {};
++export const parseModelCatalog = (_raw: unknown): never[] => [];
++export const ensureModelCatalog = async (): Promise<never> => { throw new Error('This edition has no model catalog.'); };
++export const catalogProvider = (_provider?: unknown): undefined => undefined;
++export const rememberNativeModels = (_provider?: unknown, _models?: unknown): void => {};
++export const modelCapabilities = (_provider?: unknown, _model?: unknown, _base?: unknown): undefined => undefined;
++export const catalogPriors = (_provider?: unknown): never[] => [];
++export const catalogModelName = (_provider?: unknown, _model?: unknown): undefined => undefined;
++export const assistantModels = (_provider?: unknown): never[] => [];
++export const suggestedModels = (_provider?: unknown): never[] => [];
++export const __resetModelCatalog = (): void => {};
+diff --git a/src/dsh/stubs/moderation-facts.ts b/src/dsh/stubs/moderation-facts.ts
+new file mode 100644
+index 0000000..ff769d7
+--- /dev/null
++++ b/src/dsh/stubs/moderation-facts.ts
+@@ -0,0 +1,3 @@
++/** DSH workshop: only the local text check's worker is warmed; no map check or OCR assets exist. */
++export const CONTENT_CHECK_WORKER_ENTRIES: readonly string[] = ['pipelines/moderation/text/run/review.worker.ts'];
++export const mapCheckWarmUrls = async (): Promise<string[]> => [];
+diff --git a/src/dsh/stubs/moderation-text-facts.ts b/src/dsh/stubs/moderation-text-facts.ts
+new file mode 100644
+index 0000000..0461faf
+--- /dev/null
++++ b/src/dsh/stubs/moderation-text-facts.ts
+@@ -0,0 +1,2 @@
++/** DSH workshop: the local text check's facts stay; picture moderation/OCR is folded out. */
++export { needsTextReview, type TextField, type TextPart } from '../../pipelines/moderation/text/policy';
+diff --git a/src/dsh/stubs/moderation.ts b/src/dsh/stubs/moderation.ts
+new file mode 100644
+index 0000000..1658cfc
+--- /dev/null
++++ b/src/dsh/stubs/moderation.ts
+@@ -0,0 +1,10 @@
++/** DSH workshop: the local text check stays; the picture check (image moderation / OCR) is folded out. */
++export type { TextField, TextPart } from '../../pipelines/moderation/text/policy';
++export { ReviewTooLong, ReviewWorkerLease, reviewText } from '../../pipelines/moderation/text/run/reviewer';
++export { reviewLongText } from '../../pipelines/moderation/text/run/review-windows';
++export { refusedSentences } from '../../pipelines/moderation/text/run/refused-sentences';
++export type MapRaster = unknown;
++export type MapReview = { status: 'unavailable' };
++export async function reviewMap(..._args: unknown[]): Promise<MapReview> {
++  return { status: 'unavailable' };
++}
+diff --git a/src/dsh/stubs/planet-scan-facts.ts b/src/dsh/stubs/planet-scan-facts.ts
+new file mode 100644
+index 0000000..dbb2cb7
+--- /dev/null
++++ b/src/dsh/stubs/planet-scan-facts.ts
+@@ -0,0 +1,4 @@
++/** DSH workshop: planet scan from video is folded out; no scan workers exist. */
++export const ISO_FIRST_BOXES: readonly number[][] = [];
++export const opensEbml = (_bytes?: Uint8Array): boolean => false;
++export const VIDEO_WORKER_ENTRIES: readonly string[] = [];
+diff --git a/src/dsh/stubs/providers-list.ts b/src/dsh/stubs/providers-list.ts
+new file mode 100644
+index 0000000..686ee67
+--- /dev/null
++++ b/src/dsh/stubs/providers-list.ts
+@@ -0,0 +1,4 @@
++import type { DisclosedProviders } from '../../legal/provider-disclosure';
++
++/** The DSH edition asks no model provider, so its privacy policy discloses none. */
++export const DISCLOSED_PROVIDERS: DisclosedProviders = { agent: [], illustration: [] };
+diff --git a/src/dsh/stubs/reasoning.ts b/src/dsh/stubs/reasoning.ts
+new file mode 100644
+index 0000000..7ebdc98
+--- /dev/null
++++ b/src/dsh/stubs/reasoning.ts
+@@ -0,0 +1,8 @@
++/** DSH workshop: no provider reasoning choices are offered. */
++export const thinkingChoices = (_provider?: unknown, _model?: unknown, _base?: unknown): never[] => [];
++export const offeredThinking = (_provider?: unknown, _model?: unknown, _base?: unknown): never[] => [];
++export const listedEfforts = (_provider?: unknown, _model?: unknown): never[] => [];
++export const thinkingWireFor = (_choice?: unknown): undefined => undefined;
++export const lightestEffort = (_capabilities?: unknown): undefined => undefined;
++export const thinkingChoiceKey = (_choice?: unknown): string => '';
++export const reasoningBody = (_choice?: unknown, _body?: unknown): Record<string, unknown> => ({});
+diff --git a/src/dsh/stubs/runner-host.ts b/src/dsh/stubs/runner-host.ts
+new file mode 100644
+index 0000000..d969168
+--- /dev/null
++++ b/src/dsh/stubs/runner-host.ts
+@@ -0,0 +1,4 @@
++/** DSH workshop: the assistant runner host is not part of this edition. */
++export function createRunnerHost(..._args: unknown[]): never {
++  throw new Error('This edition has no assistant runner host.');
++}
+diff --git a/src/dsh/stubs/sign-in.ts b/src/dsh/stubs/sign-in.ts
+new file mode 100644
+index 0000000..ec40306
+--- /dev/null
++++ b/src/dsh/stubs/sign-in.ts
+@@ -0,0 +1,3 @@
++/** DSH workshop: there is no sign-in. */
++export const MODELSCOPE_EXCHANGE_PATH = '';
++export const PROVIDER_SIGN_INS = {};
+diff --git a/src/dsh/stubs/stylize-facts.ts b/src/dsh/stubs/stylize-facts.ts
+new file mode 100644
+index 0000000..16d2b26
+--- /dev/null
++++ b/src/dsh/stubs/stylize-facts.ts
+@@ -0,0 +1,3 @@
++/** DSH workshop: illustration (stylize) is folded out; no neural worker or ONNX files exist. */
++export const NEURAL_WORKER_ENTRY = '';
++export const neuralWarmUrls = async (): Promise<string[]> => [];
+diff --git a/src/dsh/stubs/stylize-loaders.ts b/src/dsh/stubs/stylize-loaders.ts
+new file mode 100644
+index 0000000..05c49a3
+--- /dev/null
++++ b/src/dsh/stubs/stylize-loaders.ts
+@@ -0,0 +1,3 @@
++/** DSH workshop: no on-device illustration (stylize) pipeline is loaded. */
++export const loadProcRenderer = (): Promise<undefined> => Promise.resolve(undefined);
++export const loadNeuralSession = (): Promise<undefined> => Promise.resolve(undefined);
+diff --git a/src/dsh/stubs/tour-use.ts b/src/dsh/stubs/tour-use.ts
+new file mode 100644
+index 0000000..dd26b31
+--- /dev/null
++++ b/src/dsh/stubs/tour-use.ts
+@@ -0,0 +1,4 @@
++/** DSH workshop: the welcome tour and its reels are folded out. */
++export const tourWarmFiles = (): string[] => [];
++export type TourController = Record<string, never>;
++export function useTour(_cards?: unknown): never { throw new Error('This edition has no tour.'); }
+diff --git a/src/dsh/windows/Windows.tsx b/src/dsh/windows/Windows.tsx
+new file mode 100644
+index 0000000..966e341
+--- /dev/null
++++ b/src/dsh/windows/Windows.tsx
+@@ -0,0 +1,21 @@
++/** The DSH edition's window set: the editor's own windows, import, announcements and the save
++ *  window (map JSON and checklist). Stylize, picture share and blueprint share are folded out. */
++import { EditorWindows } from '../../ui/shell/windows/EditorWindows';
++import { ImportModal } from '../../ui/chrome/modals/import/ImportModal';
++import { DropImportOverlay } from '../../ui/chrome/modals/import/DropImportOverlay';
++import { WhatsNewModal } from '../../ui/chrome/modals/whats-new/WhatsNewModal';
++import { ShareWindow } from '../../ui/chrome/modals/export/ShareWindow';
++
++export const loadStylizeWindow = (): Promise<undefined> => Promise.resolve(undefined);
++
++export function Windows() {
++  return (
++    <>
++      <EditorWindows />
++      <ImportModal />
++      <DropImportOverlay />
++      <WhatsNewModal />
++      <ShareWindow />
++    </>
++  );
++}
+diff --git a/src/dsh/workshop.ts b/src/dsh/workshop.ts
+new file mode 100644
+index 0000000..456c9ff
+--- /dev/null
++++ b/src/dsh/workshop.ts
+@@ -0,0 +1,9 @@
++/** The DSH workshop page's entry: starts the bridge once the editor root mounts. */
++import { SUPPORTS_WORKSHOP_BRIDGE } from '../platform/build/edition';
++import { startWorkshopBridge } from './bridge';
++
++/** Mounts the page bridge (no-op outside the DSH build). Returns the stop, for the root's effect. */
++export function mountWorkshop(): () => void {
++  if (!SUPPORTS_WORKSHOP_BRIDGE) return () => {};
++  return startWorkshopBridge();
++}
+diff --git a/src/editor/commands/run.ts b/src/editor/commands/run.ts
+index d2cf6ef..01009f0 100644
+--- a/src/editor/commands/run.ts
++++ b/src/editor/commands/run.ts
+@@ -19,6 +19,7 @@ import { TOOL_COMMANDS } from './tools';
+ import { SETTINGS_COMMANDS } from './settings';
+ import { SELECTION_COMMANDS } from './selection';
+ import { SESSION_COMMANDS } from './session';
++import { SUPPORTS_ASSISTANT, SUPPORTS_PLANET_SCAN, SUPPORTS_SHARE, SUPPORTS_STYLIZE, SUPPORTS_TOUR, SUPPORTS_WORKSHOP_GENERATION } from '../../platform/build/edition';
+ import { refuse, type Command, type CommandArg, type CommandArgs, type CommandContext, type CommandInfo, type CommandOutcome, type CommandValue, type OptionalArg } from './types';
+ 
+ export type { Command, CommandArg, CommandEffect, CommandInfo, CommandOutcome } from './types';
+@@ -43,6 +44,17 @@ function keyCommand(id: RunCommandId): Command {
+   };
+ }
+ 
++/** Whether the command belongs to this edition's surfaces (no dead entries for folded-out features). */
++function offeredInEdition(id: string): boolean {
++  if (!SUPPORTS_WORKSHOP_GENERATION && (id.startsWith('generate.') || id === 'app.generate')) return false;
++  if (!SUPPORTS_STYLIZE && (id.startsWith('export.illustration') || id.startsWith('stylize.'))) return false;
++  if (!SUPPORTS_SHARE && (id.startsWith('share.') || id === 'app.export_image' || id === 'app.import' || id === 'app.blueprintShare' || id === 'export.shot_add' || id === 'export.shot_remove')) return false;
++  if (!SUPPORTS_TOUR && id === 'tour.start') return false;
++  if (!SUPPORTS_PLANET_SCAN && id.startsWith('planet.scan')) return false;
++  if (!SUPPORTS_ASSISTANT && (id === 'app.assistant' || id.startsWith('assistant.'))) return false;
++  return true;
++}
++
+ /** Every command: the keymap's, in its order, then those no key runs. */
+ export const ALL_COMMANDS: readonly Command[] = [
+   ...[...META_BY_ID.keys()].filter(hasRunBody).map(keyCommand),
+@@ -56,7 +68,7 @@ export const ALL_COMMANDS: readonly Command[] = [
+   ...REPAIR_COMMANDS,
+   ...EXPORT_COMMANDS,
+   ...SESSION_COMMANDS,
+-];
++].filter((command) => offeredInEdition(command.id));
+ 
+ const NO_SHELL: CommandContext = { toggleMenu: () => {} };
+ /** The contexts of the frames standing now, the newest last: a frame that goes gives the door back to
+diff --git a/src/editor/help/pages/agent.ts b/src/editor/help/pages/agent.ts
+index 13d322a..933dbd7 100644
+--- a/src/editor/help/pages/agent.ts
++++ b/src/editor/help/pages/agent.ts
+@@ -10,6 +10,7 @@ export const AGENT_PAGES: readonly HelpPage[] = [
+   {
+     id: 'agent-intro',
+     lite: false,
++    needs: 'assistant',
+     group: 'agent',
+     titleKey: 'help.agentintro.title',
+     navKey: 'help.agentintro.nav',
+@@ -36,6 +37,7 @@ export const AGENT_PAGES: readonly HelpPage[] = [
+   {
+     id: 'agent-setup',
+     lite: false,
++    needs: 'assistant',
+     group: 'agent',
+     titleKey: 'help.agentsetup.title',
+     ledeKey: 'help.agentsetup.lede',
+@@ -73,6 +75,7 @@ export const AGENT_PAGES: readonly HelpPage[] = [
+   {
+     id: 'agent-run',
+     lite: false,
++    needs: 'assistant',
+     group: 'agent',
+     titleKey: 'help.agentrun.title',
+     ledeKey: 'help.agentrun.lede',
+@@ -92,6 +95,7 @@ export const AGENT_PAGES: readonly HelpPage[] = [
+   {
+     id: 'agent-oversight',
+     lite: false,
++    needs: 'assistant',
+     group: 'agent',
+     titleKey: 'help.agentoversight.title',
+     ledeKey: 'help.agentoversight.lede',
+@@ -110,6 +114,7 @@ export const AGENT_PAGES: readonly HelpPage[] = [
+   {
+     id: 'agent-trail',
+     lite: false,
++    needs: 'assistant',
+     group: 'agent',
+     titleKey: 'help.agenttrail.title',
+     navKey: 'help.agenttrail.nav',
+@@ -132,6 +137,7 @@ export const AGENT_PAGES: readonly HelpPage[] = [
+   {
+     id: 'agent-region',
+     lite: false,
++    needs: 'assistant',
+     group: 'agent',
+     titleKey: 'help.agentregion.title',
+     ledeKey: 'help.agentregion.lede',
+@@ -148,6 +154,7 @@ export const AGENT_PAGES: readonly HelpPage[] = [
+   {
+     id: 'agent-trouble',
+     lite: false,
++    needs: 'assistant',
+     group: 'agent',
+     titleKey: 'help.agenttrouble.title',
+     navKey: 'help.agenttrouble.nav',
+@@ -171,6 +178,7 @@ export const AGENT_PAGES: readonly HelpPage[] = [
+   {
+     id: 'agent-undo',
+     lite: false,
++    needs: 'assistant',
+     group: 'agent',
+     titleKey: 'help.agentundo.title',
+     ledeKey: 'help.agentundo.lede',
+diff --git a/src/editor/help/pages/generate.ts b/src/editor/help/pages/generate.ts
+index bad385c..b1c7872 100644
+--- a/src/editor/help/pages/generate.ts
++++ b/src/editor/help/pages/generate.ts
+@@ -11,6 +11,7 @@ import { hasCustomCard } from '../../editing/custom-card';
+ export const GENERATE_PAGES: readonly HelpPage[] = [
+   {
+     id: 'generate',
++    needs: 'generation',
+     group: 'generate',
+     lite: { ledeKey: 'lite.help_generate' },
+     titleKey: 'help.generate.title',
+@@ -35,6 +36,7 @@ export const GENERATE_PAGES: readonly HelpPage[] = [
+   },
+   {
+     id: 'gen-island',
++    needs: 'generation',
+     group: 'generate',
+     titleKey: 'help.genplanet.title',
+     navKey: 'help.genplanet.nav',
+@@ -55,6 +57,7 @@ export const GENERATE_PAGES: readonly HelpPage[] = [
+   },
+   {
+     id: 'maze',
++    needs: 'generation',
+     group: 'generate',
+     titleKey: 'help.maze.title',
+     ledeKey: 'help.maze.lede',
+@@ -116,6 +119,7 @@ export const GENERATE_PAGES: readonly HelpPage[] = [
+   },
+   {
+     id: 'candidates',
++    needs: 'generation',
+     group: 'generate',
+     titleKey: 'help.candidates.title',
+     ledeKey: 'help.candidates.lede',
+@@ -137,6 +141,7 @@ export const GENERATE_PAGES: readonly HelpPage[] = [
+   },
+   {
+     id: 'region',
++    needs: 'generation',
+     group: 'generate',
+     titleKey: 'help.region.title',
+     ledeKey: 'help.region.lede',
+diff --git a/src/editor/help/pages/share.ts b/src/editor/help/pages/share.ts
+index 6eae84e..74a6e83 100644
+--- a/src/editor/help/pages/share.ts
++++ b/src/editor/help/pages/share.ts
+@@ -26,6 +26,7 @@ export const SHARE_PAGES: readonly HelpPage[] = [
+   {
+     id: 'share',
+     group: 'share',
++    needs: 'share',
+     lite: { titleKey: 'share.title', navKey: 'share.title', ledeKey: EDITION_COPY.saveHint, entryKey: 'lite.help_share_entry' },
+     titleKey: 'help.share.title',
+     navKey: 'help.share.nav',
+@@ -131,10 +132,10 @@ export const SHARE_PAGES: readonly HelpPage[] = [
+       { kind: 'prose', anchor: 'planet-repair', titleKey: 'help.planet.repair_t', bodyKeys: ['help.planet.repair_b1', 'help.planet.repair_b2'] },
+       { kind: 'prose', anchor: 'planet-redirect', titleKey: 'help.planet.redirect_t', bodyKeys: ['help.planet.redirect_b1'], lite: false },
+       {
+-        kind: 'list', anchor: VIDEO_GUIDE_HELP.anchor, titleKey: 'planet.scan_title', bodyKeys: ['help.planet.video_b1'], ordered: true,
++        kind: 'list', anchor: VIDEO_GUIDE_HELP.anchor, titleKey: 'planet.scan_title', bodyKeys: ['help.planet.video_b1'], ordered: true, needs: 'planetScan',
+         items: VIDEO_STEPS.map((key) => ({ key })), lite: false,
+       },
+-      { kind: 'list', anchor: 'planet-video-get', titleKey: 'help.planet.video_get_t', items: VIDEO_GETS.map((key) => ({ key })), lite: false },
++      { kind: 'list', anchor: 'planet-video-get', titleKey: 'help.planet.video_get_t', items: VIDEO_GETS.map((key) => ({ key })), lite: false, needs: 'planetScan' },
+       { kind: 'list', anchor: 'planet-video-add', titleKey: 'help.planet.video_add_t', items: VIDEO_ADDS.map((key) => ({ key })), lite: false },
+       { kind: 'list', anchor: 'planet-video-fix', titleKey: 'help.planet.video_fix_t', items: VIDEO_FIXES.map(({ key, anchor }) => ({ key, anchor })), lite: false },
+     ],
+diff --git a/src/editor/help/pages/start.ts b/src/editor/help/pages/start.ts
+index 49d75f6..a024929 100644
+--- a/src/editor/help/pages/start.ts
++++ b/src/editor/help/pages/start.ts
+@@ -40,7 +40,7 @@ export const START_PAGES: readonly HelpPage[] = [
+     entryKey: 'help.frame.entry',
+     sections: [
+       { kind: 'prose', anchor: 'frame-modes', titleKey: 'help.frame.modes_t', bodyKeys: ['help.frame.modes_b1', 'help.frame.modes_b2'] },
+-      { kind: 'prose', anchor: 'frame-assistant', titleKey: 'help.frame.assistant_t', bodyKeys: ['help.frame.assistant_b1'], lite: false },
++      { kind: 'prose', anchor: 'frame-assistant', titleKey: 'help.frame.assistant_t', bodyKeys: ['help.frame.assistant_b1'], lite: false, needs: 'assistant' },
+       { kind: 'prose', anchor: 'frame-bar', titleKey: 'help.frame.bar_t', bodyKeys: ['help.frame.bar_b1'] },
+       { kind: 'prose', anchor: 'frame-topright', titleKey: 'help.frame.topright_t', bodyKeys: ['help.frame.topright_b1'], lite: { bodyKeys: ['lite.tour_menu'] } },
+       { kind: 'prose', anchor: 'frame-rail', titleKey: 'help.frame.rail_t', bodyKeys: ['help.frame.rail_b1', 'help.frame.rail_b2'] },
+@@ -123,6 +123,7 @@ export const START_PAGES: readonly HelpPage[] = [
+   {
+     id: 'tour',
+     group: 'start',
++    needs: 'tour',
+     lite: { ledeKey: 'lite.help_tour' },
+     titleKey: 'help.tour.title',
+     ledeKey: 'help.tour.lede',
+diff --git a/src/editor/session/greetings.ts b/src/editor/session/greetings.ts
+index 9633058..0303119 100644
+--- a/src/editor/session/greetings.ts
++++ b/src/editor/session/greetings.ts
+@@ -1,6 +1,7 @@
+ /** What the session offers a visit as it installs: the welcome tips once per version, and the start
+  *  question (`greetings/start-choice.ts`) once no tips stand. */
+ import { hasOriginalTerrain } from '../../core/model/planet/template';
++import { SUPPORTS_TOUR } from '../../platform/build/edition';
+ import { hasAutosave } from '../../io/storage/facts';
+ import { prefStorageAvailable, readStoredPref, writePref } from '../../platform/storage/prefs';
+ import { TOUR_VERSION, recordTourOffered, takeVisitStart, tourSettled } from '../../state/onboarding/tour-offer';
+@@ -12,6 +13,8 @@ import { startTour } from '../greetings/tour';
+  *  page, so a session installed again cannot start it again. A browser holding a saved map
+  *  (`hasSavedMap`) has used the editor before. */
+ export function offerTourAtStart(hasSavedMap: boolean = hasAutosave()): void {
++  // The DSH workshop has no welcome tour to offer.
++  if (!SUPPORTS_TOUR) return;
+   const decision = takeVisitStart(TOUR_VERSION, hasSavedMap);
+   if (decision === 'waive') recordTourOffered(TOUR_VERSION);
+   else if (decision === 'run') startTour();
+diff --git a/src/io/storage/facts.ts b/src/io/storage/facts.ts
+index 055043b..a091529 100644
+--- a/src/io/storage/facts.ts
++++ b/src/io/storage/facts.ts
+@@ -1,5 +1,6 @@
+ // What the autosave promises, read without loading its codec: the debounce and its longest wait, the content worth
+ // keeping and whether a save is stored.
++import { SUPPORTS_WORKSHOP_BRIDGE } from '../../platform/build/edition';
+ import { isCustomTemplate } from '../../core/model/planet/planet';
+ import { isUntouchedMap } from '../../core/model/planet/template';
+ import { readStoredPref } from '../../platform/storage/prefs';
+@@ -20,6 +21,8 @@ export function autosaveWorthy(state: GridState): boolean {
+ 
+ /** Whether a restorable autosave exists. */
+ export function hasAutosave(): boolean {
++  // The DSH workshop keeps its map on the host side, not in this browser's autosave slot.
++  if (SUPPORTS_WORKSHOP_BRIDGE) return false;
+   const stored = readStoredPref('autosave');
+   return stored.available && stored.raw !== null;
+ }
+diff --git a/src/platform/build/edition.ts b/src/platform/build/edition.ts
+index f08cc39..e87cffb 100644
+--- a/src/platform/build/edition.ts
++++ b/src/platform/build/edition.ts
+@@ -17,9 +17,25 @@ export const IS_LITE = typeof __PETIT_LITE__ !== 'undefined' && __PETIT_LITE__;
+ const LITE_HOST = IS_LITE ? activeLiteHost() : null;
+ /** The platform a web build is packaged for (`web-hosts.ts`); null on the site and in Lite. */
+ const WEB_HOST = IS_LITE ? null : activeWebHost();
++/** The DSH workshop page, which edits through its own bridge and has no assistant of its own. */
++const ON_DSH = WEB_HOST?.id === 'dsh';
+ 
+ // Named constants keep unavailable imports removable from the offline bundle.
+-export const SUPPORTS_ASSISTANT = !IS_LITE;
++export const SUPPORTS_ASSISTANT = !IS_LITE && !ON_DSH;
++/** The page edits through the DSH workshop bridge (`dsh/workshop`), not through an in-page model. */
++export const SUPPORTS_WORKSHOP_BRIDGE = ON_DSH;
++/** The generation shelves (island, maze, letter and picture): no model runs inside the DSH page. */
++export const SUPPORTS_WORKSHOP_GENERATION = !ON_DSH;
++/** The local and online illustration (stylize) pipeline. */
++export const SUPPORTS_STYLIZE = !ON_DSH;
++/** Reading a planet from a recorded game video (planet scan). */
++export const SUPPORTS_PLANET_SCAN = !ON_DSH;
++/** Pictorial share: glyph, picture export and picture import. The JSON save and import stay. */
++export const SUPPORTS_SHARE = !ON_DSH;
++/** The welcome tour and its reels. */
++export const SUPPORTS_TOUR = !ON_DSH;
++/** The picture content check (image moderation and OCR); the local text check stays. */
++export const SUPPORTS_IMAGE_MODERATION = !ON_DSH;
+ export const SUPPORTS_JSON_FILES = !IS_LITE;
+ export const SUPPORTS_CLIPBOARD = !IS_LITE;
+ export const SUPPORTS_EXTERNAL_LINKS = !IS_LITE;
+@@ -44,21 +60,21 @@ export const SUPPORTS_OUTSIDE_AGENT = SUPPORTS_ASSISTANT && ON_OWN_SITE;
+ export const ADVISES_OTHER_BROWSER = ON_OWN_SITE;
+ export const SUPPORTS_DOWNLOADS = !IS_LITE;
+ /** The welcome tips' reels: the offline package cannot hold them, and its container has no fetch. */
+-export const SUPPORTS_TOUR_REELS = !IS_LITE;
++export const SUPPORTS_TOUR_REELS = !IS_LITE && SUPPORTS_TOUR;
+ /** Reading a planet from a recorded game video: a worker and a full-size video decode. */
+-export const SUPPORTS_VIDEO_IMPORT = SUPPORTS_WORKERS;
++export const SUPPORTS_VIDEO_IMPORT = SUPPORTS_WORKERS && SUPPORTS_PLANET_SCAN;
+ /** The licence texts travel inside the bundle where the edition cannot link out to them. */
+ export const BUNDLES_LICENSE_TEXTS = !SUPPORTS_EXTERNAL_LINKS;
+ /** Reading a map from its exported picture, which the visitor picks from the device. */
+-export const SUPPORTS_PICTURE_IMPORT = LITE_HOST ? LITE_HOST.pictureImport : true;
++export const SUPPORTS_PICTURE_IMPORT = LITE_HOST ? LITE_HOST.pictureImport : SUPPORTS_SHARE;
+ /** Letter generation, which lays words the visitor may type. */
+-export const SUPPORTS_LETTER_GENERATION = LITE_HOST ? LITE_HOST.letterGeneration : true;
++export const SUPPORTS_LETTER_GENERATION = LITE_HOST ? LITE_HOST.letterGeneration : SUPPORTS_WORKSHOP_GENERATION;
+ /** Whether a player types the author a blueprint names, rather than taking the name the platform gives. */
+ export const SUPPORTS_TYPED_AUTHOR = LITE_HOST ? LITE_HOST.typedAuthor : true;
+ /** Saving the share window's picture as a browser download. */
+-export const SUPPORTS_PICTURE_DOWNLOAD = LITE_HOST ? LITE_HOST.pictureDownload : SUPPORTS_DOWNLOADS;
++export const SUPPORTS_PICTURE_DOWNLOAD = LITE_HOST ? LITE_HOST.pictureDownload : SUPPORTS_DOWNLOADS && SUPPORTS_SHARE;
+ /** Picture generation from the package's own character portraits. */
+-export const SUPPORTS_PICTURE_GENERATION = LITE_HOST ? LITE_HOST.pictureGeneration : true;
++export const SUPPORTS_PICTURE_GENERATION = LITE_HOST ? LITE_HOST.pictureGeneration : SUPPORTS_WORKSHOP_GENERATION;
+ /** Whether the renderers keep the light device profile: the map starts at one device pixel a point or
+  *  fewer and without shadows, antialiasing or full models, and earns sharpness by measured headroom.
+  *  Elsewhere they follow the device's graphics as the web edition does (`device/device-quality.ts`). */
+@@ -83,6 +99,13 @@ const NEEDS = {
+   pictureImport: SUPPORTS_PICTURE_IMPORT,
+   letterGeneration: SUPPORTS_LETTER_GENERATION,
+   pictureGeneration: SUPPORTS_PICTURE_GENERATION,
++  assistant: SUPPORTS_ASSISTANT,
++  generation: SUPPORTS_WORKSHOP_GENERATION,
++  stylize: SUPPORTS_STYLIZE,
++  planetScan: SUPPORTS_PLANET_SCAN,
++  share: SUPPORTS_SHARE,
++  tour: SUPPORTS_TOUR,
++  imageModeration: SUPPORTS_IMAGE_MODERATION,
+ } as const;
+ export type EditionNeed = keyof typeof NEEDS;
+ 
+diff --git a/src/platform/build/web-hosts.ts b/src/platform/build/web-hosts.ts
+index de51916..2d777e6 100644
+--- a/src/platform/build/web-hosts.ts
++++ b/src/platform/build/web-hosts.ts
+@@ -7,7 +7,7 @@
+  */
+ import type { DeployTargetId } from './deploy-targets';
+ 
+-export type WebHostId = 'taptap';
++export type WebHostId = 'taptap' | 'dsh';
+ 
+ export interface WebHost {
+   id: WebHostId;
+@@ -21,8 +21,11 @@ export interface WebHost {
+ // TapTap's game tool box serves an uploaded ZIP in its own client and website and names Chrome 89 as the
+ // preview browser; its package rules are `scripts/taptap-package-core.mts`'s.
+ const TAPTAP: WebHost = { id: 'taptap', deployment: 'cn', engine: 'chrome89' };
++// The DeepSeek Harness (DSH) workshop page: a current-engine web build with the workshop bridge only,
++// without the assistant, sign-in, install or share surfaces that the app already answers for.
++const DSH: WebHost = { id: 'dsh', deployment: 'cn', engine: 'es2022' };
+ 
+-const WEB_HOSTS: Readonly<Record<WebHostId, WebHost>> = { taptap: TAPTAP };
++const WEB_HOSTS: Readonly<Record<WebHostId, WebHost>> = { taptap: TAPTAP, dsh: DSH };
+ 
+ /** The host named `id`, null where none is named. An unknown name throws, so a misspelt host never
+  *  builds the site. */
+@@ -40,7 +43,7 @@ declare const process: { env?: Record<string, string | undefined> } | undefined;
+  *  compared by its literal id, so a bundle's define folds this to its own entry. */
+ export function activeWebHost(): WebHost | null {
+   if (typeof __PETIT_WEB_HOST__ === 'string') {
+-    return __PETIT_WEB_HOST__ === '' ? null : __PETIT_WEB_HOST__ === 'taptap' ? TAPTAP : webHostById(__PETIT_WEB_HOST__);
++    return __PETIT_WEB_HOST__ === '' ? null : __PETIT_WEB_HOST__ === 'taptap' ? TAPTAP : __PETIT_WEB_HOST__ === 'dsh' ? DSH : webHostById(__PETIT_WEB_HOST__);
+   }
+   return webHostById(typeof process !== 'undefined' ? process.env?.PETIT_WEB_HOST : undefined);
+ }
+diff --git a/src/platform/storage/prefs.ts b/src/platform/storage/prefs.ts
+index 2926754..784efea 100644
+--- a/src/platform/storage/prefs.ts
++++ b/src/platform/storage/prefs.ts
+@@ -261,3 +261,14 @@ export function writeJsonPref(id: JsonPrefId, value: unknown, encode: (json: str
+ export function jsonObject(data: unknown): Record<string, unknown> | null {
+   return data !== null && typeof data === 'object' && !Array.isArray(data) ? data as Record<string, unknown> : null;
+ }
++
++/** Whether the DSH workshop page log is switched on in this browser
++ *  (`localStorage['petit-workshop:log'] === '1'`). The flag is read through this module so web
++ *  storage is reached only here; the page log itself is off by default. */
++export function workshopLogStored(): boolean {
++  try {
++    return typeof localStorage !== 'undefined' && localStorage.getItem('petit-workshop:log') === '1';
++  } catch {
++    return false;
++  }
++}
+diff --git a/src/state/onboarding/tour-offer.ts b/src/state/onboarding/tour-offer.ts
+index d252c1e..712c33c 100644
+--- a/src/state/onboarding/tour-offer.ts
++++ b/src/state/onboarding/tour-offer.ts
+@@ -9,6 +9,7 @@
+  */
+ import { readStoredPref, writePref } from '../../platform/storage/prefs';
+ import { TOUR_VERSION } from './tour-version';
++import { SUPPORTS_TOUR } from '../../platform/build/edition';
+ 
+ export { TOUR_VERSION };
+ 
+@@ -54,7 +55,8 @@ export function tourVisitStanding(): TourStanding {
+ /** Whether the offer is answered for this build's tour: the tour ran or was waived, or this
+  *  browser cannot keep the answer. Until then a visit may be a frame away from opening it. */
+ export function tourSettled(): boolean {
+-  return tourStanding(TOUR_VERSION) === 'offered';
++  // An edition without the tour has nothing left to settle.
++  return !SUPPORTS_TOUR || tourStanding(TOUR_VERSION) === 'offered';
+ }
+ 
+ /** Records tour `version` as offered; a refused write leaves it to offer itself again next time. */
+diff --git a/src/ui/app/EditorRoot.tsx b/src/ui/app/EditorRoot.tsx
+index 4533870..765e34e 100644
+--- a/src/ui/app/EditorRoot.tsx
++++ b/src/ui/app/EditorRoot.tsx
+@@ -24,13 +24,14 @@ import { ContextMenu } from '../chrome/on-map/selection/ContextMenu';
+ import { HoldRing } from '../chrome/on-map/pointer/HoldRing';
+ import { DragSize } from '../chrome/on-map/pointer/DragSize';
+ import { installEditorSession } from '../../editor/session/install';
+-import { SUPPORTS_ASSISTANT } from '../../platform/build/edition';
++import { SUPPORTS_ASSISTANT, SUPPORTS_WORKSHOP_BRIDGE } from '../../platform/build/edition';
+ import { assistantJobRunning, clearAssistantSession, surfaces, watchPairAddress, watchRestoredSession } from './edition-surfaces';
+ import { handEditionSurfaces } from '../shell/handed-surfaces';
+ import { installInstalledImmersive } from '../../platform/device/installed-immersive';
+ import { seconds } from '../design/motion';
+ import { UiZoomShortcut } from './use-ui-zoom-shortcut';
+ import { handoffShift, HandoffStageProvider, type HandoffStage } from '../session/standings/splash-handoff';
++import { mountWorkshop } from '../../dsh/workshop';
+ 
+ // The frame ranks below what it docks and opens, so its root hands it the edition's surfaces as it loads.
+ handEditionSurfaces(surfaces);
+@@ -74,6 +75,8 @@ export function EditorRoot({ dockRef, splashActive, plane, beforeToasts, notices
+   useEffect(() => (SUPPORTS_ASSISTANT ? watchRestoredSession() : undefined), []);
+   // A pairing link in the address fills the assistant's pairing step, where the edition connects outside agents.
+   useEffect(() => watchPairAddress(), []);
++  // The DSH workshop page connects its host bridge and model-less operator runner once the editor exists.
++  useEffect(() => (SUPPORTS_WORKSHOP_BRIDGE ? mountWorkshop() : undefined), []);
+   useEffect(() => installInstalledImmersive(), []);
+   // The Framer/DOM gate takes the effective value the session publishes for every gate.
+   const reducedMotion = useMotionEnabled();
+diff --git a/src/ui/chrome/modals/export/ShareWindow.tsx b/src/ui/chrome/modals/export/ShareWindow.tsx
+index 6dbdc85..67b4d69 100644
+--- a/src/ui/chrome/modals/export/ShareWindow.tsx
++++ b/src/ui/chrome/modals/export/ShareWindow.tsx
+@@ -13,6 +13,7 @@ import type { CSSProperties, ReactNode } from 'react';
+ import { useT } from '../../../../i18n/context';
+ import { useEditorStore, type ShareSection } from '../../../../state/store';
+ import { SHARE_SECTIONS } from '../../../../state/slices/shell';
++import { SUPPORTS_SHARE } from '../../../../platform/build/edition';
+ import { BuildChecklist } from './BuildChecklist';
+ import { ExportJsonPanel } from './ExportJsonModal';
+ import { ExportPanel } from './ExportModal';
+@@ -25,6 +26,9 @@ import type { I18nKey } from '../../../../i18n/keys';
+ export type { ShareSection };
+ type Section = ShareSection;
+ 
++/** The DSH workshop keeps the save file and checklist tabs; the picture share tab is folded out. */
++const SECTIONS: readonly Section[] = SUPPORTS_SHARE ? SHARE_SECTIONS : ['keep', 'stats'];
++
+ /** Each section's tab name, which the blueprint share window's matching tabs also wear. */
+ export const SHARE_TAB_LABEL: Record<Section, I18nKey> = {
+   keep: 'share.tab_keep',
+@@ -48,7 +52,7 @@ function ShareWindowHead({ section, onPick, onClose }: { section: ShareSection;
+           // A finger's window draws above the chrome zoom, which leaves a phone's tabs too narrow for a whole label.
+           wrapLabels={touch}
+           value={section}
+-          options={SHARE_SECTIONS}
++          options={SECTIONS}
+           render={(s) => t(SHARE_TAB_LABEL[s])}
+           onChange={onPick}
+         />
+diff --git a/src/ui/shell/controls/modes/ModeRow.tsx b/src/ui/shell/controls/modes/ModeRow.tsx
+index f61bc39..2390aa5 100644
+--- a/src/ui/shell/controls/modes/ModeRow.tsx
++++ b/src/ui/shell/controls/modes/ModeRow.tsx
+@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type R
+ import { AnimatePresence, motion, useReducedMotionConfig, type Transition } from 'framer-motion';
+ import type { BuildMode } from '../../../../state/editing/edit-mode';
+ import { useT } from '../../../../i18n/context';
++import { SUPPORTS_ASSISTANT } from '../../../../platform/build/edition';
+ import { useEditorStore } from '../../../../state/store';
+ import { helpTargetAttr } from '../../../session/standings/help-targets';
+ import type { HelpPageId } from '../../../../editor/help/page-schema';
+@@ -271,6 +272,8 @@ const ENTRANCE_SLOT: CSSProperties = {
+  * splat, because the open panel already says what is open.
+  */
+ export function AssistantBlock({ entranceRef, onToggle }: { entranceRef: RefObject<HTMLDivElement>; onToggle: () => void }) {
++  // The DSH workshop has no in-page assistant; the block and its character layer are folded out.
++  if (!SUPPORTS_ASSISTANT) return null;
+   const open = useEditorStore((s) => s.assistantOpen);
+   // A pictured shell mounts no character layer, so the block draws her still art instead.
+   const preview = useUiPreview();
+diff --git a/src/ui/shell/frame.ts b/src/ui/shell/frame.ts
+index e5724b1..6122431 100644
+--- a/src/ui/shell/frame.ts
++++ b/src/ui/shell/frame.ts
+@@ -31,6 +31,7 @@ import railHideEye from '../../assets/shell/rail/hide-ui/ellipse-2.svg';
+ import layersStack from '../../assets/shell/rail/layers/polygon.svg';
+ import type { I18nKey } from '../../i18n/keys';
+ import type { GlyphInk } from './glyph-metrics';
++import { SUPPORTS_WORKSHOP_GENERATION } from '../../platform/build/edition';
+ 
+ /** A drawing: how big it is in design px, and what it is called. */
+ export interface FrameArt {
+@@ -118,7 +119,9 @@ export const MODES: readonly ModeArt[] = MODES_DRAWN.map((art) => ({
+ 
+ /** The mode row's modes: the planet session's or a hand repair's (`modesInSession`), every block outside them. */
+ export function sessionModes(planetSession: PlanetSession | null, repairing = false): BuildMode[] {
+-  return [...(modesInSession(planetSession, repairing) ?? MODES.map((art) => art.id))];
++  const modes = [...(modesInSession(planetSession, repairing) ?? MODES.map((art) => art.id))];
++  // The DSH workshop has no generation shelf; the other modes stay.
++  return SUPPORTS_WORKSHOP_GENERATION ? modes : modes.filter((id) => id !== 'generate');
+ }
+ 
+ /** The i18n key naming mode `id`, inside a planet session or outside one. */
+diff --git a/vite.config.ts b/vite.config.ts
+index 99ce368..8aa9971 100644
+--- a/vite.config.ts
++++ b/vite.config.ts
+@@ -119,6 +119,52 @@ const TARGET = webHostTarget(WEB_HOST, activeTarget());
+ // The same for the container a Lite build is packaged for; an unknown PETIT_LITE_HOST fails here.
+ const LITE_HOST = activeLiteHost();
+ 
++// The DSH workshop page: fold the disabled surfaces and model-only modules out of this build while
++// keeping the editing core. Aliases are resolved only for this web host.
++const DSH_STUB = (name: string): string => resolve(ROOT, 'src/dsh/stubs', name);
++// Match a folded module whatever relative prefix the importer used (`./connect`, `../providers/connect`,
++// `../../agent/providers/connect`). Only the named suffix is folded, so unrelated modules are untouched.
++const DSH_REL = (suffix: string): RegExp => new RegExp(
++  `^(?:\\.\\/|(?:\\.\\.\\/)+)(?:[A-Za-z0-9_.-]+\\/)*${suffix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`,
++);
++const DSH_ALIASES = WEB_HOST?.id === 'dsh'
++  ? [
++    { find: DSH_REL('edition-surfaces'), replacement: resolve(ROOT, 'src/dsh/edition-surfaces.tsx') },
++    { find: DSH_REL('agent/boot'), replacement: resolve(ROOT, 'src/dsh/agent-boot.ts') },
++    { find: DSH_REL('edition-help'), replacement: resolve(ROOT, 'src/dsh/help-edition.ts') },
++    { find: DSH_REL('figures/HelpReel'), replacement: DSH_STUB('HelpReel.tsx') },
++    { find: DSH_REL('io/storage/autosave'), replacement: resolve(ROOT, 'src/dsh/map-autosave.ts') },
++    { find: /^\.\/autosave$/, replacement: resolve(ROOT, 'src/dsh/map-autosave.ts') },
++    { find: DSH_REL('pipelines/moderation'), replacement: DSH_STUB('moderation.ts') },
++    { find: DSH_REL('pipelines/moderation/facts'), replacement: DSH_STUB('moderation-text-facts.ts') },
++    { find: DSH_REL('pipelines/moderation/map-facts'), replacement: DSH_STUB('moderation-facts.ts') },
++    { find: DSH_REL('pipelines/planet-scan/facts'), replacement: DSH_STUB('planet-scan-facts.ts') },
++    { find: DSH_REL('pipelines/stylize/file-facts'), replacement: DSH_STUB('stylize-facts.ts') },
++    { find: DSH_REL('pipelines/stylize/loaders'), replacement: DSH_STUB('stylize-loaders.ts') },
++    { find: DSH_REL('Tour'), replacement: DSH_STUB('Tour.tsx') },
++    { find: DSH_REL('use-tour'), replacement: DSH_STUB('tour-use.ts') },
++    { find: DSH_REL('DockedAssistant'), replacement: DSH_STUB('DockedAssistant.tsx') },
++    { find: DSH_REL('GenerateShelf'), replacement: DSH_STUB('GenerateShelf.tsx') },
++    { find: DSH_REL('PlanetImportWindow'), replacement: DSH_STUB('PlanetImportWindow.tsx') },
++    { find: DSH_REL('StylizeWindow'), replacement: DSH_STUB('StylizeWindow.tsx') },
++    { find: DSH_REL('StylizeEntry'), replacement: DSH_STUB('StylizeEntry.tsx') },
++    { find: DSH_REL('BlueprintShareWindow'), replacement: DSH_STUB('BlueprintShareWindow.tsx') },
++    { find: DSH_REL('ExportModal'), replacement: DSH_STUB('ExportPanel.tsx') },
++    { find: DSH_REL('providers-list'), replacement: DSH_STUB('providers-list.ts') },
++    { find: DSH_REL('edition-review'), replacement: DSH_STUB('edition-review.ts') },
++    { find: DSH_REL('connection-store'), replacement: DSH_STUB('connection-store.ts') },
++    { find: DSH_REL('credential-store'), replacement: DSH_STUB('credential-store.ts') },
++    { find: DSH_REL('connect'), replacement: DSH_STUB('connect.ts') },
++    { find: DSH_REL('model-catalog'), replacement: DSH_STUB('model-catalog.ts') },
++    { find: DSH_REL('reasoning'), replacement: DSH_STUB('reasoning.ts') },
++    { find: DSH_REL('sign-in'), replacement: DSH_STUB('sign-in.ts') },
++    { find: DSH_REL('runner-host'), replacement: DSH_STUB('runner-host.ts') },
++    { find: DSH_REL('live-link'), replacement: DSH_STUB('live-link.ts') },
++    { find: DSH_REL('app-install'), replacement: DSH_STUB('app-install.ts') },
++    { find: DSH_REL('install-check'), replacement: DSH_STUB('install-check.ts') },
++  ]
++  : [];
++
+ const APP_VERSION = resolveVersion({
+   pkgVersion: pkgVersion(), buildNumber: BUILD_INFO.buildNumber, release: BUILD_INFO.release,
+   lastRelease: BUILD_INFO.lastRelease,
+@@ -287,14 +333,14 @@ export default defineConfig(({ mode, command }) => {
+         viteEnv.VITE_EXTRA_FONT_SRC ?? process.env.VITE_EXTRA_FONT_SRC,
+       )] : []),
+       lite ? liteBuildPlugin(LITE_HOST) : indexHeadPlugin(TARGET, WEB_HOST ? './' : process.env.PETIT_BASE_PATH || '/'),
+-      ...(!lite && WEB_HOST ? webHostBuildPlugin() : []),
++      ...(!lite && WEB_HOST ? webHostBuildPlugin(WEB_HOST.id) : []),
+       stampWatchPlugin(),
+       dropUnusedOrtBinariesPlugin(),
+       gzipAssetPlugin(),
+       imageCheckTf(),
+     ],
+     resolve: {
+-      alias: lite ? [...LITE_HOST_ALIASES[LITE_HOST.id], ...liteAliases] : [],
++      alias: lite ? [...LITE_HOST_ALIASES[LITE_HOST.id], ...liteAliases] : DSH_ALIASES,
+     },
+     ...(DEV_CACHE ? { cacheDir: DEV_CACHE } : {}),
+     optimizeDeps: {

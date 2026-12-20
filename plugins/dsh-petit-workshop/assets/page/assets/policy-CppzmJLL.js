@@ -1,0 +1,1 @@
+function e(e){let t=null;return()=>t??=e().catch(e=>{throw t=null,e})}function t(e){return n(e).length>0}function n(e){return e.normalize(`NFKC`).replace(/[\p{Cf}\u034f]/gu,e=>/[\u200c\u200d]/.test(e)?e:``).replace(/([\p{L}\p{N}])[\u200c\u200d\ufe00-\ufe0f\u{e0100}-\u{e01ef}]+(?=[\p{L}\p{N}])/gu,`$1`).trim()}export{n,e as r,t};

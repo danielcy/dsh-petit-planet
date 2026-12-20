@@ -1,0 +1,1 @@
+var e=new Map,t=new Set;function n(n,r=()=>!0){if(!n.src.startsWith(`data:`)){e.set(n,r);for(let e of t)e()}}export{n as t};
