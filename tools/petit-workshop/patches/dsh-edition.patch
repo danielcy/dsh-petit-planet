@@ -1,14 +1,226 @@
+diff --git a/scripts/web-host-build.mts b/scripts/web-host-build.mts
+index 0dd2433..fbd95c5 100644
+--- a/scripts/web-host-build.mts
++++ b/scripts/web-host-build.mts
+@@ -43,7 +43,7 @@ export function enginePolyfills(): Plugin {
+ 
+ /** The entry page and output folder a host's package takes: none of `OWN_SITE_FILES`, the entry page
+  *  naming neither the manifest nor the install offer. */
+-export function webHostBuildPlugin(): Plugin[] {
++export function webHostBuildPlugin(host: WebHostId): Plugin[] {
+   let outDir = '';
+   return [enginePolyfills(), {
+     name: 'petit:web-host-page',
+@@ -53,9 +53,16 @@ export function webHostBuildPlugin(): Plugin[] {
+     },
+     transformIndexHtml: {
+       order: 'post',
+-      handler: (html: string) => html
+-        .replace(/\s*<link rel="manifest"[^>]*>/, '')
+-        .replace(/\s*<!--[^>]*install offer[^>]*-->\s*<script src="[^"]*install-offer\.js"><\/script>/, ''),
++      handler: (html: string) => {
++        let out = html
++          .replace(/\s*<link rel="manifest"[^>]*>/, '')
++          .replace(/\s*<!--[^>]*install offer[^>]*-->\s*<script src="[^"]*install-offer\.js"><\/script>/, '');
++        // The DSH page is served by the plugin's response header; a meta fallback written for the
++        // public site would intersect with that header and narrow it (no 'unsafe-eval', no blob
++        // workers, no worker-src). Remove it for this host so the header is the only policy.
++        if (host === 'dsh') out = out.replace(/\s*<meta http-equiv="Content-Security-Policy"[^>]*>/, '');
++        return out;
++      },
+     },
+     closeBundle() {
+       for (const file of OWN_SITE_FILES) rmSync(join(outDir, file), { recursive: true, force: true });
+diff --git a/src/__tests__/dsh/bridge.test.ts b/src/__tests__/dsh/bridge.test.ts
+new file mode 100644
+index 0000000..432898f
+--- /dev/null
++++ b/src/__tests__/dsh/bridge.test.ts
+@@ -0,0 +1,172 @@
++// @vitest-environment jsdom
++import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
++
++const mocks = vi.hoisted(() => {
++  const leave = vi.fn();
++  const call = vi.fn(async () => ({ content: 'ok', isError: false }));
++  const host = {
++    tools: vi.fn(async () => []),
++    call,
++    resources: vi.fn(async () => []),
++    read: vi.fn(async () => 'guide text'),
++  };
++  const mount = vi.fn(async () => ({ host, totalTools: 0, editingTools: 0, leave }));
++  return { leave, call, host, mount };
++});
++
++vi.mock('../../dsh/operator', () => ({ mountWorkshopOperator: mocks.mount }));
++vi.mock('../../dsh/map-store', () => ({ loadWorkshopMap: vi.fn(async () => undefined) }));
++
++import { startWorkshopBridge, __resetWorkshopBridge } from '../../dsh/bridge';
++import { clearNotice } from '../../dsh/notice';
++
++const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
++
++beforeEach(() => {
++  window.history.replaceState({}, '', '/petit-workshop/?session=s1&token=t1');
++  clearNotice();
++  __resetWorkshopBridge();
++  mocks.mount.mockClear();
++  mocks.leave.mockClear();
++  mocks.call.mockClear();
++});
++
++afterEach(() => {
++  __resetWorkshopBridge();
++  vi.unstubAllGlobals();
++  vi.useRealTimers();
++  clearNotice();
++});
++
++interface FetchOptions { signal?: AbortSignal; keepalive?: boolean; body?: string }
++
++function pageFetch(options: {
++  onPoll?: (signal: AbortSignal | undefined, count: number) => Promise<Response>;
++  onResult?: (body: Record<string, unknown>, init: FetchOptions) => Promise<Response>;
++}): ReturnType<typeof vi.fn> {
++  let polls = 0;
++  return vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
++    const url = String(input);
++    if (url.includes('/api/page/connect')) return Promise.resolve(json(200, { ok: true, protocol: 1 }));
++    if (url.includes('/api/page/map')) return Promise.resolve(json(200, { revision: 1, document: null }));
++    if (url.includes('/api/page/poll')) {
++      polls += 1;
++      if (options.onPoll) return options.onPoll(init?.signal ?? undefined, polls);
++      return new Promise<Response>((_resolve, reject) => {
++        const signal = init?.signal;
++        if (signal?.aborted) { reject(new DOMException('Aborted', 'AbortError')); return; }
++        signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true });
++      });
++    }
++    if (url.includes('/api/page/result')) {
++      const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
++      if (options.onResult) return options.onResult(body, (init ?? {}) as FetchOptions);
++      return Promise.resolve(json(200, { ok: true }));
++    }
++    if (url.includes('/api/page/disconnect')) return Promise.resolve(json(200, { ok: true }));
++    return Promise.resolve(json(404, { error: 'not_found' }));
++  });
++}
++
++describe('DSH page bridge lifecycle', () => {
++  it('fully tears down on cleanup (operator seat, poll abort, keepalive disconnect) and reconnects on remount', async () => {
++    const pollSignals: Array<AbortSignal | undefined> = [];
++    const fetchMock = pageFetch({
++      onPoll: (signal) => {
++        pollSignals.push(signal);
++        return new Promise<Response>((_resolve, reject) => {
++          if (signal?.aborted) { reject(new DOMException('Aborted', 'AbortError')); return; }
++          signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true });
++        });
++      },
++    });
++    vi.stubGlobal('fetch', fetchMock);
++
++    const cleanup1 = startWorkshopBridge();
++    await vi.waitFor(() => expect(mocks.mount).toHaveBeenCalledTimes(1));
++    await vi.waitFor(() => expect(pollSignals.length).toBeGreaterThan(0));
++    expect(pollSignals[0]?.aborted).toBe(false);
++    expect(mocks.leave).not.toHaveBeenCalled();
++
++    cleanup1();
++    expect(mocks.leave).toHaveBeenCalledTimes(1);
++    expect(pollSignals[0]?.aborted).toBe(true);
++    await vi.waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/disconnect'))).toBe(true));
++    const disconnect = fetchMock.mock.calls.find(([url]) => String(url).includes('/disconnect')) as unknown as [string, RequestInit];
++    expect(disconnect[1].keepalive).toBe(true);
++    expect(JSON.parse(String(disconnect[1].body))).toMatchObject({ session: 's1', token: 't1' });
++
++    // A remount must create a fresh bridge and connect again.
++    const cleanup2 = startWorkshopBridge();
++    await vi.waitFor(() => expect(mocks.mount).toHaveBeenCalledTimes(2));
++    await vi.waitFor(() => expect(fetchMock.mock.calls.filter(([url]) => String(url).includes('/connect')).length).toBe(2));
++    await vi.waitFor(() => expect(pollSignals.length).toBeGreaterThan(1));
++    cleanup2();
++    expect(mocks.leave).toHaveBeenCalledTimes(2);
++    expect(pollSignals[pollSignals.length - 1]?.aborted).toBe(true);
++    await vi.waitFor(() => expect(fetchMock.mock.calls.filter(([url]) => String(url).includes('/disconnect')).length).toBe(2));
++  });
++
++  it('survives StrictMode\'s start-cleanup-start sequence and leaves one live bridge', async () => {
++    const pollSignals: Array<AbortSignal | undefined> = [];
++    const fetchMock = pageFetch({
++      onPoll: (signal) => {
++        pollSignals.push(signal);
++        return new Promise<Response>((_resolve, reject) => {
++          if (signal?.aborted) { reject(new DOMException('Aborted', 'AbortError')); return; }
++          signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true });
++        });
++      },
++    });
++    vi.stubGlobal('fetch', fetchMock);
++
++    const cleanup1 = startWorkshopBridge();
++    cleanup1(); // StrictMode runs the effect cleanup before the first connect settles
++    const cleanup2 = startWorkshopBridge();
++    await vi.waitFor(() => expect(mocks.mount).toHaveBeenCalledTimes(1));
++    await vi.waitFor(() => expect(pollSignals.length).toBeGreaterThan(0));
++    expect(fetchMock.mock.calls.filter(([url]) => String(url).includes('/connect')).length).toBe(2);
++    expect(pollSignals[0]?.aborted).toBe(false);
++    expect(mocks.leave).not.toHaveBeenCalled();
++    cleanup2();
++    expect(mocks.leave).toHaveBeenCalledTimes(1);
++  });
++
++  it('aborts a timed-out run_script host call, posts script_timeout and does not overlap the next script', async () => {
++    vi.useFakeTimers();
++    const callSignals: Array<AbortSignal | undefined> = [];
++    (mocks.call as unknown as { mockImplementationOnce: (fn: (...args: unknown[]) => Promise<unknown>) => void })
++      .mockImplementationOnce((_name: unknown, _input: unknown, signal: unknown) => {
++        callSignals.push(signal as AbortSignal | undefined);
++        return new Promise((resolve) => {
++          (signal as AbortSignal | undefined)?.addEventListener('abort', () => resolve({ content: 'aborted', isError: true }), { once: true });
++        });
++      });
++    const results: Array<Record<string, unknown>> = [];
++    const fetchMock = pageFetch({
++      onPoll: (_signal, count) => {
++        if (count === 1) return Promise.resolve(json(200, { call: { id: 'c1', kind: 'run_script', code: 'print(1)' } }));
++        return new Promise<Response>((_resolve, reject) => {
++          const signal = (_signal ?? undefined) && _signal;
++          signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true });
++        });
++      },
++      onResult: (body) => { results.push(body); return Promise.resolve(json(200, { ok: true })); },
++    });
++    vi.stubGlobal('fetch', fetchMock);
++
++    const cleanup = startWorkshopBridge();
++    await vi.advanceTimersByTimeAsync(0);
++    await vi.advanceTimersByTimeAsync(0);
++    await vi.advanceTimersByTimeAsync(0);
++    await vi.advanceTimersByTimeAsync(25_000);
++    await vi.advanceTimersByTimeAsync(0);
++    await vi.advanceTimersByTimeAsync(0);
++
++    expect(results.length).toBe(1);
++    expect(results[0]).toMatchObject({ callId: 'c1', ok: false, error: 'script_timeout' });
++    expect(callSignals[0]?.aborted).toBe(true);
++    cleanup();
++    await vi.advanceTimersByTimeAsync(0);
++  });
++});
 diff --git a/src/__tests__/dsh/map-autosave.test.ts b/src/__tests__/dsh/map-autosave.test.ts
 new file mode 100644
-index 0000000..655f796
+index 0000000..b79a12d
 --- /dev/null
 +++ b/src/__tests__/dsh/map-autosave.test.ts
-@@ -0,0 +1,86 @@
+@@ -0,0 +1,150 @@
 +// @vitest-environment jsdom
 +import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 +import { configureMapAutosave, createAutosave, mapRevision, readRestorableAutosave, resetMapAutosave } from '../../dsh/map-autosave';
 +import { noticeText, clearNotice } from '../../dsh/notice';
-+import { makeState } from '../_support/map-state';
++import { makeState, setTerrain } from '../_support/map-state';
++import { TerrainType } from '../../core/model/types';
 +
 +const originalFetch = globalThis.fetch;
 +
@@ -89,6 +301,69 @@ index 0000000..655f796
 +    expect(noticeText()).toContain('地图数据过大');
 +    expect(localStorage.length).toBe(0);
 +  });
++
++  it('resaves the newest edit after a slow in-flight save and never overwrites it with the stale state', async () => {
++    const first = makeState(8, 8);
++    const second = makeState(8, 8);
++    setTerrain(second, 0, 0, TerrainType.Grass, 2);
++    let release!: (response: Response) => void;
++    const bodies: Array<Record<string, any>> = [];
++    let calls = 0;
++    const fetchMock = vi.fn((_url: string, init?: RequestInit) => {
++      calls += 1;
++      bodies.push(JSON.parse(String(init?.body)));
++      if (calls === 1) return new Promise<Response>((resolve) => { release = resolve; });
++      return Promise.resolve(json(200, { ok: true, revision: 9 }));
++    });
++    vi.stubGlobal('fetch', fetchMock);
++    configureMapAutosave({ revision: 7 });
++    const autosave = createAutosave({ camera: () => undefined, history: () => undefined });
++    autosave.schedule(first, 'edit');
++    await vi.advanceTimersByTimeAsync(2100);
++    expect(fetchMock).toHaveBeenCalledTimes(1);
++    autosave.schedule(second, 'edit');
++    await vi.advanceTimersByTimeAsync(2100);
++    expect(fetchMock).toHaveBeenCalledTimes(1);
++    release(json(200, { ok: true, revision: 8 }));
++    await vi.advanceTimersByTimeAsync(0);
++    await vi.advanceTimersByTimeAsync(2100);
++    expect(fetchMock).toHaveBeenCalledTimes(2);
++    expect(bodies[1]?.expectedRevision).toBe(8);
++    expect(JSON.stringify(bodies[1]?.document)).not.toBe(JSON.stringify(bodies[0]?.document));
++    expect(mapRevision()).toBe(9);
++    await vi.advanceTimersByTimeAsync(10_000);
++    expect(fetchMock).toHaveBeenCalledTimes(2);
++  });
++
++  it('halts with the invalid-connection notice on 401 instead of retrying as a network error', async () => {
++    const fetchMock = vi.fn(async () => json(401, { error: 'bad_token' }));
++    vi.stubGlobal('fetch', fetchMock);
++    const state = makeState(8, 8);
++    configureMapAutosave({ revision: 3 });
++    const autosave = createAutosave({ camera: () => undefined, history: () => undefined });
++    autosave.schedule(state, 'edit');
++    await vi.advanceTimersByTimeAsync(2100);
++    expect(autosave.fault()).toBe('refused');
++    expect(noticeText()).toContain('连接已失效');
++    autosave.schedule(state, 'edit');
++    await vi.advanceTimersByTimeAsync(10_000);
++    expect(fetchMock).toHaveBeenCalledTimes(1);
++  });
++
++  it('halts with a clear notice on a 500 store failure instead of retrying as a network error', async () => {
++    const fetchMock = vi.fn(async () => json(500, { error: 'write_failed' }));
++    vi.stubGlobal('fetch', fetchMock);
++    const state = makeState(8, 8);
++    configureMapAutosave({ revision: 3 });
++    const autosave = createAutosave({ camera: () => undefined, history: () => undefined });
++    autosave.schedule(state, 'edit');
++    await vi.advanceTimersByTimeAsync(2100);
++    expect(autosave.fault()).toBe('unavailable');
++    expect(noticeText()).toContain('服务错误');
++    autosave.schedule(state, 'edit');
++    await vi.advanceTimersByTimeAsync(10_000);
++    expect(fetchMock).toHaveBeenCalledTimes(1);
++  });
 +});
 diff --git a/src/__tests__/dsh/operator.test.ts b/src/__tests__/dsh/operator.test.ts
 new file mode 100644
@@ -164,10 +439,10 @@ index 0000000..c8e88fa
 +});
 diff --git a/src/__tests__/platform/build/dsh-edition.test.ts b/src/__tests__/platform/build/dsh-edition.test.ts
 new file mode 100644
-index 0000000..1507974
+index 0000000..68dda1f
 --- /dev/null
 +++ b/src/__tests__/platform/build/dsh-edition.test.ts
-@@ -0,0 +1,81 @@
+@@ -0,0 +1,94 @@
 +import { afterEach, describe, expect, it, vi } from 'vitest';
 +
 +type Edition = typeof import('../../../platform/build/edition');
@@ -247,6 +522,19 @@ index 0000000..1507974
 +    await expect(catalog.ensureModelCatalog()).rejects.toThrow('no model catalog');
 +    const connect = await import('../../../dsh/stubs/connect');
 +    expect(() => connect.buildAdapter()).toThrow('no model adapter');
++  });
++
++  it('uses the DSH review policy: no automatic export review and no live map check', async () => {
++    const review = await import('../../../dsh/stubs/edition-review');
++    expect(review.automaticExportReview).toBe(false);
++    expect(review.liveMapCheck).toBeNull();
++    expect(review.automaticTextReview).toBe(true);
++    expect(review.textReviewAtCommit).toBe(false);
++    expect(Object.keys(review.exportPresetDescriptions).sort()).toEqual(['plain', 'share']);
++    const { ReviewTooLong } = await import('../../../pipelines/moderation/text/run/review-here');
++    expect(review.isReviewTooLong(new ReviewTooLong())).toBe(true);
++    expect(review.isReviewTooLong(new Error('x'))).toBe(false);
++    expect(typeof review.reviewBlueprintText).toBe('function');
 +  });
 +});
 diff --git a/src/__tests__/platform/build/lite-hosts.test.ts b/src/__tests__/platform/build/lite-hosts.test.ts
@@ -365,10 +653,10 @@ index 0000000..e7bca50
 +export function useAgentConnection(): never { throw new Error('This edition has no assistant connection.'); }
 diff --git a/src/dsh/bridge.ts b/src/dsh/bridge.ts
 new file mode 100644
-index 0000000..2462db9
+index 0000000..af964b4
 --- /dev/null
 +++ b/src/dsh/bridge.ts
-@@ -0,0 +1,303 @@
+@@ -0,0 +1,364 @@
 +/**
 + * The DSH workshop page bridge client. It connects the page to the host plugin's page channel
 + * (`/petit-workshop/api/page/*`), long-polls for `run_script` and `guide` calls, runs them through
@@ -396,12 +684,6 @@ index 0000000..2462db9
 +
 +const GUIDE_SECTIONS = ['script', 'rules', 'traits', 'catalog', 'skills', 'tools', 'capabilities'] as const;
 +type GuideSection = typeof GUIDE_SECTIONS[number];
-+
-+let started = false;
-+let stopped = false;
-+let operator: WorkshopOperator | null = null;
-+let pageHide: (() => void) | null = null;
-+let retryTimer: ReturnType<typeof setTimeout> | null = null;
 +
 +function logBoot(): void {
 +  workshopLog('workshop.edition.boot', {
@@ -489,31 +771,84 @@ index 0000000..2462db9
 +  return /run too long|did not finish and was stopped|timed out|took too long/i.test(content);
 +}
 +
++type ScriptOutcome = { ok: boolean; result?: string; error?: string; settled: Promise<void> };
++
 +/** Runs one `run_script` call through the operator's host, honoring the page's 20 second script limit
-+ *  (the script engine's own bound) and mapping a timeout to the host's `script_timeout` result. */
-+async function runScriptCall(host: ToolHost, code: string): Promise<{ ok: boolean; result?: string; error?: string }> {
-+  const answer = await Promise.race([
-+    host.call('run_script', { code }),
-+    new Promise<{ timeout: true }>((resolve) => {
-+      setTimeout(() => resolve({ timeout: true }), 25_000);
-+    }),
-+  ]);
-+  if ('timeout' in answer) return { ok: false, error: 'script_timeout' };
-+  if (answer.isError) {
-+    return { ok: false, error: scriptTimedOut(answer.content) ? 'script_timeout' : answer.content };
++ *  (the script engine's own bound) and mapping a timeout to the host's `script_timeout` result.
++ *  A timeout aborts the host call and the returned `settled` promise lets the poll loop wait for it
++ *  before accepting another call, so two scripts never overlap on the map. */
++async function runScriptCall(host: ToolHost, code: string, stopSignal?: AbortSignal): Promise<ScriptOutcome> {
++  const local = new AbortController();
++  const onStop = (): void => { local.abort(); };
++  if (stopSignal) {
++    if (stopSignal.aborted) local.abort();
++    else stopSignal.addEventListener('abort', onStop, { once: true });
 +  }
-+  return { ok: true, result: answer.content };
++  let timer: ReturnType<typeof setTimeout> | null = null;
++  const call = Promise.resolve().then(() => host.call('run_script', { code }, local.signal))
++    .then((answer) => ({ answer }), (error: unknown) => ({ error: error instanceof Error ? error.message : String(error) }));
++  const settled = call.then(() => {}, () => {});
++  const timeout = new Promise<{ timeout: true }>((resolve) => {
++    timer = setTimeout(() => { local.abort(); resolve({ timeout: true }); }, 25_000);
++  });
++  try {
++    const outcome = await Promise.race([call, timeout]);
++    if ('timeout' in outcome) return { ok: false, error: 'script_timeout', settled };
++    if ('error' in outcome) {
++      return { ok: false, error: scriptTimedOut(outcome.error) ? 'script_timeout' : outcome.error, settled };
++    }
++    const answer = outcome.answer;
++    if (answer.isError) {
++      return { ok: false, error: scriptTimedOut(answer.content) ? 'script_timeout' : answer.content, settled };
++    }
++    return { ok: true, result: answer.content, settled };
++  } finally {
++    if (timer !== null) clearTimeout(timer);
++    stopSignal?.removeEventListener('abort', onStop);
++  }
 +}
 +
 +const delay = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 +
-+/** Starts the page bridge once. It logs the edition boot, connects, mounts the operator runner, loads
-+ *  the map, and long-polls for calls until the page hides or the lease is lost. Returns a cleanup that
-+ *  stops the bridge without disconnecting (the page's `pagehide` owns the disconnect). */
++interface BridgeInstance {
++  creds: { session: string; token: string } | null;
++  stopped: boolean;
++  tornDown: boolean;
++  disconnectLogged: boolean;
++  operator: WorkshopOperator | null;
++  abort: AbortController;
++  retryTimer: ReturnType<typeof setTimeout> | null;
++  pageHide: (() => void) | null;
++}
++
++let active: BridgeInstance | null = null;
++
++function finish(inst: BridgeInstance, reason: 'pagehide' | 'error' | null, disconnect: boolean): void {
++  if (inst.tornDown) return;
++  inst.tornDown = true;
++  inst.stopped = true;
++  inst.abort.abort();
++  if (inst.retryTimer !== null) { clearTimeout(inst.retryTimer); inst.retryTimer = null; }
++  if (inst.pageHide) { window.removeEventListener('pagehide', inst.pageHide); inst.pageHide = null; }
++  const held = inst.operator;
++  inst.operator = null;
++  held?.leave();
++  if (disconnect && inst.creds) {
++    try { void pagePost('/disconnect', inst.creds, {}, true); } catch { /* keepalive best effort */ }
++  }
++  if (reason !== null && !inst.disconnectLogged) {
++    inst.disconnectLogged = true;
++    workshopLog('workshop.bridge.disconnect', { reason });
++  }
++  if (active === inst) active = null;
++}
++
++/** Starts the page bridge. It logs the edition boot, connects, mounts the operator runner, loads
++ *  the map, and long-polls for calls until the page hides, the lease is lost, or the caller's cleanup
++ *  runs. The returned cleanup tears down the whole lifecycle (timers, aborts, listener, operator seat,
++ *  best-effort disconnect), so a remount or StrictMode's second effect can start a fresh bridge. */
 +export function startWorkshopBridge(): () => void {
-+  if (started) return () => {};
-+  started = true;
-+  stopped = false;
++  if (active) return () => { finish(active!, 'pagehide', true); };
 +  logBoot();
 +  const creds = pageCredentials();
 +  if (!creds) {
@@ -522,35 +857,38 @@ index 0000000..2462db9
 +    return () => {};
 +  }
 +
-+  const disconnectOnHide = (): void => {
-+    if (stopped) return;
-+    stopped = true;
-+    if (retryTimer !== null) { clearTimeout(retryTimer); retryTimer = null; }
-+    try { void pagePost('/disconnect', creds, {}, true); } catch { /* keepalive best effort */ }
-+    workshopLog('workshop.bridge.disconnect', { reason: 'pagehide' });
-+    operator?.leave();
++  const inst: BridgeInstance = {
++    creds, stopped: false, tornDown: false, disconnectLogged: false,
++    operator: null, abort: new AbortController(), retryTimer: null, pageHide: null,
 +  };
-+  pageHide = disconnectOnHide;
++  active = inst;
++  const cleanup = (): void => { finish(inst, 'pagehide', true); };
++
++  const disconnectOnHide = (): void => { finish(inst, 'pagehide', true); };
++  inst.pageHide = disconnectOnHide;
 +  window.addEventListener('pagehide', disconnectOnHide, { once: true });
 +
 +  const connect = async (): Promise<void> => {
++    if (inst.stopped) return;
 +    const res = await pagePost<ConnectBody>('/connect', creds, { pageVersion: PAGE_VERSION, protocol: PROTOCOL });
-+    if (stopped) return;
++    if (inst.stopped) return;
 +    if (res.status === 200 && res.body?.ok) {
 +      workshopLog('workshop.bridge.connect', { outcome: 'ok', protocol: PROTOCOL, pageVersion: PAGE_VERSION });
 +      clearNotice();
-+      if (!operator) {
-+        operator = await mountWorkshopOperator();
-+        if (operator) {
++      if (!inst.operator) {
++        const mounted = await mountWorkshopOperator();
++        if (inst.stopped) { mounted?.leave(); return; }
++        inst.operator = mounted;
++        if (mounted) {
 +          workshopLog('workshop.operator.mount', {
-+            model: false, toolsCount: operator.totalTools, editingToolsCount: operator.editingTools, seatName: 'dsh',
++            model: false, toolsCount: mounted.totalTools, editingToolsCount: mounted.editingTools, seatName: 'dsh',
 +          });
 +        } else {
 +          workshopLog('workshop.operator.mount', { model: false, toolsCount: 0, editingToolsCount: 0, seatName: 'dsh' });
 +        }
 +      }
 +      try { await loadWorkshopMap(creds); } catch { /* notice set; saving stays disabled */ }
-+      if (!stopped) void poll();
++      if (!inst.stopped) void poll();
 +      return;
 +    }
 +    const outcome: 'bad_token' | 'busy' | 'version_mismatch' | 'network' =
@@ -562,22 +900,25 @@ index 0000000..2462db9
 +      postNeedEntry(creds.session);
 +      workshopLog('workshop.bridge.need_entry', { sessionId: creds.session });
 +      setNotice('工坊页面连接已失效，请关闭本页并从插件重新打开。');
-+      stopped = true;
++      finish(inst, null, false);
 +      return;
 +    }
 +    if (outcome === 'version_mismatch') {
 +      setNotice('工坊页面版本与插件不匹配，请刷新页面或升级工坊插件。');
-+      stopped = true;
++      finish(inst, null, false);
 +      return;
 +    }
 +    setNotice(outcome === 'busy' ? '工坊正在另一个会话中使用，正在等待连接…' : '工坊页面连接失败，正在重试…');
-+    retryTimer = setTimeout(() => { retryTimer = null; void connect(); }, 2000);
++    inst.retryTimer = setTimeout(() => {
++      inst.retryTimer = null;
++      if (!inst.stopped) void connect();
++    }, 2000);
 +  };
 +
 +  const poll = async (): Promise<void> => {
-+    while (!stopped) {
-+      const res = await pageGet<PollBody>('/poll', creds, { wait: '10000' });
-+      if (stopped) break;
++    while (!inst.stopped) {
++      const res = await pageGet<PollBody>('/poll', creds, { wait: '10000' }, inst.abort.signal);
++      if (inst.stopped) break;
 +      if (res.status !== 200 || !res.body) {
 +        workshopLog('workshop.bridge.poll', { outcome: 'error' });
 +        if (res.status === 401) {
@@ -586,10 +927,8 @@ index 0000000..2462db9
 +            postNeedEntry(creds.session);
 +            workshopLog('workshop.bridge.need_entry', { sessionId: creds.session });
 +          }
-+          workshopLog('workshop.bridge.disconnect', { reason: 'error' });
-+          stopped = true;
-+          operator?.leave();
 +          setNotice('工坊页面连接已失效，请关闭本页并从插件重新打开。');
++          finish(inst, 'error', false);
 +          break;
 +        }
 +        await delay(1000);
@@ -606,22 +945,28 @@ index 0000000..2462db9
 +      let ok = true;
 +      let result: string | undefined;
 +      let error: string | undefined;
-+      if (!operator) operator = await mountWorkshopOperator();
-+      if (!operator) {
++      let scriptSettled: Promise<void> | null = null;
++      if (!inst.operator) {
++        const mounted = await mountWorkshopOperator();
++        if (inst.stopped) { mounted?.leave(); break; }
++        inst.operator = mounted;
++      }
++      if (!inst.operator) {
 +        ok = false;
 +        error = 'the workshop has no map to work on';
 +      } else if (call.kind === 'run_script') {
 +        if (typeof call.code !== 'string') { ok = false; error = 'run_script requires code'; }
 +        else {
-+          const done = await runScriptCall(operator.host, call.code);
++          const done = await runScriptCall(inst.operator.host, call.code, inst.abort.signal);
 +          ok = done.ok;
 +          result = done.result;
 +          error = done.error;
++          scriptSettled = done.settled;
 +        }
 +      } else if (call.kind === 'guide') {
 +        if (!isGuideSection(call.section)) { ok = false; error = `unknown guide section: ${String(call.section)}`; }
 +        else {
-+          const text = await readGuide(operator.host, call.section);
++          const text = await readGuide(inst.operator.host, call.section);
 +          if (text === undefined) { ok = false; error = `unknown guide section: ${call.section}`; }
 +          else { result = text; workshopLog('workshop.guide.section', { section: call.section, chars: text.length }); }
 +        }
@@ -629,6 +974,7 @@ index 0000000..2462db9
 +        ok = false;
 +        error = `unknown call kind: ${String((call as { kind?: unknown }).kind)}`;
 +      }
++      if (inst.stopped) break;
 +      const durationMs = Math.round(performance.now() - began);
 +      const sent = await pagePost<{ ok?: boolean; error?: string }>('/result', creds, {
 +        callId: call.id,
@@ -639,39 +985,42 @@ index 0000000..2462db9
 +      workshopLog('workshop.call.complete', {
 +        callId: call.id, kind: call.kind, ok, durationMs, resultLength: result?.length ?? 0,
 +      });
++      if (sent.status === 404) {
++        workshopLog('workshop.bridge.result', { callId: call.id, status: 404, error: sent.body?.error ?? 'unknown_call' });
++      } else if (sent.status !== 200 && sent.status !== 401) {
++        workshopLog('workshop.bridge.result', { callId: call.id, status: sent.status, outcome: 'error' });
++      }
 +      if (sent.status === 401) {
 +        workshopLog('workshop.bridge.poll', { outcome: 'error' });
 +        if (sent.body?.error === 'bad_token') {
 +          postNeedEntry(creds.session);
 +          workshopLog('workshop.bridge.need_entry', { sessionId: creds.session });
 +        }
-+        workshopLog('workshop.bridge.disconnect', { reason: 'error' });
-+        stopped = true;
-+        operator?.leave();
 +        setNotice('工坊页面连接已失效，请关闭本页并从插件重新打开。');
++        finish(inst, 'error', false);
 +        break;
 +      }
++      // Never start another script while a timed-out host call is still settling.
++      if (scriptSettled) await scriptSettled;
++      if (inst.stopped) break;
 +    }
 +  };
 +
 +  void connect();
-+  return () => {
-+    stopped = true;
-+    if (retryTimer !== null) { clearTimeout(retryTimer); retryTimer = null; }
-+    if (pageHide) { window.removeEventListener('pagehide', pageHide); pageHide = null; }
-+  };
++  return cleanup;
 +}
 +
-+/** Tests only: starts a fresh bridge instance after `stopWorkshopBridge`. */
++/** Stops the active bridge fully: timers, listener, poll abort, operator seat and a best-effort
++ *  disconnect. A later `startWorkshopBridge` connects again. */
++export function stopWorkshopBridge(): void {
++  if (active) finish(active, 'pagehide', true);
++}
++
++/** Tests only: stops any bridge and forgets its instance. */
 +export function __resetWorkshopBridge(): void {
-+  stopped = true;
-+  if (retryTimer !== null) { clearTimeout(retryTimer); retryTimer = null; }
-+  if (pageHide) { window.removeEventListener('pagehide', pageHide); pageHide = null; }
-+  started = false;
-+  operator = null;
++  stopWorkshopBridge();
++  active = null;
 +}
-+
-+export function stopWorkshopBridge(): void { stopped = true; }
 diff --git a/src/dsh/edition-surfaces.tsx b/src/dsh/edition-surfaces.tsx
 new file mode 100644
 index 0000000..822d6e0
@@ -770,10 +1119,10 @@ index 0000000..9e99763
 +export { logEnabled };
 diff --git a/src/dsh/map-autosave.ts b/src/dsh/map-autosave.ts
 new file mode 100644
-index 0000000..ba84911
+index 0000000..ec5d4d5
 --- /dev/null
 +++ b/src/dsh/map-autosave.ts
-@@ -0,0 +1,184 @@
+@@ -0,0 +1,200 @@
 +/**
 + * The DSH map store's autosave half: the same `Autosave` interface the editor's session triggers call,
 + * but every write goes through the page bridge (`POST /petit-workshop/api/page/map` with
@@ -907,14 +1256,26 @@ index 0000000..ba84911
 +    halted = true;
 +    setFault('refused');
 +    setNotice('地图数据无效，无法保存。请刷新页面后重试。');
++  } else if (res.status === 401 || res.status === 403) {
++    workshopLog('workshop.map.save', { outcome: 'invalid', status: res.status, revision, expectedRevision, bytes });
++    halted = true;
++    setFault('refused');
++    setNotice('工坊页面连接已失效，请关闭本页并从插件重新打开。');
++  } else if (res.status === 500) {
++    workshopLog('workshop.map.save', { outcome: 'invalid', status: res.status, revision, expectedRevision, bytes });
++    halted = true;
++    setFault('unavailable');
++    setNotice('地图保存失败（服务错误），当前编辑不会保存。请刷新页面后重试。');
 +  } else {
-+    workshopLog('workshop.map.save', { outcome: 'network', revision, expectedRevision, bytes });
++    workshopLog('workshop.map.save', { outcome: 'network', status: res.status, revision, expectedRevision, bytes });
 +    setFault('unavailable');
 +    setNotice('地图保存失败（网络或服务错误），稍后编辑会重试。若持续失败请刷新页面。');
 +  }
-+  if (again && latest && !halted) {
++  if (again) {
 +    again = false;
-+    schedule(state, 'edit');
++    // A newer edit may have arrived while this write was in flight: never reschedule the stale
++    // pre-save snapshot (`state`); always hand the newest `latest` back to the debounce.
++    if (latest && !halted) schedule(latest, 'edit');
 +  }
 +}
 +
@@ -923,8 +1284,12 @@ index 0000000..ba84911
 +  latest = state;
 +  if (held) return;
 +  if (reason === 'initialize' && timer === null) return;
-+  if (timer === null) timer = setTimeout(() => { void write(); }, AUTOSAVE_DEBOUNCE_MS);
-+  if (longest === null) longest = setTimeout(() => { void write(); }, AUTOSAVE_LONGEST_WAIT_MS);
++  if (timer === null) {
++    timer = setTimeout(() => { timer = null; void write(); }, AUTOSAVE_DEBOUNCE_MS);
++  }
++  if (longest === null) {
++    longest = setTimeout(() => { longest = null; void write(); }, AUTOSAVE_LONGEST_WAIT_MS);
++  }
 +}
 +
 +/** The live map's writer, matching the localStorage one's interface. */
@@ -1431,6 +1796,38 @@ index 0000000..5130b8b
 +export function createCredentialStore(_options?: unknown): CredentialStore {
 +  return { get: async () => undefined, put: async () => {}, remove: async () => {} };
 +}
+diff --git a/src/dsh/stubs/edition-review.ts b/src/dsh/stubs/edition-review.ts
+new file mode 100644
+index 0000000..06cc5ba
+--- /dev/null
++++ b/src/dsh/stubs/edition-review.ts
+@@ -0,0 +1,16 @@
++// The DSH edition's review policy: no assistant and no image moderation, so the map is never
++// checked automatically on export; typing and arriving text still pass the local text check.
++import type { ExportPreset } from '../../io/export/types';
++import type { I18nKey } from '../../i18n/keys';
++import { applyPreset } from '../../io/export/types';
++import { ReviewTooLong } from '../../pipelines/moderation/text-check';
++
++export { reviewBlueprintText, reviewCustomTags, reviewGroupText, reviewPlanetNames } from '../../editor/review/background';
++
++export const exportPresetDescriptions: Readonly<Record<ExportPreset, I18nKey>> = { share: 'export.preset_share_desc', plain: 'export.preset_plain_desc' };
++export const automaticExportReview = false;
++export const liveMapCheck = null;
++export const automaticTextReview = true;
++export const textReviewAtCommit = false;
++export const isReviewTooLong = (error: unknown): boolean => error instanceof ReviewTooLong;
++export const applyExportPreset = applyPreset;
+diff --git a/src/dsh/stubs/install-check.ts b/src/dsh/stubs/install-check.ts
+new file mode 100644
+index 0000000..b838ef5
+--- /dev/null
++++ b/src/dsh/stubs/install-check.ts
+@@ -0,0 +1,4 @@
++/** DSH has no PWA install check: the build's install readout is never bundled or asked. */
++export function installCheckAsked(): boolean { return false; }
++export function installCheckFacts(): string[] { return []; }
++export function watchInstallCheck(_report: (line: string) => void): () => void { return () => {}; }
 diff --git a/src/dsh/stubs/live-link.ts b/src/dsh/stubs/live-link.ts
 new file mode 100644
 index 0000000..80eb12b
@@ -2116,55 +2513,71 @@ index e5724b1..6122431 100644
  
  /** The i18n key naming mode `id`, inside a planet session or outside one. */
 diff --git a/vite.config.ts b/vite.config.ts
-index 99ce368..0ace9c2 100644
+index 99ce368..8aa9971 100644
 --- a/vite.config.ts
 +++ b/vite.config.ts
-@@ -119,6 +119,44 @@ const TARGET = webHostTarget(WEB_HOST, activeTarget());
+@@ -119,6 +119,52 @@ const TARGET = webHostTarget(WEB_HOST, activeTarget());
  // The same for the container a Lite build is packaged for; an unknown PETIT_LITE_HOST fails here.
  const LITE_HOST = activeLiteHost();
  
 +// The DSH workshop page: fold the disabled surfaces and model-only modules out of this build while
 +// keeping the editing core. Aliases are resolved only for this web host.
 +const DSH_STUB = (name: string): string => resolve(ROOT, 'src/dsh/stubs', name);
++// Match a folded module whatever relative prefix the importer used (`./connect`, `../providers/connect`,
++// `../../agent/providers/connect`). Only the named suffix is folded, so unrelated modules are untouched.
++const DSH_REL = (suffix: string): RegExp => new RegExp(
++  `^(?:\\.\\/|(?:\\.\\.\\/)+)(?:[A-Za-z0-9_.-]+\\/)*${suffix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`,
++);
 +const DSH_ALIASES = WEB_HOST?.id === 'dsh'
 +  ? [
-+    { find: /^(?:\.\/|(?:\.\.\/)+ui\/app\/)edition-surfaces$/, replacement: resolve(ROOT, 'src/dsh/edition-surfaces.tsx') },
-+    { find: /^(?:\.\.\/)+agent\/boot$/, replacement: resolve(ROOT, 'src/dsh/agent-boot.ts') },
-+    { find: /^(?:\.\/|(?:\.\.\/)+help\/)edition-help$/, replacement: resolve(ROOT, 'src/dsh/help-edition.ts') },
-+    { find: /^(?:\.\/figures\/|(?:\.\.\/)+figures\/)HelpReel$/, replacement: DSH_STUB('HelpReel.tsx') },
-+    { find: /^(?:\.\.\/)+io\/storage\/autosave$/, replacement: resolve(ROOT, 'src/dsh/map-autosave.ts') },
-+    { find: /^(?:\.\.\/)+pipelines\/moderation$/, replacement: DSH_STUB('moderation.ts') },
-+    { find: /^(?:\.\.\/)+pipelines\/moderation\/facts$/, replacement: DSH_STUB('moderation-text-facts.ts') },
-+    { find: /^(?:\.\.\/)+pipelines\/moderation\/map-facts$/, replacement: DSH_STUB('moderation-facts.ts') },
-+    { find: /^(?:\.\.\/)+pipelines\/planet-scan\/facts$/, replacement: DSH_STUB('planet-scan-facts.ts') },
-+    { find: /^(?:\.\.\/)+pipelines\/stylize\/file-facts$/, replacement: DSH_STUB('stylize-facts.ts') },
-+    { find: /^(?:\.\.\/)+pipelines\/stylize\/loaders$/, replacement: DSH_STUB('stylize-loaders.ts') },
-+    { find: /^(?:\.\.\/)+chrome\/tour\/Tour$/, replacement: DSH_STUB('Tour.tsx') },
-+    { find: /^(?:\.\.\/)+chrome\/tour\/use-tour$/, replacement: DSH_STUB('tour-use.ts') },
-+    { find: /^(?:\.\.\/)+dock\/DockedAssistant$/, replacement: DSH_STUB('DockedAssistant.tsx') },
-+    { find: /^(?:\.\.\/)+bars\/generate\/GenerateShelf$/, replacement: DSH_STUB('GenerateShelf.tsx') },
-+    { find: /^(?:\.\/|(?:\.\.\/)+)modals\/planet\/PlanetImportWindow$/, replacement: DSH_STUB('PlanetImportWindow.tsx') },
-+    { find: /^(?:\.\.\/)+chrome\/modals\/export\/stylize\/StylizeWindow$/, replacement: DSH_STUB('StylizeWindow.tsx') },
-+    { find: /^(?:\.\.\/)+chrome\/modals\/export\/stylize\/StylizeEntry$/, replacement: DSH_STUB('StylizeEntry.tsx') },
-+    { find: /^(?:\.\.\/)+chrome\/modals\/blueprint-share\/BlueprintShareWindow$/, replacement: DSH_STUB('BlueprintShareWindow.tsx') },
-+    { find: /^\.\/ExportModal$/, replacement: DSH_STUB('ExportPanel.tsx') },
-+    { find: /^\.\/providers-list$/, replacement: DSH_STUB('providers-list.ts') },
-+    { find: /^(?:\.\.\/)+connection\/connection-store$/, replacement: DSH_STUB('connection-store.ts') },
-+    { find: /^(?:\.\.\/)+security\/credential-store$/, replacement: DSH_STUB('credential-store.ts') },
-+    { find: /^(?:\.\.\/)+providers\/connect$/, replacement: DSH_STUB('connect.ts') },
-+    { find: /^(?:\.\.\/)+providers\/model-catalog$/, replacement: DSH_STUB('model-catalog.ts') },
-+    { find: /^(?:\.\.\/)+providers\/reasoning$/, replacement: DSH_STUB('reasoning.ts') },
-+    { find: /^(?:\.\.\/)+providers\/sign-in$/, replacement: DSH_STUB('sign-in.ts') },
-+    { find: /^(?:\.\.\/)+exec\/runner-host$/, replacement: DSH_STUB('runner-host.ts') },
-+    { find: /^(?:\.\.\/)+exec\/live-link$/, replacement: DSH_STUB('live-link.ts') },
-+    { find: /^(?:\.\.\/)+platform\/device\/app-install$/, replacement: DSH_STUB('app-install.ts') },
++    { find: DSH_REL('edition-surfaces'), replacement: resolve(ROOT, 'src/dsh/edition-surfaces.tsx') },
++    { find: DSH_REL('agent/boot'), replacement: resolve(ROOT, 'src/dsh/agent-boot.ts') },
++    { find: DSH_REL('edition-help'), replacement: resolve(ROOT, 'src/dsh/help-edition.ts') },
++    { find: DSH_REL('figures/HelpReel'), replacement: DSH_STUB('HelpReel.tsx') },
++    { find: DSH_REL('io/storage/autosave'), replacement: resolve(ROOT, 'src/dsh/map-autosave.ts') },
++    { find: /^\.\/autosave$/, replacement: resolve(ROOT, 'src/dsh/map-autosave.ts') },
++    { find: DSH_REL('pipelines/moderation'), replacement: DSH_STUB('moderation.ts') },
++    { find: DSH_REL('pipelines/moderation/facts'), replacement: DSH_STUB('moderation-text-facts.ts') },
++    { find: DSH_REL('pipelines/moderation/map-facts'), replacement: DSH_STUB('moderation-facts.ts') },
++    { find: DSH_REL('pipelines/planet-scan/facts'), replacement: DSH_STUB('planet-scan-facts.ts') },
++    { find: DSH_REL('pipelines/stylize/file-facts'), replacement: DSH_STUB('stylize-facts.ts') },
++    { find: DSH_REL('pipelines/stylize/loaders'), replacement: DSH_STUB('stylize-loaders.ts') },
++    { find: DSH_REL('Tour'), replacement: DSH_STUB('Tour.tsx') },
++    { find: DSH_REL('use-tour'), replacement: DSH_STUB('tour-use.ts') },
++    { find: DSH_REL('DockedAssistant'), replacement: DSH_STUB('DockedAssistant.tsx') },
++    { find: DSH_REL('GenerateShelf'), replacement: DSH_STUB('GenerateShelf.tsx') },
++    { find: DSH_REL('PlanetImportWindow'), replacement: DSH_STUB('PlanetImportWindow.tsx') },
++    { find: DSH_REL('StylizeWindow'), replacement: DSH_STUB('StylizeWindow.tsx') },
++    { find: DSH_REL('StylizeEntry'), replacement: DSH_STUB('StylizeEntry.tsx') },
++    { find: DSH_REL('BlueprintShareWindow'), replacement: DSH_STUB('BlueprintShareWindow.tsx') },
++    { find: DSH_REL('ExportModal'), replacement: DSH_STUB('ExportPanel.tsx') },
++    { find: DSH_REL('providers-list'), replacement: DSH_STUB('providers-list.ts') },
++    { find: DSH_REL('edition-review'), replacement: DSH_STUB('edition-review.ts') },
++    { find: DSH_REL('connection-store'), replacement: DSH_STUB('connection-store.ts') },
++    { find: DSH_REL('credential-store'), replacement: DSH_STUB('credential-store.ts') },
++    { find: DSH_REL('connect'), replacement: DSH_STUB('connect.ts') },
++    { find: DSH_REL('model-catalog'), replacement: DSH_STUB('model-catalog.ts') },
++    { find: DSH_REL('reasoning'), replacement: DSH_STUB('reasoning.ts') },
++    { find: DSH_REL('sign-in'), replacement: DSH_STUB('sign-in.ts') },
++    { find: DSH_REL('runner-host'), replacement: DSH_STUB('runner-host.ts') },
++    { find: DSH_REL('live-link'), replacement: DSH_STUB('live-link.ts') },
++    { find: DSH_REL('app-install'), replacement: DSH_STUB('app-install.ts') },
++    { find: DSH_REL('install-check'), replacement: DSH_STUB('install-check.ts') },
 +  ]
 +  : [];
 +
  const APP_VERSION = resolveVersion({
    pkgVersion: pkgVersion(), buildNumber: BUILD_INFO.buildNumber, release: BUILD_INFO.release,
    lastRelease: BUILD_INFO.lastRelease,
-@@ -294,7 +332,7 @@ export default defineConfig(({ mode, command }) => {
+@@ -287,14 +333,14 @@ export default defineConfig(({ mode, command }) => {
+         viteEnv.VITE_EXTRA_FONT_SRC ?? process.env.VITE_EXTRA_FONT_SRC,
+       )] : []),
+       lite ? liteBuildPlugin(LITE_HOST) : indexHeadPlugin(TARGET, WEB_HOST ? './' : process.env.PETIT_BASE_PATH || '/'),
+-      ...(!lite && WEB_HOST ? webHostBuildPlugin() : []),
++      ...(!lite && WEB_HOST ? webHostBuildPlugin(WEB_HOST.id) : []),
+       stampWatchPlugin(),
+       dropUnusedOrtBinariesPlugin(),
+       gzipAssetPlugin(),
        imageCheckTf(),
      ],
      resolve: {

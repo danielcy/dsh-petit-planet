@@ -40,8 +40,10 @@ const FORBIDDEN_CODE = [
   'ensureModelCatalog', 'MODEL_CATALOG_URL', 'catalogProvider', 'buildAdapter(', 'preloadAdapter',
   'createRunnerHost', 'startLiveLink', 'outsideLink', 'createCredentialStore', 'CredentialStore',
   'reviewMap', 'mapCheckWarmUrls', 'neuralWarmUrls',
-  'AssistantBlock', 'DockedAssistant', 'BlueprintShareWindow', 'GenerateShelf', 'GenerateCards',
-  'TourDeck', 'TourReel',
+  'AssistantBlock', 'DockedAssistant', 'DockHandle', 'dock-handle', 'BlueprintShareWindow',
+  'GenerateShelf', 'GenerateCards', 'TourDeck', 'TourReel',
+  // PWA install code (the real app-install module must never be bundled into the DSH page).
+  'beforeinstallprompt', 'appinstalled', 'petitInstallOffer', 'watchInstallOffer',
 ];
 
 /** Chunks produced by aliasing a disabled window to a null stub are small and export `return null`. */
@@ -101,6 +103,12 @@ function main() {
 
   // Referenced files must exist (HTML references are exact; JS asset names may be relative).
   const html = readFileSync(join(dir, 'index.html'), 'utf8');
+  // The host serves the page's CSP header for the DSH build; the stale web meta policy would
+  // narrow it (no blob: worker/eval for the editor's pixi workers). It must not ship in index.html.
+  if (/http-equiv\s*=\s*["']Content-Security-Policy["']/i.test(html)) {
+    findings.push('index.html ships a Content-Security-Policy meta tag; the host header is authoritative');
+  }
+
   for (const match of html.matchAll(/(?:src|href)\s*=\s*["']([^"']+)["']/g)) {
     const ref = match[1];
     if (/^(?:[a-z]+:|\/\/|#|data:)/i.test(ref)) continue;
@@ -113,7 +121,9 @@ function main() {
       findings.push(`disabled feature directory shipped: ${file}`);
     }
     if (FORBIDDEN_EXT.some((ext) => file.endsWith(ext))) findings.push(`disabled feature asset shipped: ${file}`);
-    if (FORBIDDEN_NAMES.test(file)) findings.push(`disabled feature asset shipped: ${file}`);
+    if (FORBIDDEN_NAMES.test(file) || /(?:^|\/)install-offer\.js$/.test(file)) {
+      findings.push(`disabled feature asset shipped: ${file}`);
+    }
     const base = basename(file);
     if (STUB_CHUNK.test(base)) {
       const text = readFileSync(join(dir, file), 'utf8');

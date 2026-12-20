@@ -21,8 +21,8 @@ pinned release by `tools/petit-workshop/build-page.mjs`.
 
 ## Local changes (DSH edition)
 
-All changes are in `tools/petit-workshop/patches/dsh-edition.patch` (60 files: 19 modified,
-41 added). They are limited to the web build/edition layer and the page:
+All changes are in `tools/petit-workshop/patches/dsh-edition.patch` (65 files: 21 modified,
+44 added). They are limited to the web build/edition layer and the page:
 
 - `src/platform/build/web-hosts.ts`: add `WebHostId = 'dsh'` (deployment `cn`, engine `es2022`).
 - `src/platform/build/edition.ts`: DSH capability bits (`SUPPORTS_WORKSHOP_BRIDGE` on; assistant,
@@ -31,12 +31,15 @@ All changes are in `tools/petit-workshop/patches/dsh-edition.patch` (60 files: 1
 - `src/dsh/**`: bridge client (`page-client`, `bridge`, `workshop`), map storage adapter
   (`map-autosave`, `map-store`), model-less operator runner (`operator`), notices, logging,
   folded `edition-surfaces`/`agent-boot`/help-edition/windows, and stubs for model-only,
-  moderation, stylize, planet-scan, tour, app-install and live-link modules.
+  moderation, stylize, planet-scan, tour, app-install/install-check and live-link modules, plus
+  the DSH edition-review policy (`automaticExportReview = false`, `liveMapCheck = null`).
 - `vite.config.ts`: `DSH_ALIASES` for the `dsh` web host only.
 - Folded UI: `EditorRoot` mounts the bridge; `ModeRow`, `frame`, `ShareWindow`, command table,
-  Help pages, greetings/tour offer, autosave facts; tool filter hook in `agent/tools`.
-- Tests: `src/__tests__/dsh/**` and `src/__tests__/platform/build/dsh-edition.test.ts`; updated
-  `lite-hosts.test.ts` / `web-hosts.test.ts` capability expectations.
+  Help pages, greetings/tour offer, autosave facts; tool filter hook in `agent/tools`; the DSH
+  `index.html` omits the web CSP meta tag (`web-host-build.mts`, host header authoritative).
+- Tests: `src/__tests__/dsh/{operator,map-autosave,bridge}.test.ts` and
+  `src/__tests__/platform/build/dsh-edition.test.ts` (19 tests); `lite-hosts.test.ts` updated for
+  the new capability bits; `web-hosts.test.ts` unchanged.
 
 No upstream core editing logic, save format, migrations, catalog or model data were changed.
 

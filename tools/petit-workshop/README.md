@@ -56,10 +56,14 @@ The shared baseline `/tmp/petit-repo` is never modified. The work tree must be a
 - **Folded UI**: Help pages/sections (`needs`), settings/commands (`offeredInEdition`), the generate
   mode, AssistantBlock/DockedAssistant/Tour/GenerateShelf/Stylize/BlueprintShare/PlanetImport
   windows, help previews and edition-help surfaces are gated or aliased to null stubs. Build-time
-  aliases (`DSH_ALIASES` in `vite.config.ts`) replace model-only modules (`providers/connect`,
-  `model-catalog`, `reasoning`, `sign-in`, `connection-store`, `credential-store`, `runner-host`,
-  `live-link`, `app-install`), moderation/OCR/stylize/planet-scan/tour warm facts, and the
-  `io/storage/autosave` map store with the bridge adapter.
+  aliases (`DSH_ALIASES` in `vite.config.ts`) match any relative prefix (including bare `./`)
+  and replace model-only modules (`providers/connect`, `model-catalog`, `reasoning`, `sign-in`,
+  `connection-store`, `credential-store`, `runner-host`, `live-link`), `platform/device/app-install`
+  and `install-check` (PWA install code), moderation/OCR/stylize/planet-scan/tour warm facts,
+  `editor/review/edition-review` (no automatic export review, no live map check), `providers-list`,
+  and the `io/storage/autosave` map store with the bridge adapter. `web-host-build.mts` removes the
+  stale web `Content-Security-Policy` meta tag from the DSH `index.html`; the host's CSP header is
+  authoritative.
 - **Model-less operator runner** (`src/dsh/operator.ts`): `createRunner` with a dummy
   `providerId: 'custom'`, empty key/model and `oversight: 'yolo'`; only `runner.outside('dsh')` is
   used. The seat's `ToolHost` is the bridge target. `makeWorkshopDeps` replicates the assistant's
@@ -73,10 +77,17 @@ The shared baseline `/tmp/petit-repo` is never modified. The work tree must be a
   `catalog`, `skills`, `tools`, `capabilities`), posts results, heartbeats by polling, and
   disconnects with `keepalive` on `pagehide`. It never starts live-link, MCP or pairing and makes no
   model/catalog request. A `bad_token` reload posts `petit-workshop:need-entry` to the parent.
+  Cleanup fully tears down the instance (poll abort, retry timer, `pagehide` listener, operator
+  seat, best-effort disconnect) and clears the active slot, so a remount or React StrictMode's
+  start-cleanup-start connects again. `run_script` passes an abort signal into `host.call`, clears
+  its 25 s guard timer, and waits for a timed-out host call to settle before taking another call;
+  `/result` 404 `unknown_call` is logged explicitly.
 - **Map storage** (`src/dsh/map-autosave.ts`, `map-store.ts`): all SaveFile load/save goes through
   `GET/POST /petit-workshop/api/page/map` with `expectedRevision`. Conflict/too-large/invalid
-  responses show a visible notice with a refresh button, halt saving and keep the old map; there is
-  no localStorage map fallback. `readRestorableAutosave()` returns `null`. JSON import confirms
+  responses show a visible notice with a refresh button, halt saving and keep the old map; 401/403
+  show the invalid-connection notice and 500 shows a store-failure notice (both halt), while status
+  0 stays a retryable network fault; there is no localStorage map fallback. A newer edit arriving
+  during a slow in-flight save is rescheduled from the newest state (never the stale snapshot). `readRestorableAutosave()` returns `null`. JSON import confirms
   replacement (existing flow) and the resulting map change is saved as the next revision; JSON
   export stays a local download.
 - **Logging** (`src/dsh/log.ts`): `[petit-workshop] event=<event> k=v` lines, off by default; enable
@@ -89,13 +100,15 @@ The shared baseline `/tmp/petit-repo` is never modified. The work tree must be a
   bits, help/command folding, no assistant UI, stub isolation (no model catalog/adapter/live-link),
   operator seat + editing tool subset, `run_script` execution with a fake map and DSH provenance,
   guide resources/capabilities, map adapter through the bridge with expectedRevision/conflict/
-  oversize/no localStorage.
+  oversize/no localStorage/401/500 halt and the slow-save lost-edit regression, bridge
+  start-cleanup-start/StrictMode remount/poll abort/timed-out `run_script`, and the DSH
+  edition-review policy.
 
 ## Pruning and sizes
 
 `build-page.mjs` removes `dist-dsh/moderation/` (nsfw weights + tesseract/OCR data), `asset-sizes.json`
-and any source maps. The installed page is **358 files / 79.9 MB** (83,762,482 bytes), down from the
-upstream 160 MB baseline; the largest remaining files are the furniture/decoration/utility/greenery/
+and any source maps. The installed page is **361 files / 79.8 MB** (83,641,078 bytes), down from
+the upstream 160 MB baseline; the largest remaining files are the furniture/decoration/utility/greenery/
 outdoor model chunks and the 3D scene worker. Required languages, models, 3D and wasm stay.
 
 ## Asset audit
@@ -105,15 +118,18 @@ for forbidden directories/extensions/names (`moderation/`, `.onnx`, `.mp4`, `.we
 `nsfw`/`tesseract`/`ort-`), non-stub disabled feature chunks and forbidden code markers
 (`ensureModelCatalog`, `MODEL_CATALOG_URL`, `buildAdapter(`, `preloadAdapter`, `createRunnerHost`,
 `startLiveLink`, `outsideLink`, `createCredentialStore`, `reviewMap`, `mapCheckWarmUrls`,
-`neuralWarmUrls`, `AssistantBlock`, `DockedAssistant`, `BlueprintShareWindow`, `GenerateShelf`,
-`GenerateCards`, `TourDeck`, `TourReel`). Locale dictionaries and third-party licence text still
-mention some folded features by name; those are not UI entries and are not flagged. Last run:
-`files: 358 reachable: 358 (79.9 MB) unreachable: 0 findings: 0 — OK`.
+`neuralWarmUrls`, `AssistantBlock`, `DockedAssistant`, `DockHandle`, `dock-handle`,
+`BlueprintShareWindow`, `GenerateShelf`, `GenerateCards`, `TourDeck`, `TourReel`,
+`beforeinstallprompt`, `appinstalled`, `petitInstallOffer`, `watchInstallOffer`) and that
+`index.html` carries no `Content-Security-Policy` meta (the host header is authoritative) and no
+`install-offer.js`. Locale dictionaries and third-party licence text still mention some folded
+features by name; those are not UI entries and are not flagged. Last run:
+`files: 361 reachable: 361 (79.8 MB) unreachable: 0 findings: 0 — OK`.
 
 ## Upstream tests (evidence)
 
 Run in the patched `/tmp/petit-workshop-build` with Node 24.22.1:
 
 - `PETIT_WEB_HOST=dsh npx tsc -p tsconfig.json --noEmit` — passes.
-- `npx vitest run --project 'unit-*' src/__tests__/platform/build/dsh-edition.test.ts src/__tests__/dsh src/__tests__/platform/storage/prefs.test.ts` — 4 files, 25 tests passed.
-- Full `npx vitest run --project 'unit-*'` — 692 files: 683 passed, 9 failed; 11383 tests: 11364 passed, 19 failed. The failures are pre-existing environment/locale issues also reproduced on clean `v2.5.882` (e.g. `spec/files/versions.test.ts` expects English but gets Chinese; `repo/root-docs.test.ts` changelog sections). The only DSH-caused failure was `platform/storage/prefs.test.ts` (`dsh/log.ts` reached `localStorage` directly), fixed by reading the flag through `prefs.ts`; that test now passes.
+- `npx vitest run --project 'unit-*' src/__tests__/dsh src/__tests__/platform/build/dsh-edition.test.ts src/__tests__/platform/build/lite-hosts.test.ts src/__tests__/platform/build/web-hosts.test.ts src/__tests__/platform/storage/prefs.test.ts` — **6 files, 31 tests passed** (19 new DSH tests in 4 files: edition 6, operator 3, map-autosave 7, bridge 3).
+- Full `npx vitest run --project 'unit-*'` (run before the review fixes) — 692 files: 683 passed, 9 failed; 11383 tests: 11364 passed, 19 failed. The 8 non-DSH failing files reproduce the same locale/English-vs-Chinese and changelog failures on clean `v2.5.882`; the 9th (`prefs.test.ts`, caused by `dsh/log.ts` reaching `localStorage` directly) was fixed via `prefs.ts#workshopLogStored` and now passes.

@@ -115,12 +115,12 @@ const patches = existsSync(PATCH_DIR)
   ? readdirSync(PATCH_DIR).filter((name) => name.endsWith('.patch')).sort()
   : [];
 if (!opts.reuse) {
-  const dirty = out('git', ['status', '--porcelain', '--', 'src', 'vite.config.ts'], opts.work);
+  const dirty = out('git', ['status', '--porcelain', '--', 'src', 'vite.config.ts', 'scripts/web-host-build.mts'], opts.work);
   if (dirty) {
     if (!opts.force) {
-      fail(`${opts.work} has local edits under src/ or vite.config.ts; pass --force to discard them or --reuse to keep them`);
+      fail(`${opts.work} has local edits under src/, vite.config.ts or scripts/web-host-build.mts; pass --force to discard them or --reuse to keep them`);
     }
-    run('git', ['checkout', '--', 'src', 'vite.config.ts'], opts.work);
+    run('git', ['checkout', '--', 'src', 'vite.config.ts', 'scripts/web-host-build.mts'], opts.work);
     run('git', ['clean', '-fd', 'src'], opts.work);
   }
   for (const name of patches) {

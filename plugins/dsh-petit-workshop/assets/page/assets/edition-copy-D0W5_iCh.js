@@ -1,0 +1,1 @@
+import{o as e}from"./edition-W4ifQZFg.js";var t={badge:null,exportResponsibility:`export.notice.responsibility`,importPick:null,importNote:`import.note`,saveHint:e?`lite.save_hint`:`lite.save_hint_device`,teamOrder:`about.team_order`};export{t};

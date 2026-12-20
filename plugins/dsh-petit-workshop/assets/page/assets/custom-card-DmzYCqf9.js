@@ -1,0 +1,1 @@
+import{o as e}from"./build-info-98XiSM1s.js";var t={maze:!0,text:!0,image:!1,island:!0};function n(n,r=e){return r||t[n]}export{n as t};
