@@ -23,10 +23,22 @@ const RULES = [
   '非游戏问题照常回答，不要拒绝。',
 ]
 
+const WORKSHOP_SECTION = [
+  '',
+  '## 工坊操作',
+  '',
+  '- 编辑地图或使用工坊前，先读 `planet_workshop_guide` 的脚本与规则指南，再用 `planet_workshop_run_script` 执行脚本。',
+  '- 调用工坊工具时 DSH 会自动打开【工坊】页面；页面里会显示「谷地助理正在工作，请不要关闭此页面，否则无法继续编辑」，请保持页面打开，不要关闭侧边栏工坊标签，否则编辑无法继续。',
+  '- 脚本执行失败会自动回滚；如实向用户说明失败原因。',
+  '- 工坊脚本只能编辑地图，不要调用应用动作、命令、分享或设置；工坊不需要绑定账号。',
+  '- 如果工坊页面被关闭或正在被另一个会话占用，请让用户重新打开页面或稍后重试。',
+].join('\n')
+
 const BLOCK_BODY = [
   '## 谷地助理说明',
   '',
   ...RULES.map((rule, index) => `${index + 1}. ${rule}`),
+  WORKSHOP_SECTION,
 ].join('\n')
 
 const MANAGED_BLOCK = `${INSTRUCTIONS_START}\n${BLOCK_BODY}\n${INSTRUCTIONS_END}`
@@ -99,6 +111,7 @@ export async function ensureAssistantInstructions({ dir, log = defaultLog }) {
   const hasEnd = typeof existing === 'string' && existing.includes(INSTRUCTIONS_END)
   const { content, changed, mode } = mergeAssistantInstructions(existing)
   log.info('assistant.instructions.merge', { path, mode, hasStart, hasEnd, changed })
+  log.info('assistant.instructions.workshop_section', { mode, present: true })
 
   if (!changed) {
     log.info('assistant.instructions.unchanged', { path, mode, reason: 'identical' })
