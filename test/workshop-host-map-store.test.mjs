@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 
-import { createWorkshopMapStore, WorkshopMapError } from '../src/host/map-store.js'
+import { createWorkshopMapStore, WorkshopMapError } from '../src/workshop/map-store.js'
 
 function createCollector() {
   /** @type {{level: string, event: string, fields: Record<string, any>}[]} */

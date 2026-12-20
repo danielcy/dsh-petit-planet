@@ -1,7 +1,8 @@
 /**
- * Host entry for the workshop plugin: one HTTP prefix, two agent tools, and a
- * lazily-read page bundle. No client bundle or sidebar tab is part of this
- * package; the pane is hosted by the sibling `dsh-petit-planet` client.
+ * Workshop host module for the `dsh-petit-planet` plugin: one HTTP prefix, two
+ * agent tools, and a lazily-read page bundle. The root host entry mounts this
+ * module, so the workshop is part of the same installed plugin as its pane and
+ * sidebar tab.
  */
 
 import { homedir } from 'node:os'
@@ -24,6 +25,7 @@ export const inject = ['webServer', 'tools']
  * @param {{ endSession: (sessionId: string) => void }} bridge
  */
 export function registerSessionDisposed(ctx, bridge) {
+  if (typeof ctx?.on !== 'function') return () => {}
   return ctx.on('session/disposed', (session) => {
     const sessionId = typeof session?.id === 'string' ? session.id : ''
     if (sessionId !== '') bridge.endSession(sessionId)
@@ -48,7 +50,7 @@ export function resolveStoreDir(env = process.env) {
 function resolveAssetsDir() {
   const here = fileURLToPath(new URL('.', import.meta.url))
   const packageRoot = here.endsWith(`${sep}lib${sep}`) ? join(here, '..') : join(here, '..', '..')
-  return join(packageRoot, 'assets', 'page')
+  return join(packageRoot, 'assets', 'workshop', 'page')
 }
 
 /**

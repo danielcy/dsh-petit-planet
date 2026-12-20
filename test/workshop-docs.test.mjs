@@ -1,5 +1,5 @@
-// Guards for the workshop documentation and the root scripts that tie the two
-// plugins together. Facts asserted here are cross-checked against the actual
+// Guards for the workshop documentation and the root scripts that tie the
+// workshop host module to the plugin. Facts asserted here are cross-checked against the actual
 // patch, built assets and plugin constants so the docs cannot drift silently.
 
 import assert from 'node:assert/strict'
@@ -9,8 +9,7 @@ import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
-const PLUGIN_DIR = join(ROOT, 'plugins', 'dsh-petit-workshop')
-const ASSETS_DIR = join(PLUGIN_DIR, 'assets', 'page')
+const ASSETS_DIR = join(ROOT, 'assets', 'workshop', 'page')
 const PATCH_FILE = join(ROOT, 'tools', 'petit-workshop', 'patches', 'dsh-edition.patch')
 const ADR_FILE = join(ROOT, 'docs', 'adr', '0011-workshop-vendoring-and-host-storage.md')
 const SYNC_FILE = join(ROOT, 'docs', 'workshop-upstream-sync.md')
@@ -51,10 +50,10 @@ test('root package.json wires the workshop build and tests without disturbing th
   const pkg = JSON.parse(read(join(ROOT, 'package.json')))
   assert.equal(pkg.scripts.build, 'node build.mjs')
   assert.equal(pkg.scripts.test, 'node --test test/*.test.mjs')
-  assert.equal(pkg.scripts['build:workshop'], 'node plugins/dsh-petit-workshop/build.mjs')
+  assert.equal(pkg.scripts['build:workshop'], 'node build.mjs')
   assert.equal(
     pkg.scripts['test:workshop'],
-    'node --test plugins/dsh-petit-workshop/test/*.test.mjs test/workshop-*.test.mjs',
+    'node --test test/workshop-*.test.mjs',
   )
 
   // The new tests exist and are picked up by the test globs.
@@ -66,8 +65,8 @@ test('root package.json wires the workshop build and tests without disturbing th
   ]) {
     assert.ok(existsSync(join(ROOT, file)), `${file} should exist`)
   }
-  assert.ok(existsSync(join(PLUGIN_DIR, 'lib', 'host.js')))
-  assert.ok(existsSync(join(PLUGIN_DIR, 'assets', 'page', 'index.html')))
+  assert.ok(existsSync(join(ROOT, 'lib', 'host.js')))
+  assert.ok(existsSync(join(ASSETS_DIR, 'index.html')))
 })
 
 test('ADR-0011 records the vendoring, host storage, bridge, tool and licence decisions', () => {
@@ -118,7 +117,7 @@ test('ADR-0011 records the vendoring, host storage, bridge, tool and licence dec
     'Lite/TapTap/离线',
     '云同步',
     '第五个',
-    '两插件耦合',
+    '单插件',
     'workshop.bridge.connect',
     'workshop.call.complete',
     'workshop.map.save',
@@ -141,8 +140,8 @@ test('ADR-0011 records the vendoring, host storage, bridge, tool and licence dec
   )
 
   // The version pair documented in the ADR matches the shipped plugin.
-  const pkg = JSON.parse(read(join(PLUGIN_DIR, 'package.json')))
-  const constants = read(join(PLUGIN_DIR, 'src', 'host', 'constants.js'))
+  const pkg = JSON.parse(read(join(ROOT, 'package.json')))
+  const constants = read(join(ROOT, 'src', 'workshop', 'constants.js'))
   const version = constants.match(/PLUGIN_VERSION = '([^']+)'/)?.[1]
   const protocol = constants.match(/PAGE_PROTOCOL = (\d+)/)?.[1]
   assert.equal(pkg.version, '0.1.0')

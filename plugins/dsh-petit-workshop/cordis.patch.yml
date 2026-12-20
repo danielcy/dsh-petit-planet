@@ -1,4 +1,0 @@
-# dsh-petit-workshop bundle patch: mounts the host-only workshop plugin.
-- insert:
-    - id: petit-workshop
-      name: 'dsh-petit-workshop'

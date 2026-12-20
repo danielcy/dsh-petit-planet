@@ -6,9 +6,9 @@ import { execFileSync } from 'node:child_process'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import test from 'node:test'
 
-import { configureLogMode, log, logMode, resolveLogMode } from '../src/host/log.js'
+import { configureLogMode, log, logMode, resolveLogMode } from '../src/workshop/log.js'
 
-const LOG_URL = pathToFileURL(fileURLToPath(new URL('../src/host/log.js', import.meta.url))).href
+const LOG_URL = pathToFileURL(fileURLToPath(new URL('../src/workshop/log.js', import.meta.url))).href
 
 function cleanEnv(extra = {}) {
   const env = { ...process.env }

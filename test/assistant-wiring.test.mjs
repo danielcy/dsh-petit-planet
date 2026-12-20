@@ -183,6 +183,8 @@ test('apply registers the online tool and every existing tool, and instructions 
     'planet_dough_guide',
     'planet_starsea_guide',
     'planet_online_codes',
+    'planet_workshop_run_script',
+    'planet_workshop_guide',
   ]
   assert.equal(names.length, expected.length)
   for (const name of expected) assert.ok(names.includes(name), `应注册工具 ${name}`)

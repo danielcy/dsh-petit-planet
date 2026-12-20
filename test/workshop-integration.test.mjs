@@ -6,21 +6,21 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { apply } from '../plugins/dsh-petit-workshop/src/host/index.js'
-import { configureLogMode } from '../plugins/dsh-petit-workshop/src/host/log.js'
-import { createWorkshopMapStore } from '../plugins/dsh-petit-workshop/src/host/map-store.js'
-import { createWorkshopBridge } from '../plugins/dsh-petit-workshop/src/host/bridge.js'
-import { createWorkshopRoutes } from '../plugins/dsh-petit-workshop/src/host/routes.js'
-import { registerWorkshopTools } from '../plugins/dsh-petit-workshop/src/host/tools.js'
+import { apply } from '../src/workshop/index.js'
+import { configureLogMode } from '../src/workshop/log.js'
+import { createWorkshopMapStore } from '../src/workshop/map-store.js'
+import { createWorkshopBridge } from '../src/workshop/bridge.js'
+import { createWorkshopRoutes } from '../src/workshop/routes.js'
+import { registerWorkshopTools } from '../src/workshop/tools.js'
 import {
   GUIDE_SECTIONS,
   MESSAGES,
   PLUGIN_VERSION,
   ROUTE_PREFIX,
-} from '../plugins/dsh-petit-workshop/src/host/constants.js'
+} from '../src/workshop/constants.js'
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
-const ASSETS_DIR = join(ROOT, 'plugins', 'dsh-petit-workshop', 'assets', 'page')
+const ASSETS_DIR = join(ROOT, 'assets', 'workshop', 'page')
 
 test.after(() => {
   configureLogMode(null)

@@ -7,10 +7,10 @@ import { join } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-import { BridgeError } from '../src/host/bridge.js'
-import { GUIDE_SECTIONS, MESSAGES, RUN_SCRIPT_TOOL, GUIDE_TOOL } from '../src/host/constants.js'
-import { configureLogMode, log } from '../src/host/log.js'
-import { createWorkshopTools, registerWorkshopTools } from '../src/host/tools.js'
+import { BridgeError } from '../src/workshop/bridge.js'
+import { GUIDE_SECTIONS, MESSAGES, RUN_SCRIPT_TOOL, GUIDE_TOOL } from '../src/workshop/constants.js'
+import { configureLogMode, log } from '../src/workshop/log.js'
+import { createWorkshopTools, registerWorkshopTools } from '../src/workshop/tools.js'
 
 function createCollector() {
   const events = []
@@ -246,11 +246,11 @@ test('默认静默：未开启日志时工具调用不向控制台输出', async
   }
 })
 
-test('插件源码不依赖 @deepseek-ai/dsh-tools', async () => {
+test('工坊宿主源码不依赖 @deepseek-ai/dsh-tools', async () => {
   const root = fileURLToPath(new URL('../', import.meta.url))
   const files = ['package.json', 'build.mjs', 'index.js', 'cordis.patch.yml']
-  for (const name of await readdir(join(root, 'src', 'host'))) {
-    files.push(join('src', 'host', name))
+  for (const name of await readdir(join(root, 'src', 'workshop'))) {
+    files.push(join('src', 'workshop', name))
   }
   for (const file of files) {
     const text = await readFile(join(root, file), 'utf8')

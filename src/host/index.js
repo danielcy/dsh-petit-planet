@@ -25,6 +25,7 @@ import { createOnlineItemLookup } from './online-item-lookup.js'
 import { createOnlineSource } from './online-source.js'
 import { registerOnlineTools } from './online-tool.js'
 import { createApiHandler, createAssetHandler } from './routes.js'
+import { apply as applyWorkshop } from '../workshop/index.js'
 
 const ASSISTANT_API_ROUTES = ['assistant/state', 'assistant/retry', 'assistant/icon-mode']
 
@@ -137,6 +138,7 @@ export function apply(ctx) {
     () => registerOnlineTools(ctx, { gateway: onlineGateway, lookup: onlineLookup, log }),
     'petit-planet: online tools',
   )
+  applyWorkshop(ctx)
 
   const fishing = fishingStore.get()
   log.info('fishing.ready', {

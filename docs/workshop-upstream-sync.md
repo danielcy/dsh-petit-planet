@@ -1,6 +1,6 @@
 # 同步工坊上游 PetitMaker
 
-本仓库的工坊页面来自上游 [PetitMaker](https://github.com/Stry233/PetitMaker) 的固定版本。上游源码**不**提交进本仓库；我们维护一个补丁系列，重新构建页面产物并安装到 `plugins/dsh-petit-workshop/assets/page/`。设计理由与许可边界见 [ADR-0011](adr/0011-workshop-vendoring-and-host-storage.md)。
+本仓库的工坊页面来自上游 [PetitMaker](https://github.com/Stry233/PetitMaker) 的固定版本。上游源码**不**提交进本仓库；我们维护一个补丁系列，重新构建页面产物并安装到 `assets/workshop/page/`。设计理由与许可边界见 [ADR-0011](adr/0011-workshop-vendoring-and-host-storage.md)。
 
 当前锁定：
 
@@ -52,7 +52,7 @@ npx vitest run --project 'unit-*' \
 
 ### 页面侧日志点门禁（合并同步分支前必须运行）
 
-宿主与客户端的日志事件及事件序列由根仓库的 `test/workshop-integration.test.mjs` 与 `test/workshop-client-integration.test.mjs` 行为断言。以下 3 个事件只在页面构建产物（`plugins/dsh-petit-workshop/assets/page/`）里发出，本仓库的集成测试用 HTTP 伪造页面、不执行页面代码：
+宿主与客户端的日志事件及事件序列由根仓库的 `test/workshop-integration.test.mjs` 与 `test/workshop-client-integration.test.mjs` 行为断言。以下 3 个事件只在页面构建产物（`assets/workshop/page/`）里发出，本仓库的集成测试用 HTTP 伪造页面、不执行页面代码：
 
 - `workshop.bridge.connect`
 - `workshop.call.complete`
@@ -76,9 +76,9 @@ npx vitest run --project 'unit-*' \
 如果页面版本或协议发生变化：
 
 - 修改补丁中的 `src/dsh/bridge.ts` 的 `PAGE_VERSION`（当前 `0.1.0`）与连接时的 `protocol`（当前 `1`）；
-- 同步修改 `plugins/dsh-petit-workshop/src/host/constants.js` 的 `PLUGIN_VERSION` / `PAGE_PROTOCOL`，以及 `plugins/dsh-petit-workshop/README.md`、根集成测试中固定为 `0.1.0` 的版本断言；
+- 同步修改 `src/workshop/constants.js` 的 `PLUGIN_VERSION` / `PAGE_PROTOCOL`，以及根集成测试中固定为 `0.1.0` 的版本断言；
 - 页面会向父窗口发送 `petit-workshop:version-mismatch`，宿主对不匹配返回 `409 version_mismatch`；修改握手字段时必须同时更新 `test/workshop-integration.test.mjs`、`test/workshop-client-integration.test.mjs` 与插件测试。
-- 重建宿主 bundle：`npm run build:workshop`（`node plugins/dsh-petit-workshop/build.mjs`，写入 `plugins/dsh-petit-workshop/lib/host.js`，需随提交更新）。
+- 重建宿主 bundle：`npm run build:workshop`（`node build.mjs`，写入根 `lib/host.js`，需随提交更新）。
 
 路由前缀 `/petit-workshop`、`/api/client/*`、`/api/page/*` 的 JSON 字段与错误码是冻结契约，变更它需要先更新 PRD/ADR 与两边的集成测试。
 
@@ -113,7 +113,7 @@ node tools/petit-workshop/audit-page-assets.mjs --json   # 需要机器可读统
 
 要求：
 
-- `build-page.mjs` 成功把页面装入 `plugins/dsh-petit-workshop/assets/page/`，不修改共享基线 `/tmp/petit-repo`，并拒绝非锁定 commit。
+- `build-page.mjs` 成功把页面装入 `assets/workshop/page/`，不修改共享基线 `/tmp/petit-repo`，并拒绝非锁定 commit。
 - 审计必须退出码 0，文本摘要为 `findings: 0` 且 `unreachable files: 0`。脚本检查禁止目录/扩展名/文件名、非占位的禁用功能 chunk、模型/适配器/直播链接/审核/应用安装等代码标记、`index.html` 的 CSP meta 与 `install-offer.js`。失败时修补丁或在审计脚本中补明确定义，**不要**降低审计标准或删除检查。
 - 记录新的 `files`/`reachable`/`reachableBytes`/`allBytes` 统计。
 
@@ -123,24 +123,23 @@ node tools/petit-workshop/audit-page-assets.mjs --json   # 需要机器可读统
 
 - `vendor/petitmaker/UPSTREAM.md`：新 tag、commit、补丁文件数、裁剪清单与同步备注；若许可文件变化，同步替换 `vendor/petitmaker/LICENSE` 与 `NOTICE`。
 - `tools/petit-workshop/README.md`：页面文件数/字节数、补丁统计、上游测试结果（文件数与通过数）、审计输出。
-- `plugins/dsh-petit-workshop/README.md`（若页面版本、接口或行为有变化）。
+- `tools/petit-workshop/README.md`（若页面版本、接口或行为有变化）。
 - `docs/adr/0011-workshop-vendoring-and-host-storage.md` 的「后续更新」或后果，若体积、许可或补丁规模显著变化。
-- `test/workshop-build-audit.test.mjs` 与 `test/workshop-docs.test.mjs` 中若硬编码了文件数/字节数/版本号，按新产物更新前后保持事实一致；不要删除「审计 0 findings」「无 `dsh.client`」「无 `@deepseek-ai/dsh-tools`」「仅两个工具」「无本地监听端口」这些约束断言。
+- `test/workshop-build-audit.test.mjs` 与 `test/workshop-docs.test.mjs` 中若硬编码了文件数/字节数/版本号，按新产物更新前后保持事实一致；不要删除「审计 0 findings」「单插件打包」「无 `@deepseek-ai/dsh-tools`」「仅两个工具」「无本地监听端口」这些约束断言。
 
 ## 7. 测试与提交
 
 ```sh
-node plugins/dsh-petit-workshop/build.mjs      # 或 npm run build:workshop
-node --test plugins/dsh-petit-workshop/test/*.test.mjs
-npm run test:workshop                          # 插件测试 + test/workshop-*.test.mjs
+node build.mjs                                 # 或 npm run build:workshop
+npm run test:workshop                          # test/workshop-*.test.mjs
 npm test                                       # 全仓库测试
 node tools/petit-workshop/audit-page-assets.mjs
 ```
 
-`test/workshop-build-audit.test.mjs` 会在临时目录中重跑根 `build.mjs` 与插件 `build.mjs`，并断言产物与已提交的 `lib/`、`plugins/dsh-petit-workshop/lib/host.js` 逐字节一致；若上游同步改变了构建入口或输出，需要在该测试中确认其临时构建布局仍成立。
+`test/workshop-build-audit.test.mjs` 会在临时目录中重跑根 `build.mjs`，并断言产物与已提交的 `lib/` 逐字节一致；若上游同步改变了构建入口或输出，需要在该测试中确认其临时构建布局仍成立。
 
 最后检查 `git status --short`，只应出现补丁、页面资源、构建产物、来源记录、文档与测试的预期改动；确认没有提交 `/tmp/petit-workshop-build`、`node_modules`、上游源码树或本机地图文件（`map.save.json`、`map.prev.json`）。
 
 ## 回退
 
-同步失败或新版本引入审计/测试回归时，把 `TAG`/`COMMIT` 恢复为上一锁定值，还原 `tools/petit-workshop/patches/dsh-edition.patch`、`plugins/dsh-petit-workshop/assets/page/`、`lib/` 与相关来源文档后重新运行审计与测试；不要保留一半的构建产物。
+同步失败或新版本引入审计/测试回归时，把 `TAG`/`COMMIT` 恢复为上一锁定值，还原 `tools/petit-workshop/patches/dsh-edition.patch`、`assets/workshop/page/`、`lib/` 与相关来源文档后重新运行审计与测试；不要保留一半的构建产物。

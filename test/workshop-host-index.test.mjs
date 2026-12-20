@@ -1,5 +1,5 @@
-// 宿主插件入口：路由与工具注册、存储目录解析、释放顺序。
-// 运行：node --test test/index.test.mjs
+// 工坊宿主模块：路由与工具注册、存储目录解析、释放顺序。
+// 运行：node --test test/workshop-host-index.test.mjs
 
 import assert from 'node:assert/strict'
 import { mkdtemp, rm } from 'node:fs/promises'
@@ -13,8 +13,8 @@ import {
   name,
   registerSessionDisposed,
   resolveStoreDir,
-} from '../src/host/index.js'
-import { GUIDE_TOOL, RUN_SCRIPT_TOOL } from '../src/host/constants.js'
+} from '../src/workshop/index.js'
+import { GUIDE_TOOL, RUN_SCRIPT_TOOL } from '../src/workshop/constants.js'
 
 test('apply 注册 /petit-workshop 前缀路由与两个工具，释放时调用 disposer', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'petit-workshop-index-'))
@@ -26,7 +26,7 @@ test('apply 注册 /petit-workshop 前缀路由与两个工具，释放时调用
     await rm(dir, { recursive: true, force: true })
   })
 
-  assert.equal(name, 'dsh-petit-workshop')
+  assert.equal(name, 'dsh-petit-planet')
   assert.deepEqual(inject, ['webServer', 'tools'])
   assert.equal(resolveStoreDir(), join(dir, 'petit_workshop'))
 

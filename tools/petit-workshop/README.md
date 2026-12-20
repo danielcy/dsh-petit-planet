@@ -2,7 +2,7 @@
 
 This directory builds the DSH edition of the PetitMaker (谷地工坊) editor page from the pinned
 upstream release and installs the static assets into
-`plugins/dsh-petit-workshop/assets/page/`. The DSH plugin serves those files at
+`assets/workshop/page/`. The `dsh-petit-planet` plugin serves those files at
 `/petit-workshop/`; the page talks to the host only through `/petit-workshop/api/page/*`.
 
 ## Contents
@@ -36,7 +36,7 @@ node tools/petit-workshop/audit-page-assets.mjs
 ```
 
 Options: `--work <dir>` (default `/tmp/petit-workshop-build`), `--dest <dir>` (default
-`plugins/dsh-petit-workshop/assets/page`), `--reuse`, `--force`, `--skip-build`, `--clone <url>`.
+`assets/workshop/page`), `--reuse`, `--force`, `--skip-build`, `--clone <url>`.
 
 The shared baseline `/tmp/petit-repo` is never modified. The work tree must be at
 `v2.5.882` (`b334d02681a93476af30f55582883b2c6470b141`); the script refuses anything else.

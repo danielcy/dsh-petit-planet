@@ -19,7 +19,7 @@ export type WorkshopNoticeKey = 'busy' | 'idle'
 
 export const WORKSHOP_NOTICE_TEXT = '谷地助理正在工作，请不要关闭此页面，否则无法继续编辑'
 export const WORKSHOP_BUSY_TEXT = '正在操作…'
-export const WORKSHOP_PLUGIN_MISSING_TEXT = '工坊插件未启用或未安装，请安装并启用 dsh-petit-workshop'
+export const WORKSHOP_PLUGIN_MISSING_TEXT = '工坊服务不可用，请重启 DSH 后重试'
 export const WORKSHOP_OCCUPIED_TEXT = '工坊正在另一个会话中使用，关闭另一个会话的工坊后可重试'
 export const WORKSHOP_SAME_SESSION_IN_USE_TEXT =
   '工坊正在此会话的另一个页面或窗口中打开，请先关闭或刷新那个页面后再重试'

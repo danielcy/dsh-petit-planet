@@ -841,7 +841,7 @@ index 0000000..33366f1
 +import { loadWorkshopMap } from './map-store';
 +import { mountWorkshopOperator, type WorkshopOperator } from './operator';
 +
-+/** Kept in step with the plugin package's version (`plugins/dsh-petit-workshop/package.json`). */
++/** Kept in step with the root plugin package's version (`package.json`). */
 +export const PAGE_VERSION = '0.1.0';
 +export const PROTOCOL = 1;
 +

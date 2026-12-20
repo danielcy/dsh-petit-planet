@@ -8,10 +8,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 
-import { createWorkshopBridge } from '../src/host/bridge.js'
-import { createWorkshopMapStore } from '../src/host/map-store.js'
-import { createWorkshopRoutes } from '../src/host/routes.js'
-import { PAGE_CSP } from '../src/host/constants.js'
+import { createWorkshopBridge } from '../src/workshop/bridge.js'
+import { createWorkshopMapStore } from '../src/workshop/map-store.js'
+import { createWorkshopRoutes } from '../src/workshop/routes.js'
+import { PAGE_CSP } from '../src/workshop/constants.js'
 
 function createCollector() {
   const events = []

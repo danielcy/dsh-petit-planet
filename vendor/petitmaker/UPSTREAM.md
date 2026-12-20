@@ -16,7 +16,7 @@
 ## What is vendored here
 
 Only this provenance note, `LICENSE` and `NOTICE`. The upstream source tree is not committed. The
-built page assets live under `plugins/dsh-petit-workshop/assets/page/` and are produced from the
+built page assets live under `assets/workshop/page/` and are produced from the
 pinned release by `tools/petit-workshop/build-page.mjs`.
 
 ## Local changes (DSH edition)

@@ -1,6 +1,6 @@
 /** Shared constants for the workshop host plugin. */
 
-export const PLUGIN_ID = 'dsh-petit-workshop'
+export const PLUGIN_ID = 'dsh-petit-planet'
 export const PLUGIN_VERSION = '0.1.0'
 export const ROUTE_PREFIX = '/petit-workshop'
 export const PAGE_PROTOCOL = 1

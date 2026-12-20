@@ -1,12 +1,11 @@
-// Asset serving, build/audit and host-only contract checks for the workshop
-// host plugin. Nothing here writes inside the repository: builds are verified
+// Asset serving, build/audit and host contract checks for the merged workshop
+// host module. Nothing here writes inside the repository: builds are verified
 // in a throwaway copy of the build inputs.
 
 import assert from 'node:assert/strict'
 import {
   cpSync,
   existsSync,
-  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -21,11 +20,10 @@ import { spawnSync } from 'node:child_process'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-import { apply, inject, name as pluginName } from '../plugins/dsh-petit-workshop/index.js'
+import { apply, inject, name as pluginName } from '../src/workshop/index.js'
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
-const PLUGIN_DIR = join(ROOT, 'plugins', 'dsh-petit-workshop')
-const ASSETS_DIR = join(PLUGIN_DIR, 'assets', 'page')
+const ASSETS_DIR = join(ROOT, 'assets', 'workshop', 'page')
 const AUDIT_SCRIPT = join(ROOT, 'tools', 'petit-workshop', 'audit-page-assets.mjs')
 
 const ROUTE_PREFIX = '/petit-workshop'
@@ -52,7 +50,6 @@ const BUNDLE_OUTPUTS = [
   join('lib', 'host.js'),
   join('lib', 'client.cjs.js'),
   join('lib', 'client.js'),
-  join('plugins', 'dsh-petit-workshop', 'lib', 'host.js'),
 ]
 
 function fakeCtx() {
@@ -127,7 +124,7 @@ function walkFiles(dir) {
 }
 
 test('the real page assets are served by the host plugin with the frozen CSP header and every index reference resolves', async (t) => {
-  assert.equal(pluginName, 'dsh-petit-workshop')
+  assert.equal(pluginName, 'dsh-petit-planet')
   assert.ok(inject.includes('webServer'))
   assert.ok(inject.includes('tools'))
 
@@ -260,13 +257,13 @@ test('static guard: built page assets keep the three page-side log literals, log
   )
 })
 
-test('the host-only plugin keeps its contract: no dsh.client, no dsh-tools dependency, no listening port, and exactly the two plain-object tools', (t) => {
-  const pkg = JSON.parse(readFileSync(join(PLUGIN_DIR, 'package.json'), 'utf8'))
-  assert.equal(pkg.name, 'dsh-petit-workshop')
+test('the merged plugin keeps its contract: one installed package, no dsh-tools dependency, no listening port, and exactly the two workshop plain-object tools', (t) => {
+  const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
+  assert.equal(pkg.name, 'dsh-petit-planet')
   assert.equal(pkg.version, PLUGIN_VERSION)
   assert.equal(pkg.type, 'module')
   assert.equal(pkg.main, './index.js')
-  assert.equal(pkg.dsh?.client, undefined, 'the workshop plugin must not ship a dsh.client bundle')
+  assert.equal(pkg.dsh?.client?.platform, 'web', 'the merged plugin ships its client bundle')
   assert.equal(pkg.dsh?.bundle?.patch, './cordis.patch.yml')
   for (const field of ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies']) {
     for (const dependency of Object.keys(pkg[field] ?? {})) {
@@ -275,21 +272,13 @@ test('the host-only plugin keeps its contract: no dsh.client, no dsh-tools depen
     }
   }
 
-  // The root aggregator must not pull a DSH package in for the tools either.
-  const rootPkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
-  for (const field of ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies']) {
-    for (const dependency of Object.keys(rootPkg[field] ?? {})) {
-      assert.ok(!dependency.startsWith('@deepseek-ai/'), `root ${field} must not add ${dependency}`)
-    }
-  }
-
   const productSources = [
-    join(PLUGIN_DIR, 'index.js'),
-    join(PLUGIN_DIR, 'build.mjs'),
-    join(PLUGIN_DIR, 'lib', 'host.js'),
-    ...walkFiles(join(PLUGIN_DIR, 'src')),
+    join(ROOT, 'src', 'host', 'index.js'),
+    join(ROOT, 'build.mjs'),
+    join(ROOT, 'lib', 'host.js'),
+    ...walkFiles(join(ROOT, 'src', 'workshop')),
   ]
-  assert.ok(existsSync(join(PLUGIN_DIR, 'lib', 'host.js')))
+  assert.ok(existsSync(join(ROOT, 'lib', 'host.js')))
   for (const file of productSources) {
     const source = readFileSync(file, 'utf8')
     const label = relative(ROOT, file)
@@ -333,7 +322,7 @@ test('the host-only plugin keeps its contract: no dsh.client, no dsh-tools depen
   assert.equal(host.routes.size, 0)
 })
 
-test('both bundles rebuild byte-for-byte identically in a throwaway copy of the sources', (t) => {
+test('the merged plugin bundles rebuild byte-for-byte identically in a throwaway copy of the sources', (t) => {
   const workdir = mkdtempSync(join(tmpdir(), 'petit-workshop-rebuild-'))
   t.after(() => rmSync(workdir, { recursive: true, force: true }))
 
@@ -341,24 +330,11 @@ test('both bundles rebuild byte-for-byte identically in a throwaway copy of the 
   cpSync(join(ROOT, 'src'), join(workdir, 'src'), { recursive: true })
   cpSync(join(ROOT, 'build.mjs'), join(workdir, 'build.mjs'))
 
-  const pluginWorkdir = join(workdir, 'plugins', 'dsh-petit-workshop')
-  mkdirSync(pluginWorkdir, { recursive: true })
-  cpSync(join(PLUGIN_DIR, 'build.mjs'), join(pluginWorkdir, 'build.mjs'))
-  cpSync(join(PLUGIN_DIR, 'src'), join(pluginWorkdir, 'src'), { recursive: true })
-
   const env = { ...process.env, NODE_ENV: 'production' }
 
   const rootBuild = spawnSync(process.execPath, ['build.mjs'], { cwd: workdir, env, encoding: 'utf8' })
   assert.equal(rootBuild.status, 0, rootBuild.stderr || rootBuild.stdout)
   assert.match(rootBuild.stdout, /\[build\] client bundle \d+ KB/)
-
-  const pluginBuild = spawnSync(process.execPath, ['plugins/dsh-petit-workshop/build.mjs'], {
-    cwd: workdir,
-    env,
-    encoding: 'utf8',
-  })
-  assert.equal(pluginBuild.status, 0, pluginBuild.stderr || pluginBuild.stdout)
-  assert.match(pluginBuild.stdout, /\[build\] dsh-petit-workshop host bundle -> lib\/host\.js/)
 
   for (const output of BUNDLE_OUTPUTS) {
     const rebuilt = readFileSync(join(workdir, output))

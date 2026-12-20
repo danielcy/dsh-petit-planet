@@ -106,7 +106,7 @@ export async function requestWorkshopEntry(
   }
 
   if (response.status === 404) {
-    return { ok: false, kind: 'plugin_missing', status: 404, message: '工坊插件未启用或未安装，请安装并启用 dsh-petit-workshop' }
+    return { ok: false, kind: 'plugin_missing', status: 404, message: '工坊服务不可用，请重启 DSH 后重试' }
   }
   if (!response.ok) {
     return { ok: false, kind: 'error', status: response.status, message: `工坊暂时打不开（${response.status}），请稍后重试` }

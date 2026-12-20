@@ -7,9 +7,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 
-import { createWorkshopBridge, BridgeError } from '../src/host/bridge.js'
-import { createWorkshopMapStore } from '../src/host/map-store.js'
-import { MESSAGES } from '../src/host/constants.js'
+import { createWorkshopBridge, BridgeError } from '../src/workshop/bridge.js'
+import { createWorkshopMapStore } from '../src/workshop/map-store.js'
+import { MESSAGES } from '../src/workshop/constants.js'
 
 function createCollector() {
   const events = []

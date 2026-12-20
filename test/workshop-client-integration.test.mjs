@@ -1,5 +1,5 @@
 // Integration between the dsh-petit-planet client poller/state and the real
-// dsh-petit-workshop host plugin. The host is mounted through its public
+// workshop host module. The host is mounted through its public
 // apply() entry point and driven over real HTTP; the client modules come from
 // the same source files the browser bundle is built from.
 
@@ -13,9 +13,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 
 import { buildSync } from 'esbuild'
 
-import { apply } from '../plugins/dsh-petit-workshop/src/host/index.js'
-import { configureLogMode } from '../plugins/dsh-petit-workshop/src/host/log.js'
-import { MESSAGES, PLUGIN_VERSION, ROUTE_PREFIX } from '../plugins/dsh-petit-workshop/src/host/constants.js'
+import { apply } from '../src/workshop/index.js'
+import { configureLogMode } from '../src/workshop/log.js'
+import { MESSAGES, PLUGIN_VERSION, ROUTE_PREFIX } from '../src/workshop/constants.js'
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
 const tmpDir = mkdtempSync(join(ROOT, 'test', '.tmp-workshop-client-it-'))

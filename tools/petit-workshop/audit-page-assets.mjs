@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Audits the built DSH workshop page under plugins/dsh-petit-workshop/assets/page.
+ * Audits the built DSH workshop page under assets/workshop/page.
  *
  * The audit walks the files reachable from index.html (HTML references plus asset/chunk names found
  * in reachable text files), then checks:
@@ -22,7 +22,7 @@ import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, '../..');
-let dir = join(REPO, 'plugins/dsh-petit-workshop/assets/page');
+let dir = join(REPO, 'assets/workshop/page');
 let json = false;
 for (let i = 2; i < process.argv.length; i++) {
   if (process.argv[i] === '--dir') dir = resolve(process.argv[++i]);

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Builds the DSH edition of the PetitMaker web page from the pinned upstream release and installs
- * the static assets into plugins/dsh-petit-workshop/assets/page.
+ * the static assets into assets/workshop/page.
  *
  * What it does, in order:
  *   1. ensures a checkout of Stry233/PetitMaker at the pinned tag/commit (clones it if missing);
@@ -34,7 +34,7 @@ const TAG = 'v2.5.882';
 const COMMIT = 'b334d02681a93476af30f55582883b2c6470b141';
 const DEFAULT_CLONE = 'https://github.com/Stry233/PetitMaker.git';
 const PATCH_DIR = join(HERE, 'patches');
-const DEFAULT_DEST = join(REPO, 'plugins/dsh-petit-workshop/assets/page');
+const DEFAULT_DEST = join(REPO, 'assets/workshop/page');
 
 const opts = {
   work: '/tmp/petit-workshop-build',
