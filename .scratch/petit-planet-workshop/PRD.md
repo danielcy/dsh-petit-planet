@@ -1,6 +1,6 @@
 # PRD：谷地工坊接入 DSH
 
-Status: needs-triage
+Status: complete
 Feature-Slug: petit-planet-workshop
 
 ## Problem Statement
