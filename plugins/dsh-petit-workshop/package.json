@@ -1,0 +1,32 @@
+{
+  "name": "dsh-petit-workshop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "星布谷地工坊宿主插件：页面静态资源、桥接通道、两个工具与地图存储。",
+  "type": "module",
+  "main": "./index.js",
+  "files": [
+    "index.js",
+    "lib",
+    "assets",
+    "cordis.patch.yml",
+    "package.json"
+  ],
+  "exports": {
+    ".": "./index.js"
+  },
+  "engines": {
+    "dsh": ">=0.3.0-rc.1",
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "manifestVersion": 1
+  }
+}
