@@ -10,6 +10,7 @@ import { installAssistantIcon } from './assistant-icon.js'
 import { ICON_DATA_URL } from './assets.js'
 import { emitClientLog } from './log.js'
 import { Panel } from './panel.js'
+import { createWorkshopPoller } from './workshop-state.js'
 
 export const name = 'petit-planet'
 
@@ -40,6 +41,121 @@ function logIconEffect(action: 'mount' | 'dispose', workspaceServiceAvailable: b
     'info',
     `${LOG_PREFIX} event=assistant.icon.effect action=${action} workspaceServiceAvailable=${workspaceServiceAvailable}`,
   )
+}
+
+interface WorkshopSessionSource {
+  getSessionId: () => string | undefined
+  subscribe: (listener: () => void) => () => void
+}
+
+const noSubscription = (): (() => void) => () => {}
+
+function readableSessionId(snapshot: unknown): string | undefined {
+  if (typeof snapshot === 'string') return snapshot.length > 0 ? snapshot : undefined
+  if (snapshot !== null && typeof snapshot === 'object') {
+    const key = (snapshot as { key?: unknown }).key
+    if (typeof key === 'string' && key.length > 0) return key
+  }
+  return undefined
+}
+
+/**
+ * Resolve the active main-view session id for the workshop poller. DSH exposes
+ * the authoritative current session on `uiSession.adapter.current`; when that
+ * service is not present (test harnesses, older hosts) fall back to the
+ * sidebar's mounted session and then the sessions list. Absence simply means
+ * "no active session yet" — the poller waits and retries.
+ */
+function resolveWorkshopSessionSource(ctx: ClientContext): WorkshopSessionSource {
+  try {
+    const service =
+      typeof ctx.get === 'function' ? (ctx.get('uiSession' as never) as unknown) : undefined
+    const current = (service as { adapter?: { current?: unknown } } | undefined)?.adapter?.current
+    if (current !== null && typeof current === 'object') {
+      const snapshot = current as {
+        getSnapshot?: () => unknown
+        subscribe?: (listener: () => void) => () => void
+      }
+      if (typeof snapshot.getSnapshot === 'function') {
+        const read = snapshot.getSnapshot
+        const subscribe =
+          typeof snapshot.subscribe === 'function'
+            ? (listener: () => void) => snapshot.subscribe!(listener)
+            : noSubscription
+        return { getSessionId: () => readableSessionId(read.call(snapshot)), subscribe }
+      }
+    }
+  } catch {
+    // A throwing optional lookup means "not available".
+  }
+
+  try {
+    const mounted = (ctx as unknown as { sidebarRight?: { mounted?: unknown } }).sidebarRight?.mounted
+    if (mounted !== null && typeof mounted === 'object') {
+      const snapshot = mounted as {
+        getSnapshot?: () => unknown
+        subscribe?: (listener: () => void) => () => void
+      }
+      if (typeof snapshot.getSnapshot === 'function') {
+        const read = snapshot.getSnapshot
+        const subscribe =
+          typeof snapshot.subscribe === 'function'
+            ? (listener: () => void) => snapshot.subscribe!(listener)
+            : noSubscription
+        return { getSessionId: () => readableSessionId(read.call(snapshot)), subscribe }
+      }
+    }
+  } catch {
+    // Fall through to the sessions service.
+  }
+
+  try {
+    const services = [safeGet(ctx, 'sessions'), (ctx as unknown as { sessions?: unknown }).sessions]
+    for (const service of services) {
+      const list = (service as { list?: unknown } | undefined)?.list
+      if (list === null || typeof list !== 'object') continue
+      const snapshot = list as {
+        getSnapshot?: () => unknown
+        subscribe?: (listener: () => void) => () => void
+      }
+      if (typeof snapshot.getSnapshot !== 'function') continue
+      const read = snapshot.getSnapshot
+      const getSessionId = (): string | undefined => {
+        const value = read.call(snapshot)
+        if (value !== null && typeof value === 'object') {
+          const record = value as { activeId?: unknown; selectedId?: unknown; currentId?: unknown; current?: unknown }
+          for (const candidate of [record.activeId, record.selectedId, record.currentId, record.current]) {
+            if (typeof candidate === 'string' && candidate.length > 0) return candidate
+          }
+        }
+        if (Array.isArray(value)) {
+          const active = value.find(
+            (item) => item !== null && typeof item === 'object' && (item as { active?: unknown; isActive?: unknown }).active === true,
+          ) as { id?: unknown } | undefined
+          if (active && typeof active.id === 'string' && active.id.length > 0) return active.id
+        }
+        return undefined
+      }
+      const subscribe =
+        typeof snapshot.subscribe === 'function'
+          ? (listener: () => void) => snapshot.subscribe!(listener)
+          : noSubscription
+      return { getSessionId, subscribe }
+    }
+  } catch {
+    // No session source: the poller waits without crashing.
+  }
+
+  return { getSessionId: () => undefined, subscribe: noSubscription }
+}
+
+function safeGet(ctx: ClientContext, name: string): unknown {
+  try {
+    if (typeof ctx.get !== 'function') return undefined
+    return ctx.get(name as never)
+  } catch {
+    return undefined
+  }
 }
 
 function PanelTitle(): ReactNode {
@@ -134,4 +250,24 @@ export function apply(ctx: ClientContext): void {
       }
     }
   }, 'petit-planet: assistant workspace icon')
+
+  // The workshop poller runs at client level, independent of whether the
+  // sidebar panel is mounted, so a workshop tool call can open the page on its
+  // own. It only publishes requests / notices; the panel and pane react.
+  ctx.effect(() => {
+    const source = resolveWorkshopSessionSource(ctx)
+    const poller = createWorkshopPoller({
+      getSessionId: source.getSessionId,
+      subscribeSession: source.subscribe,
+      openTabIn: (sessionId, kind) =>
+        ctx.sidebarRight.openTabIn(sessionId, kind as never),
+    })
+    poller.start()
+    let disposed = false
+    return () => {
+      if (disposed) return
+      disposed = true
+      poller.stop()
+    }
+  }, 'petit-planet: workshop poller')
 }

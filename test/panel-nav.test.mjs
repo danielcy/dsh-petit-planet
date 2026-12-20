@@ -35,23 +35,26 @@ const moneySnapshot = JSON.parse(readFileSync(new URL('../data/money.json', impo
 // 星海旅行同理，直接读仓库里的真快照验证查询区与分区骨架。
 const starseaSnapshot = JSON.parse(readFileSync(new URL('../data/starsea.json', import.meta.url), 'utf8'))
 
-test('渲染四个 tab，默认选中档案，顺序为档案/图鉴/攻略/联机', () => {
+test('渲染五个 tab，默认选中档案，顺序为档案/图鉴/攻略/联机/工坊', () => {
   const html = renderToStaticMarkup(createElement(Panel, {}))
-  assert.equal((html.match(/role="tab"/g) ?? []).length, 4)
+  assert.equal((html.match(/role="tab"/g) ?? []).length, 5)
   assert.match(html, /role="tab"[^>]*aria-selected="true"[^>]*>档案/)
   assert.match(html, /role="tab"[^>]*aria-selected="false"[^>]*>图鉴/)
   assert.match(html, /role="tab"[^>]*aria-selected="false"[^>]*>攻略/)
   assert.match(html, /role="tab"[^>]*aria-selected="false"[^>]*>联机/)
-  const order = ['>档案<', '>图鉴<', '>攻略<', '>联机<'].map((label) => html.indexOf(label))
+  assert.match(html, /role="tab"[^>]*aria-selected="false"[^>]*>工坊/)
+  assert.match(html, /role="tab"[^>]*aria-controls="pp-pane-workshop"[^>]*aria-selected="false"[^>]*>工坊/)
+  const order = ['>档案<', '>图鉴<', '>攻略<', '>联机<', '>工坊<'].map((label) => html.indexOf(label))
   assert.deepEqual(order, [...order].sort((left, right) => left - right))
   assert.equal(html.match(/aria-selected="true"/g)?.length, 1)
 })
 
-test('四个面板同时挂载，图鉴、攻略与联机初始隐藏', () => {
+test('五个面板同时挂载，图鉴、攻略、联机与工坊初始隐藏', () => {
   const html = renderToStaticMarkup(createElement(Panel, {}))
-  assert.equal((html.match(/class="pp-pane"/g) ?? []).length, 4)
-  assert.equal((html.match(/class="pp-pane" hidden=""/g) ?? []).length, 3)
+  assert.equal((html.match(/class="pp-pane"/g) ?? []).length, 5)
+  assert.equal((html.match(/class="pp-pane" hidden=""/g) ?? []).length, 4)
   assert.match(html, /class="pp-pane" hidden=""><div class="pp-online-root"/)
+  assert.match(html, /id="pp-pane-workshop"[^>]*class="pp-pane" hidden=""/)
 })
 
 test('初始状态不请求图鉴，也不渲染图鉴内容', () => {

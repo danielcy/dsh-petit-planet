@@ -181,15 +181,15 @@ test('panel notice is outside every .pp-pane', () => {
   assert.ok(noticeIndex < firstPaneIndex, 'notice is not nested in a pane')
 })
 
-test('panel keeps four tabs and four panes', () => {
+test('panel keeps five tabs and five panes', () => {
   const html = renderToStaticMarkup(React.createElement(panelModule.Panel, {}))
 
-  assert.equal(countOccurrences(html, 'role="tab"'), 4)
-  for (const label of ['档案', '图鉴', '攻略', '联机']) {
+  assert.equal(countOccurrences(html, 'role="tab"'), 5)
+  for (const label of ['档案', '图鉴', '攻略', '联机', '工坊']) {
     assert.ok(html.includes(`>${label}</button>`), `tab ${label} stays mounted`)
   }
-  assert.equal(countOccurrences(html, 'class="pp-pane"'), 4)
-  assert.equal(countOccurrences(html, 'aria-selected'), 4)
+  assert.equal(countOccurrences(html, 'class="pp-pane"'), 5)
+  assert.equal(countOccurrences(html, 'aria-selected'), 5)
 })
 
 test('panel source mounts <AssistantNotice /> unconditionally, once, between the top bar and the panes', () => {
@@ -220,7 +220,7 @@ test('inject stays exactly slots/sidebarRight/sidebarRightTabs', () => {
   assert.equal(indexModule.inject.includes('workspaces'), false)
 })
 
-test('apply registers the four existing effects plus the icon effect without a workspaces service', async () => {
+test('apply registers the four existing effects plus the icon effect and the workshop poller without a workspaces service', async () => {
   const fetchStub = installFetchStub()
   const logCapture = captureInfo()
   try {
@@ -238,6 +238,7 @@ test('apply registers the four existing effects plus the icon effect without a w
         'petit-planet: sidebar tab title',
         'petit-planet: header entry',
         'petit-planet: assistant workspace icon',
+        'petit-planet: workshop poller',
       ],
     )
 

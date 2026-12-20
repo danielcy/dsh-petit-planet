@@ -1,11 +1,13 @@
 /**
  * Panel shell: one state machine over "checking / unbound / ready / failed",
- * plus a four-tab surface (档案 / 图鉴 / 攻略 / 联机).
+ * plus a five-tab surface (档案 / 图鉴 / 攻略 / 联机 / 工坊).
  *
- * All four panes stay mounted. The 图鉴、攻略 and 联机 panes own their own
+ * All five panes stay mounted. The 图鉴、攻略 and 联机 panes own their own
  * navigation and scroll memory, so hiding them with CSS is what keeps "open a
  * category, go to the archive, come back" on the same spot. Their snapshots are
  * fetched the first time each tab is opened (and cached by ETag afterwards).
+ * The 工坊 pane is created lazily on first visit or auto-open and then stays
+ * mounted with its iframe, so hiding it never reloads the map.
  *
  * 攻略 has four modules: the flower snapshot rides on the tab, while the
  * fishing and starsea snapshots are only requested when their card is opened —
@@ -14,8 +16,8 @@
  * click is only a fallback for a snapshot that has not landed yet.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react'
 
 import { api } from './api.js'
 import type { AccountView, ArchiveView, Catalog, Flowers } from './api.js'
@@ -33,9 +35,17 @@ import { OnlineView } from './views/OnlineView.js'
 import type { StarseaSnapshot } from './views/starsea-styles.js'
 import { matchCodexProgress } from '../shared/codex-match.js'
 import { PanelStyles, Spinner } from './theme.js'
+import { WorkshopPane } from './workshop-pane.js'
+import {
+  consumePendingWorkshopRequest,
+  getWorkshopState,
+  registerWorkshopPanel,
+  selectWorkshopTab,
+  subscribeWorkshopState,
+} from './workshop-state.js'
+import type { WorkshopTab as Tab } from './workshop-state.js'
 
 type Status = 'checking' | 'unbound' | 'ready' | 'failed'
-type Tab = 'archive' | 'codex' | 'guide' | 'online'
 type CatalogStatus = 'idle' | 'loading' | 'ready' | 'failed'
 type FlowersStatus = 'idle' | 'loading' | 'ready' | 'failed'
 
@@ -43,13 +53,26 @@ export interface PanelProps {
   sessionId?: string
 }
 
-export function Panel({}: PanelProps): ReactNode {
+const TABS: ReadonlyArray<{ tab: Tab; label: string }> = [
+  { tab: 'archive', label: '档案' },
+  { tab: 'codex', label: '图鉴' },
+  { tab: 'guide', label: '攻略' },
+  { tab: 'online', label: '联机' },
+  { tab: 'workshop', label: '工坊' },
+]
+
+function currentTab(): Tab {
+  return getWorkshopState().tab
+}
+
+export function Panel({ sessionId }: PanelProps): ReactNode {
   const [status, setStatus] = useState<Status>('checking')
   const [archive, setArchive] = useState<ArchiveView | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
-  const [tab, setTab] = useState<Tab>('archive')
+  const tab = useSyncExternalStore(subscribeWorkshopState, currentTab, currentTab)
+  const [workshopVisited, setWorkshopVisited] = useState(false)
   const [catalog, setCatalog] = useState<Catalog | null>(null)
   const [catalogStatus, setCatalogStatus] = useState<CatalogStatus>('idle')
   const [catalogError, setCatalogError] = useState('')
@@ -74,6 +97,38 @@ export function Panel({}: PanelProps): ReactNode {
   const [starseaBusy, setStarseaBusy] = useState(false)
   const [starseaError, setStarseaError] = useState('')
   const starseaSeq = useRef(0)
+
+  // The panel owns the mounted lifetime of the shared workshop state: the
+  // poller runs at client level, and a pending auto-open request is consumed
+  // here as soon as the sidebar tab mounts.
+  useEffect(() => {
+    const unregister = registerWorkshopPanel()
+    consumePendingWorkshopRequest()
+    return unregister
+  }, [])
+
+  useEffect(() => {
+    if (tab === 'workshop' && !workshopVisited) setWorkshopVisited(true)
+  }, [tab, workshopVisited])
+
+  function onTabKeyDown(event: ReactKeyboardEvent<HTMLButtonElement>, index: number): void {
+    const current = TABS[index]
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault()
+      selectWorkshopTab(current.tab, 'keyboard')
+      return
+    }
+    let nextIndex = -1
+    if (event.key === 'ArrowRight') nextIndex = (index + 1) % TABS.length
+    else if (event.key === 'ArrowLeft') nextIndex = (index - 1 + TABS.length) % TABS.length
+    else if (event.key === 'Home') nextIndex = 0
+    else if (event.key === 'End') nextIndex = TABS.length - 1
+    if (nextIndex < 0) return
+    event.preventDefault()
+    const next = TABS[nextIndex]
+    selectWorkshopTab(next.tab, 'keyboard')
+    document.getElementById(`pp-tab-${next.tab}`)?.focus()
+  }
 
   const loadArchive = useCallback(async () => {
     setBusy(true)
@@ -251,46 +306,22 @@ export function Panel({}: PanelProps): ReactNode {
       <div className="pp-top">
         <img className="pp-logo" src={LOGO_DATA_URL} alt="星布谷地" />
         <div className="pp-tabs" role="tablist" aria-label="星布谷地面板">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'archive'}
-            className="pp-tab"
-            data-active={tab === 'archive' ? 'true' : 'false'}
-            onClick={() => setTab('archive')}
-          >
-            档案
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'codex'}
-            className="pp-tab"
-            data-active={tab === 'codex' ? 'true' : 'false'}
-            onClick={() => setTab('codex')}
-          >
-            图鉴
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'guide'}
-            className="pp-tab"
-            data-active={tab === 'guide' ? 'true' : 'false'}
-            onClick={() => setTab('guide')}
-          >
-            攻略
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'online'}
-            className="pp-tab"
-            data-active={tab === 'online' ? 'true' : 'false'}
-            onClick={() => setTab('online')}
-          >
-            联机
-          </button>
+          {TABS.map((entry, index) => (
+            <button
+              key={entry.tab}
+              id={`pp-tab-${entry.tab}`}
+              type="button"
+              role="tab"
+              aria-controls={`pp-pane-${entry.tab}`}
+              aria-selected={tab === entry.tab}
+              className="pp-tab"
+              data-active={tab === entry.tab ? 'true' : 'false'}
+              onClick={() => selectWorkshopTab(entry.tab, 'click')}
+              onKeyDown={(event) => onTabKeyDown(event, index)}
+            >
+              {entry.label}
+            </button>
+          ))}
         </div>
         <div className="pp-top-actions">
           {tab === 'codex' ? (
@@ -333,7 +364,7 @@ export function Panel({}: PanelProps): ReactNode {
       <AssistantNotice />
 
       <div className="pp-panes">
-        <div className="pp-pane" hidden={tab !== 'archive'}>
+        <div id="pp-pane-archive" role="tabpanel" aria-labelledby="pp-tab-archive" className="pp-pane" hidden={tab !== 'archive'}>
           <div className={status === 'unbound' ? 'pp-scroll pp-scroll-center' : 'pp-scroll'}>
             {status === 'checking' ? <Spinner /> : null}
 
@@ -357,12 +388,12 @@ export function Panel({}: PanelProps): ReactNode {
           </div>
         </div>
 
-        <div className="pp-pane" hidden={tab !== 'codex'}>
+        <div id="pp-pane-codex" role="tabpanel" aria-labelledby="pp-tab-codex" className="pp-pane" hidden={tab !== 'codex'}>
           {catalog !== null ? (
             <CodexView
               catalog={catalog}
               progress={progress}
-              onExit={() => setTab('archive')}
+              onExit={() => selectWorkshopTab('archive', 'click')}
             />
           ) : null}
 
@@ -383,7 +414,7 @@ export function Panel({}: PanelProps): ReactNode {
           ) : null}
         </div>
 
-        <div className="pp-pane" hidden={tab !== 'guide'}>
+        <div id="pp-pane-guide" role="tabpanel" aria-labelledby="pp-tab-guide" className="pp-pane" hidden={tab !== 'guide'}>
           {flowers !== null ? (
             <GuideFlow
               flowers={flowers}
@@ -429,8 +460,12 @@ export function Panel({}: PanelProps): ReactNode {
           ) : null}
         </div>
 
-        <div className="pp-pane" hidden={tab !== 'online'}>
+        <div id="pp-pane-online" role="tabpanel" aria-labelledby="pp-tab-online" className="pp-pane" hidden={tab !== 'online'}>
           <OnlineView active={tab === 'online'} />
+        </div>
+
+        <div id="pp-pane-workshop" role="tabpanel" aria-labelledby="pp-tab-workshop" className="pp-pane" hidden={tab !== 'workshop'}>
+          {workshopVisited || tab === 'workshop' ? <WorkshopPane sessionId={sessionId} /> : null}
         </div>
       </div>
     </div>
