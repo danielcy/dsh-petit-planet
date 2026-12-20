@@ -3,7 +3,7 @@
 
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -368,7 +368,7 @@ test('地图路由：损坏文件 422 corrupt 且不改动；超大 413；非法
   await writeFile(mapStore.savePath, '{not-json')
   const corrupt = await fetch(`${base}/petit-workshop/api/page/map?session=s1&token=${token}`)
   assert.equal(corrupt.status, 422)
-  assert.deepEqual(await json(corrupt), { error: 'corrupt' })
+  assert.deepEqual(await json(corrupt), { error: 'corrupt', backupAvailable: false })
   assert.equal(await readFile(mapStore.savePath, 'utf8'), '{not-json')
 
   const badJson = await fetch(`${base}/petit-workshop/api/page/map`, {
@@ -380,6 +380,96 @@ test('地图路由：损坏文件 422 corrupt 且不改动；超大 413；非法
   assert.deepEqual(await json(badJson), { error: 'invalid' })
   assert.equal(await readFile(mapStore.savePath, 'utf8'), '{not-json')
   void bridge
+})
+
+test('地图路由：损坏时通过恢复入口恢复上一版，保留损坏原文件，恢复后可继续保存', async (t) => {
+  const { base, collector, mapStore } = await startServer(t)
+  const { token } = await connectPage(base, 's1')
+  const save = (expectedRevision, document) =>
+    fetch(`${base}/petit-workshop/api/page/map`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ session: 's1', token, expectedRevision, document }),
+    })
+  assert.equal((await save(0, { v: 1 })).status, 200)
+  assert.equal((await save(1, { v: 2 })).status, 200)
+  const broken = '{ broken after third save'
+  await writeFile(mapStore.savePath, broken, 'utf8')
+
+  // 损坏时读取返回 corrupt 和备份可用标记，不修改文件。
+  const corrupt = await fetch(`${base}/petit-workshop/api/page/map?session=s1&token=${token}`)
+  assert.equal(corrupt.status, 422)
+  assert.deepEqual(await json(corrupt), { error: 'corrupt', backupAvailable: true })
+  assert.equal(await readFile(mapStore.savePath, 'utf8'), broken)
+
+  // 恢复需要鉴权。
+  const unauthorized = await fetch(`${base}/petit-workshop/api/page/map/restore`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ session: 's1', token: 'nope' }),
+  })
+  assert.equal(unauthorized.status, 401)
+  assert.equal(await readFile(mapStore.savePath, 'utf8'), broken)
+
+  const restored = await fetch(`${base}/petit-workshop/api/page/map/restore`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ session: 's1', token }),
+  })
+  assert.equal(restored.status, 200)
+  assert.deepEqual(await json(restored), { ok: true, revision: 1 })
+
+  // 损坏原文件被保留为副本，当前地图恢复为上一版。
+  const preserved = (await readdir(mapStore.dir)).filter((name) => name.startsWith('map.save.corrupt-'))
+  assert.equal(preserved.length, 1)
+  assert.equal(await readFile(join(mapStore.dir, preserved[0]), 'utf8'), broken)
+  const loaded = await fetch(`${base}/petit-workshop/api/page/map?session=s1&token=${token}`)
+  assert.equal(loaded.status, 200)
+  assert.deepEqual(await json(loaded), { revision: 1, document: { v: 1 } })
+  assert.ok(collector.named('map.restore.accepted').length === 1)
+
+  // 恢复后可继续保存，修订号从恢复的版本递增。
+  const saved = await save(1, { v: 3 })
+  assert.equal(saved.status, 200)
+  assert.deepEqual(await json(saved), { ok: true, revision: 2 })
+  const prev = JSON.parse(await readFile(mapStore.prevPath, 'utf8'))
+  assert.deepEqual(prev, { revision: 1, document: { v: 1 } })
+  assert.equal(await readFile(join(mapStore.dir, preserved[0]), 'utf8'), broken)
+})
+
+test('地图路由：无可用备份时恢复返回 404 no_backup，损坏文件原样保留', async (t) => {
+  const { base, mapStore } = await startServer(t)
+  const { token } = await connectPage(base, 's1')
+  await mkdir(mapStore.dir, { recursive: true })
+  const broken = '{ not-json'
+  await writeFile(mapStore.savePath, broken, 'utf8')
+
+  const restore = await fetch(`${base}/petit-workshop/api/page/map/restore`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ session: 's1', token }),
+  })
+  assert.equal(restore.status, 404)
+  assert.deepEqual(await json(restore), { error: 'no_backup' })
+  assert.equal(await readFile(mapStore.savePath, 'utf8'), broken)
+  assert.deepEqual(await readdir(mapStore.dir), ['map.save.json'])
+})
+
+test('地图路由：非法 expectedRevision 返回 422 invalid 而非 409 conflict', async (t) => {
+  const { base } = await startServer(t)
+  const { token } = await connectPage(base, 's1')
+  for (const expectedRevision of [null, '0', -1, 1.5, {}]) {
+    const res = await fetch(`${base}/petit-workshop/api/page/map`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ session: 's1', token, expectedRevision, document: { v: 1 } }),
+    })
+    assert.equal(res.status, 422)
+    assert.deepEqual(await json(res), { error: 'invalid' })
+  }
+  // 未写入任何地图文件。
+  const empty = await fetch(`${base}/petit-workshop/api/page/map?session=s1&token=${token}`)
+  assert.deepEqual(await json(empty), { revision: 0, document: null })
 })
 
 test('地图路由：超过 maxBytes 返回 413 too_large', async (t) => {

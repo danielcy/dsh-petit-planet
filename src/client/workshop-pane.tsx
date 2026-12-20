@@ -22,6 +22,7 @@ import {
   WORKSHOP_NOTICE_TEXT,
   WORKSHOP_OCCUPIED_TEXT,
   WORKSHOP_PLUGIN_MISSING_TEXT,
+  WORKSHOP_SAME_SESSION_IN_USE_TEXT,
   WORKSHOP_VERSION_MISMATCH_TEXT,
 } from './workshop-state.js'
 
@@ -29,7 +30,7 @@ export interface WorkshopPaneProps {
   sessionId?: string
 }
 
-type Phase = 'loading' | 'ready' | 'error' | 'plugin_missing' | 'occupied' | 'version_mismatch'
+type Phase = 'loading' | 'ready' | 'error' | 'plugin_missing' | 'occupied' | 'in_use' | 'version_mismatch'
 
 const WORKSHOP_PANE_STYLES = `
 .pp-workshop-root{display:flex;flex:1;min-height:0;flex-direction:column;gap:8px;padding:0 12px 12px;}
@@ -70,6 +71,7 @@ export function WorkshopPane({ sessionId }: WorkshopPaneProps): ReactNode {
     null
 
   useEffect(() => {
+    mountedRef.current = true
     return () => {
       mountedRef.current = false
       entrySeq.current += 1
@@ -156,9 +158,24 @@ export function WorkshopPane({ sessionId }: WorkshopPaneProps): ReactNode {
     if (activeRequest !== null && activeRequest.sessionId === effectiveSession) {
       // A focus request only brings the existing page forward. It must never
       // fetch a new token or reset an already-ready iframe for that session.
-      if (activeRequest.type === 'focus' && liveFrame) {
+      if (activeRequest.type === 'focus') {
+        if (liveFrame) {
+          setKeepFrame(false)
+          setPhase('ready')
+          return
+        }
+        // The host still has a live page holding this session's lease (another
+        // window, or a pane remount). Loading an entry here would issue a new
+        // token and replace that live lease, so stay in the occupied state and
+        // let the pageConnected signal from polling reopen the pane once the
+        // other page closes.
+        if (store.pollState.pageConnected) {
+          setKeepFrame(false)
+          setPhase('in_use')
+          return
+        }
         setKeepFrame(false)
-        setPhase('ready')
+        if (effectiveSession !== null) void loadEntry(effectiveSession)
         return
       }
       if (activeRequest.url) {
@@ -200,6 +217,7 @@ export function WorkshopPane({ sessionId }: WorkshopPaneProps): ReactNode {
     src,
     store.pollError,
     store.pollMissing,
+    store.pollState.pageConnected,
     store.pollState.occupiedByOther,
   ])
 
@@ -273,6 +291,16 @@ export function WorkshopPane({ sessionId }: WorkshopPaneProps): ReactNode {
       setPhase('loading')
       return
     }
+    if (
+      phase === 'in_use' &&
+      store.pollState.pageConnected &&
+      store.activeRequest?.type === 'focus' &&
+      store.activeRequest.sessionId === effectiveSession
+    ) {
+      // Still held by another live page; fetching an entry would replace its lease.
+      setPhase('in_use')
+      return
+    }
     void loadEntry(effectiveSession)
   }
 
@@ -329,6 +357,16 @@ export function WorkshopPane({ sessionId }: WorkshopPaneProps): ReactNode {
           <div className="pp-workshop-card">
             <div className="pp-bind-title">工坊正在使用中</div>
             <div className="pp-muted">{WORKSHOP_OCCUPIED_TEXT}</div>
+            <button type="button" className="pp-btn" onClick={retry}>
+              重试
+            </button>
+          </div>
+        ) : null}
+
+        {phase === 'in_use' ? (
+          <div className="pp-workshop-card">
+            <div className="pp-bind-title">工坊正在使用中</div>
+            <div className="pp-muted">{WORKSHOP_SAME_SESSION_IN_USE_TEXT}</div>
             <button type="button" className="pp-btn" onClick={retry}>
               重试
             </button>

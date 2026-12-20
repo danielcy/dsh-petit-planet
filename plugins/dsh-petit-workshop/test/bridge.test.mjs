@@ -197,6 +197,9 @@ test('ensureOpen：未连接时向客户端投递一次 open（含 url+token）�
   const focus = await focusPromise
   assert.equal(focus.request?.type, 'focus')
   assert.equal(focus.request?.sessionId, 's1')
+  // focus 只把已连接的页面带到前台，绝不再下发 active token 的 url/token。
+  assert.equal('url' in focus.request, false)
+  assert.equal('token' in focus.request, false)
   const nextPagePoll = await bridge.pagePoll('s1', token, 100)
   bridge.pageResult({
     session: 's1', token, callId: nextPagePoll.body.call.id, ok: true, result: '2',
@@ -239,6 +242,34 @@ test('焦点请求合并：连续多次 ensureOpen 只产生一次 focus', async
   assert.equal(focusLogs.length, 2)
   assert.ok(focusLogs.every((item) => item.fields.pageConnected === true))
   // 清理租约定时器
+  assert.equal(bridge.pageDisconnect({ session: 's1', token }).status, 200)
+})
+
+test('focus 请求不含 url/token，不替换租约也不打断在途调用', async (t) => {
+  const { bridge, collector } = await setup(t)
+  const token = await connectFresh(bridge, collector, 's1')
+
+  const pending = openCall(bridge, 's1', 'return 9')
+  await flush()
+  const focusPoll = await bridge.clientPoll('s1', 0)
+  assert.equal(focusPoll.request?.type, 'focus')
+  assert.equal(focusPoll.request?.sessionId, 's1')
+  assert.equal('url' in focusPoll.request, false)
+  assert.equal('token' in focusPoll.request, false)
+  assert.deepEqual(focusPoll.state, { pageConnected: true, busy: true, occupiedByOther: false })
+
+  // 原页面仍持有租约，在途调用照常送达并完成。
+  const pagePoll = await bridge.pagePoll('s1', token, 100)
+  assert.equal(pagePoll.status, 200)
+  assert.equal(pagePoll.body.call?.code, 'return 9')
+  const result = bridge.pageResult({
+    session: 's1', token, callId: pagePoll.body.call.id, ok: true, result: '9',
+  })
+  assert.equal(result.status, 200)
+  assert.equal(await pending, '9')
+
+  // 没有 releaseLease('replaced')，原 token 仍可正常断开。
+  assert.ok(!eventsNamed(collector, 'bridge.page.disconnect').some((item) => item.fields.reason === 'replaced'))
   assert.equal(bridge.pageDisconnect({ session: 's1', token }).status, 200)
 })
 

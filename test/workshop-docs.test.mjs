@@ -78,7 +78,7 @@ test('ADR-0011 records the vendoring, host storage, bridge, tool and licence dec
   }
 
   const stats = patchStats()
-  assert.deepEqual(stats, { total: 65, added: 44, modified: 21 })
+  assert.deepEqual(stats, { total: 66, added: 45, modified: 21 })
   assert.ok(compact.includes(`${stats.total} 个文件`))
   assert.ok(compact.includes(`${stats.modified} 个修改`))
   assert.ok(compact.includes(`${stats.added} 个新增`))
@@ -87,7 +87,7 @@ test('ADR-0011 records the vendoring, host storage, bridge, tool and licence dec
   const assetBytes = assetFiles.reduce((total, file) => total + statSync(file).size, 0)
   const formattedBytes = assetBytes.toLocaleString('en-US')
   assert.equal(assetFiles.length, 361)
-  assert.equal(formattedBytes, '83,659,364')
+  assert.equal(formattedBytes, '83,661,772')
 
   for (const needle of [
     TAG,

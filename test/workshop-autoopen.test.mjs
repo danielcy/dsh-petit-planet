@@ -138,6 +138,7 @@ function makePoller(overrides = {}) {
   const fakeTimers = createFakeTimers()
   const calls = []
   const opened = []
+  const switched = []
   const polls = []
   let sessionId = 'sessionId' in overrides ? overrides.sessionId : 'sess-1'
   let pollImpl =
@@ -149,8 +150,20 @@ function makePoller(overrides = {}) {
     })
   const poller = createWorkshopPoller({
     getSessionId: () => sessionId,
+    getCurrentSessionId: overrides.getCurrentSessionId,
     subscribeSession: overrides.subscribeSession,
-    openTabIn: (session, kind) => opened.push({ session, kind }),
+    listSessions: overrides.listSessions,
+    subscribeSessions: overrides.subscribeSessions,
+    openTabIn: (session, kind) => {
+      opened.push({ session, kind })
+      if (overrides.openTabIn) overrides.openTabIn(session, kind)
+    },
+    openSession: overrides.openSession
+      ? (session) => {
+          switched.push(session)
+          overrides.openSession(session)
+        }
+      : undefined,
     poll: (session, waitMs, options) => {
       calls.push({ session, waitMs, signal: options.signal })
       return pollImpl(session, waitMs, options)
@@ -166,6 +179,7 @@ function makePoller(overrides = {}) {
     fakeTimers,
     calls,
     opened,
+    switched,
     polls,
     setSession(next) {
       sessionId = next
@@ -201,7 +215,7 @@ test('shared state starts on archive and publishes/consumes pending requests', (
   assert.equal(getWorkshopState().activeRequest?.url, '/petit-workshop/?session=sess-1&token=tok-1')
 })
 
-test('publishing with a mounted panel switches the tab immediately and preserves URL on focus', () => {
+test('publishing with a mounted panel switches the tab immediately and focus does not carry an old URL', () => {
   resetWorkshopState()
   const unregister = registerWorkshopPanel()
   assert.equal(getWorkshopState().panelMounted, true)
@@ -217,7 +231,9 @@ test('publishing with a mounted panel switches the tab immediately and preserves
 
   publishWorkshopRequest({ type: 'focus', sessionId: 'sess-1' })
   assert.equal(getWorkshopState().tab, 'workshop')
-  assert.equal(getWorkshopState().activeRequest?.url, '/petit-workshop/?session=sess-1&token=tok-1')
+  assert.equal(getWorkshopState().activeRequest?.type, 'focus')
+  assert.equal(getWorkshopState().activeRequest?.url, undefined)
+  assert.equal(getWorkshopState().activeRequest?.token, undefined)
 
   unregister()
   assert.equal(getWorkshopState().panelMounted, false)
@@ -535,6 +551,160 @@ test('poller handles a throwing openTabIn without crashing and logs ok=false', a
   } finally {
     poller.stop()
     log.restore()
+  }
+})
+
+test('multi-session poller polls every listed session, opens the tab and switches to a background session on request', async () => {
+  resetWorkshopState()
+  let current = 'sess-A'
+  let sessions = ['sess-A', 'sess-B']
+  let notifySession = () => {}
+  const fakeTimers = createFakeTimers()
+  const calls = []
+  const opened = []
+  const switched = []
+  const polls = new Map()
+  const poller = createWorkshopPoller({
+    getSessionId: () => current,
+    getCurrentSessionId: () => current,
+    subscribeSession: (listener) => {
+      notifySession = listener
+      return () => {
+        notifySession = () => {}
+      }
+    },
+    listSessions: () => sessions,
+    subscribeSessions: () => () => {},
+    openTabIn: (session, kind) => opened.push({ session, kind }),
+    openSession: (session) => switched.push(session),
+    poll: (session, waitMs, options) => {
+      calls.push({ session, waitMs, signal: options.signal })
+      const d = deferred()
+      if (!polls.has(session)) polls.set(session, [])
+      polls.get(session).push(d)
+      return d.promise
+    },
+    waitMs: 1234,
+    retryMs: 1000,
+    maxRetryMs: 4000,
+    noSessionMs: 777,
+    timers: fakeTimers.timers,
+    publish: publishWorkshopRequest,
+  })
+  const latest = (session) => polls.get(session).at(-1)
+  const latestCall = (session) => calls.filter((call) => call.session === session).at(-1)
+  try {
+    poller.start()
+    await flush()
+    assert.deepEqual(calls.map((call) => call.session).sort(), ['sess-A', 'sess-B'])
+    assert.equal(getWorkshopState().sessionId, 'sess-A')
+    assert.equal(calls[0].signal.aborted, false)
+
+    // 当前视图在 A 时，B 的请求也要触发 openTabIn + openSession，使 B 的面板能挂载连接。
+    latest('sess-B').resolve({
+      ok: true,
+      request: { type: 'open', sessionId: 'sess-B', url: '/petit-workshop/?session=sess-B&token=t-B' },
+      state: idleState,
+    })
+    await flush()
+    assert.deepEqual(opened, [{ session: 'sess-B', kind: 'planet' }])
+    assert.deepEqual(switched, ['sess-B'])
+    assert.equal(getWorkshopState().pendingRequest?.sessionId, 'sess-B')
+    assert.equal(getWorkshopState().sessionId, 'sess-A', 'background response does not steal the shared state')
+
+    // 当前会话的请求仍走原有流程，不额外切换。
+    latest('sess-A').resolve({
+      ok: true,
+      request: { type: 'focus', sessionId: 'sess-A' },
+      state: idleState,
+    })
+    await flush()
+    assert.deepEqual(switched, ['sess-B'])
+    assert.deepEqual(opened.map((item) => item.session), ['sess-B', 'sess-A'])
+    assert.equal(getWorkshopState().pendingRequest?.sessionId, 'sess-A')
+
+    fakeTimers.fireAll()
+    await flush()
+    assert.ok(calls.some((call) => call.session === 'sess-A' && !call.signal.aborted))
+
+    // 切到 B 时两路轮询都保留，旧会话的在途轮询不被中断。
+    current = 'sess-B'
+    notifySession()
+    await flush()
+    assert.equal(getWorkshopState().sessionId, 'sess-B')
+    assert.equal(latestCall('sess-A').signal.aborted, false, 'switching sessions keeps the old session polling')
+
+    // 列表移除后台会话时中止并清理其循环。
+    sessions = ['sess-A']
+    current = 'sess-A'
+    notifySession()
+    await flush()
+    const removed = latestCall('sess-B')
+    assert.equal(removed.signal.aborted, true)
+    assert.equal(latestCall('sess-A').signal.aborted, false)
+    assert.ok(fakeTimers.count() >= 0)
+
+    // 没有任何会话时进入发现等待，停止时清理定时器与在途请求。
+    sessions = []
+    current = undefined
+    notifySession()
+    await flush()
+    assert.equal(latestCall('sess-A').signal.aborted, true)
+    assert.ok(fakeTimers.count() >= 1)
+    poller.stop()
+    assert.equal(fakeTimers.count(), 0)
+  } finally {
+    poller.stop()
+  }
+})
+
+test('multi-session poller backs off a failing background session without disturbing the current one', async () => {
+  resetWorkshopState()
+  const fakeTimers = createFakeTimers()
+  const calls = []
+  let bCount = 0
+  const poller = createWorkshopPoller({
+    getSessionId: () => 'sess-A',
+    getCurrentSessionId: () => 'sess-A',
+    listSessions: () => ['sess-A', 'sess-B'],
+    subscribeSession: () => () => {},
+    subscribeSessions: () => () => {},
+    openTabIn: () => {},
+    poll: (session, waitMs, options) => {
+      calls.push({ session, waitMs, signal: options.signal })
+      if (session === 'sess-B') {
+        bCount += 1
+        if (bCount <= 2) return Promise.reject(new Error('background down'))
+      }
+      return Promise.resolve({ ok: true, request: null, state: idleState })
+    },
+    waitMs: 1234,
+    retryMs: 1000,
+    maxRetryMs: 4000,
+    noSessionMs: 777,
+    timers: fakeTimers.timers,
+    publish: publishWorkshopRequest,
+  })
+  try {
+    poller.start()
+    await flush()
+    assert.ok(fakeTimers.delays.includes(1000), 'background failure backs off without touching the current loop')
+    assert.equal(getWorkshopState().pollError, false)
+    assert.equal(getWorkshopState().pollMissing, false)
+    assert.equal(getWorkshopState().sessionId, 'sess-A')
+
+    fakeTimers.fireAll()
+    await flush()
+    assert.ok(fakeTimers.delays.includes(2000), 'second background failure doubles the delay')
+    assert.equal(getWorkshopState().pollError, false)
+
+    fakeTimers.fireAll()
+    await flush()
+    assert.ok(bCount >= 3)
+    assert.ok(fakeTimers.delays.at(-1) === 0 || fakeTimers.delays.includes(0), 'background success resets to immediate polling')
+    assert.equal(getWorkshopState().pollError, false)
+  } finally {
+    poller.stop()
   }
 })
 

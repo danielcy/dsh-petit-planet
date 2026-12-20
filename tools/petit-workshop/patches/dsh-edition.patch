@@ -33,10 +33,10 @@ index 0dd2433..fbd95c5 100644
        for (const file of OWN_SITE_FILES) rmSync(join(outDir, file), { recursive: true, force: true });
 diff --git a/src/__tests__/dsh/bridge.test.ts b/src/__tests__/dsh/bridge.test.ts
 new file mode 100644
-index 0000000..432898f
+index 0000000..bee0aba
 --- /dev/null
 +++ b/src/__tests__/dsh/bridge.test.ts
-@@ -0,0 +1,172 @@
+@@ -0,0 +1,204 @@
 +// @vitest-environment jsdom
 +import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 +
@@ -169,6 +169,38 @@ index 0000000..432898f
 +    expect(mocks.leave).not.toHaveBeenCalled();
 +    cleanup2();
 +    expect(mocks.leave).toHaveBeenCalledTimes(1);
++  });
++
++  it('releases the page on pagehide and reconnects after a bfcache pageshow', async () => {
++    const pollSignals: Array<AbortSignal | undefined> = [];
++    const fetchMock = pageFetch({
++      onPoll: (signal) => {
++        pollSignals.push(signal);
++        return new Promise<Response>((_resolve, reject) => {
++          if (signal?.aborted) { reject(new DOMException('Aborted', 'AbortError')); return; }
++          signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true });
++        });
++      },
++    });
++    vi.stubGlobal('fetch', fetchMock);
++
++    const cleanup = startWorkshopBridge();
++    await vi.waitFor(() => expect(mocks.mount).toHaveBeenCalledTimes(1));
++    await vi.waitFor(() => expect(pollSignals.length).toBeGreaterThan(0));
++
++    window.dispatchEvent(new Event('pagehide'));
++    await vi.waitFor(() => expect(mocks.leave).toHaveBeenCalledTimes(1));
++    expect(pollSignals[0]?.aborted).toBe(true);
++    await vi.waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/disconnect'))).toBe(true));
++
++    const show = new Event('pageshow');
++    Object.defineProperty(show, 'persisted', { value: true });
++    window.dispatchEvent(show);
++    await vi.waitFor(() => expect(fetchMock.mock.calls.filter(([url]) => String(url).includes('/connect')).length).toBe(2));
++    await vi.waitFor(() => expect(mocks.mount).toHaveBeenCalledTimes(2));
++    await vi.waitFor(() => expect(pollSignals.length).toBeGreaterThan(1));
++    cleanup();
++    await vi.waitFor(() => expect(mocks.leave).toHaveBeenCalledTimes(2));
 +  });
 +
 +  it('aborts a timed-out run_script host call, posts script_timeout and does not overlap the next script', async () => {
@@ -363,6 +395,141 @@ index 0000000..b79a12d
 +    autosave.schedule(state, 'edit');
 +    await vi.advanceTimersByTimeAsync(10_000);
 +    expect(fetchMock).toHaveBeenCalledTimes(1);
++  });
++});
+diff --git a/src/__tests__/dsh/map-store.test.ts b/src/__tests__/dsh/map-store.test.ts
+new file mode 100644
+index 0000000..8d5be43
+--- /dev/null
++++ b/src/__tests__/dsh/map-store.test.ts
+@@ -0,0 +1,129 @@
++// @vitest-environment jsdom
++import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
++
++const mocks = vi.hoisted(() => ({
++  parseSave: vi.fn((raw: unknown) => raw),
++  loadParsedSave: vi.fn(() => ({ state: { templateId: 't' } })),
++  readParsedSaveCamera: vi.fn(() => undefined),
++  restoreSession: vi.fn(),
++  configureMapAutosave: vi.fn(),
++}));
++
++vi.mock('../../io/save/parse', () => ({ parseSave: mocks.parseSave }));
++vi.mock('../../io/save/open-save', () => ({ loadParsedSave: mocks.loadParsedSave }));
++vi.mock('../../io/save/sections/camera', () => ({ readParsedSaveCamera: mocks.readParsedSaveCamera }));
++vi.mock('../../editor/opening/restore', () => ({ restoreSession: mocks.restoreSession }));
++vi.mock('../../dsh/map-autosave', () => ({ configureMapAutosave: mocks.configureMapAutosave }));
++
++import { loadWorkshopMap, restoreWorkshopMapBackup, MapLoadError } from '../../dsh/map-store';
++import { clearNotice, noticeText } from '../../dsh/notice';
++
++const json = (status: number, body: unknown) =>
++  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
++
++const creds = { session: 's1', token: 't1' };
++
++function noticeButtons(): string[] {
++  return [...document.querySelectorAll('[data-petit-workshop-notice] button')].map(
++    (button) => button.textContent ?? '',
++  );
++}
++
++beforeEach(() => {
++  clearNotice();
++  mocks.parseSave.mockImplementation((raw: unknown) => raw);
++  mocks.configureMapAutosave.mockClear();
++  mocks.restoreSession.mockClear();
++  mocks.parseSave.mockClear();
++});
++
++afterEach(() => {
++  clearNotice();
++  vi.unstubAllGlobals();
++});
++
++describe('DSH map load recovery', () => {
++  it('offers 恢复上一版 when a backup exists, restores it, loads the map and rearms autosave', async () => {
++    let restoreCalled = false;
++    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
++      const url = String(input);
++      if (url.includes('/api/page/map/restore')) {
++        restoreCalled = true;
++        return json(200, { ok: true, revision: 3 });
++      }
++      if (url.includes('/api/page/map')) {
++        const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
++        if (body.expectedRevision !== undefined) return json(404, { error: 'not_found' });
++        if (url.includes('session=s1')) {
++          return restoreCalled
++            ? json(200, { revision: 3, document: { templateId: 'restored' } })
++            : json(422, { error: 'corrupt', backupAvailable: true });
++        }
++      }
++      return json(404, { error: 'not_found' });
++    });
++    vi.stubGlobal('fetch', fetchMock);
++
++    await expect(loadWorkshopMap(creds)).rejects.toMatchObject({ status: 422, reason: 'corrupt' });
++    expect(noticeText()).toContain('损坏的原文件会被保留');
++    expect(noticeButtons()).toContain('恢复上一版');
++    expect(mocks.configureMapAutosave).not.toHaveBeenCalled();
++
++    const restoreButton = [...document.querySelectorAll('[data-petit-workshop-notice] button')]
++      .find((button) => button.textContent === '恢复上一版') as HTMLButtonElement;
++    restoreButton.click();
++
++    await vi.waitFor(() => expect(mocks.configureMapAutosave).toHaveBeenCalledWith({ revision: 3 }));
++    expect(noticeText()).toBeNull();
++    expect(mocks.restoreSession).toHaveBeenCalledTimes(1);
++    const restoreCall = fetchMock.mock.calls.find(([url]) => String(url).includes('/api/page/map/restore'));
++    expect(restoreCall).toBeDefined();
++    expect(restoreCall![1]?.method).toBe('POST');
++    expect(JSON.parse(String(restoreCall![1]?.body))).toMatchObject({ session: 's1', token: 't1' });
++  });
++
++  it('explains how to bring a backup in when the host has no usable backup', async () => {
++    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
++      const url = String(input);
++      if (url.includes('/api/page/map/restore')) return json(404, { error: 'no_backup' });
++      return json(422, { error: 'corrupt', backupAvailable: false });
++    });
++    vi.stubGlobal('fetch', fetchMock);
++
++    await expect(loadWorkshopMap(creds)).rejects.toBeInstanceOf(MapLoadError);
++    expect(noticeText()).toContain('未找到可用的上一版备份');
++    expect(noticeText()).toContain('petit_workshop/map.save.json');
++    expect(noticeButtons()).not.toContain('恢复上一版');
++    expect(mocks.configureMapAutosave).not.toHaveBeenCalled();
++
++    await expect(restoreWorkshopMapBackup(creds)).rejects.toMatchObject({ reason: 'no_backup' });
++    expect(noticeText()).toContain('未找到可用的上一版备份');
++  });
++
++  it('treats an unparsable stored document as corrupt and still allows restoring the backup', async () => {
++    let restored = false;
++    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
++      const url = String(input);
++      if (url.includes('/api/page/map/restore')) {
++        restored = true;
++        return json(200, { ok: true, revision: 2 });
++      }
++      return restored
++        ? json(200, { revision: 2, document: { templateId: 'ok' } })
++        : json(200, { revision: 2, document: { bad: true } });
++    });
++    mocks.parseSave.mockImplementation((raw: unknown) => {
++      if ((raw as { bad?: boolean }).bad) throw new Error('bad save');
++      return raw;
++    });
++    vi.stubGlobal('fetch', fetchMock);
++
++    await expect(loadWorkshopMap(creds)).rejects.toMatchObject({ status: 200, reason: 'corrupt' });
++    expect(noticeButtons()).toContain('恢复上一版');
++    expect(mocks.configureMapAutosave).not.toHaveBeenCalled();
++
++    await restoreWorkshopMapBackup(creds);
++    expect(mocks.configureMapAutosave).toHaveBeenCalledWith({ revision: 2 });
++    expect(restored).toBe(true);
 +  });
 +});
 diff --git a/src/__tests__/dsh/operator.test.ts b/src/__tests__/dsh/operator.test.ts
@@ -653,10 +820,10 @@ index 0000000..e7bca50
 +export function useAgentConnection(): never { throw new Error('This edition has no assistant connection.'); }
 diff --git a/src/dsh/bridge.ts b/src/dsh/bridge.ts
 new file mode 100644
-index 0000000..af964b4
+index 0000000..33366f1
 --- /dev/null
 +++ b/src/dsh/bridge.ts
-@@ -0,0 +1,364 @@
+@@ -0,0 +1,406 @@
 +/**
 + * The DSH workshop page bridge client. It connects the page to the host plugin's page channel
 + * (`/petit-workshop/api/page/*`), long-polls for `run_script` and `guide` calls, runs them through
@@ -822,6 +989,20 @@ index 0000000..af964b4
 +}
 +
 +let active: BridgeInstance | null = null;
++/** True only after a pagehide teardown, so a bfcache pageshow can reconnect. */
++let restoreOnShow = false;
++let pageshowBound = false;
++
++function bindPageShow(): void {
++  if (pageshowBound || typeof window === 'undefined') return;
++  pageshowBound = true;
++  window.addEventListener('pageshow', (event) => {
++    if (event.persisted && restoreOnShow && active === null) {
++      restoreOnShow = false;
++      startWorkshopBridge();
++    }
++  });
++}
 +
 +function finish(inst: BridgeInstance, reason: 'pagehide' | 'error' | null, disconnect: boolean): void {
 +  if (inst.tornDown) return;
@@ -849,6 +1030,7 @@ index 0000000..af964b4
 + *  best-effort disconnect), so a remount or StrictMode's second effect can start a fresh bridge. */
 +export function startWorkshopBridge(): () => void {
 +  if (active) return () => { finish(active!, 'pagehide', true); };
++  bindPageShow();
 +  logBoot();
 +  const creds = pageCredentials();
 +  if (!creds) {
@@ -862,9 +1044,17 @@ index 0000000..af964b4
 +    operator: null, abort: new AbortController(), retryTimer: null, pageHide: null,
 +  };
 +  active = inst;
-+  const cleanup = (): void => { finish(inst, 'pagehide', true); };
++  // `cleanup` may run after a bfcache pageshow replaced the instance, so it
++  // stops whichever bridge is currently active rather than this stale handle.
++  const cleanup = (): void => {
++    restoreOnShow = false;
++    if (active !== null) finish(active, 'pagehide', true);
++  };
 +
-+  const disconnectOnHide = (): void => { finish(inst, 'pagehide', true); };
++  const disconnectOnHide = (): void => {
++    restoreOnShow = true;
++    finish(inst, 'pagehide', true);
++  };
 +  inst.pageHide = disconnectOnHide;
 +  window.addEventListener('pagehide', disconnectOnHide, { once: true });
 +
@@ -888,7 +1078,7 @@ index 0000000..af964b4
 +        }
 +      }
 +      try { await loadWorkshopMap(creds); } catch { /* notice set; saving stays disabled */ }
-+      if (!inst.stopped) void poll();
++      if (!inst.stopped) void poll().catch(() => {});
 +      return;
 +    }
 +    const outcome: 'bad_token' | 'busy' | 'version_mismatch' | 'network' =
@@ -917,13 +1107,83 @@ index 0000000..af964b4
 +
 +  const poll = async (): Promise<void> => {
 +    while (!inst.stopped) {
-+      const res = await pageGet<PollBody>('/poll', creds, { wait: '10000' }, inst.abort.signal);
-+      if (inst.stopped) break;
-+      if (res.status !== 200 || !res.body) {
-+        workshopLog('workshop.bridge.poll', { outcome: 'error' });
-+        if (res.status === 401) {
-+          const error = res.body?.error;
-+          if (error === 'bad_token' || error === undefined) {
++      try {
++        const res = await pageGet<PollBody>('/poll', creds, { wait: '10000' }, inst.abort.signal);
++        if (inst.stopped) break;
++        if (res.status !== 200 || !res.body) {
++          workshopLog('workshop.bridge.poll', { outcome: 'error' });
++          if (res.status === 401) {
++            const error = res.body?.error;
++            if (error === 'bad_token' || error === undefined) {
++              postNeedEntry(creds.session);
++              workshopLog('workshop.bridge.need_entry', { sessionId: creds.session });
++            }
++            setNotice('工坊页面连接已失效，请关闭本页并从插件重新打开。');
++            finish(inst, 'error', false);
++            break;
++          }
++          await delay(1000);
++          continue;
++        }
++        const call = res.body.call ?? null;
++        if (!call) {
++          workshopLog('workshop.bridge.poll', { outcome: 'idle' });
++          await delay(120);
++          continue;
++        }
++        workshopLog('workshop.bridge.poll', { outcome: 'call', callId: call.id, kind: call.kind });
++        const began = performance.now();
++        let ok = true;
++        let result: string | undefined;
++        let error: string | undefined;
++        let scriptSettled: Promise<void> | null = null;
++        if (!inst.operator) {
++          const mounted = await mountWorkshopOperator();
++          if (inst.stopped) { mounted?.leave(); break; }
++          inst.operator = mounted;
++        }
++        if (!inst.operator) {
++          ok = false;
++          error = 'the workshop has no map to work on';
++        } else if (call.kind === 'run_script') {
++          if (typeof call.code !== 'string') { ok = false; error = 'run_script requires code'; }
++          else {
++            const done = await runScriptCall(inst.operator.host, call.code, inst.abort.signal);
++            ok = done.ok;
++            result = done.result;
++            error = done.error;
++            scriptSettled = done.settled;
++          }
++        } else if (call.kind === 'guide') {
++          if (!isGuideSection(call.section)) { ok = false; error = `unknown guide section: ${String(call.section)}`; }
++          else {
++            const text = await readGuide(inst.operator.host, call.section);
++            if (text === undefined) { ok = false; error = `unknown guide section: ${call.section}`; }
++            else { result = text; workshopLog('workshop.guide.section', { section: call.section, chars: text.length }); }
++          }
++        } else {
++          ok = false;
++          error = `unknown call kind: ${String((call as { kind?: unknown }).kind)}`;
++        }
++        if (inst.stopped) break;
++        const durationMs = Math.round(performance.now() - began);
++        const sent = await pagePost<{ ok?: boolean; error?: string }>('/result', creds, {
++          callId: call.id,
++          ok,
++          ...(result !== undefined ? { result } : {}),
++          ...(ok ? {} : { error: error ?? 'script failed' }),
++        });
++        workshopLog('workshop.call.complete', {
++          callId: call.id, kind: call.kind, ok, durationMs, resultLength: result?.length ?? 0,
++        });
++        if (sent.status === 404) {
++          workshopLog('workshop.bridge.result', { callId: call.id, status: 404, error: sent.body?.error ?? 'unknown_call' });
++        } else if (sent.status !== 200 && sent.status !== 401) {
++          workshopLog('workshop.bridge.result', { callId: call.id, status: sent.status, outcome: 'error' });
++        }
++        if (sent.status === 401) {
++          workshopLog('workshop.bridge.poll', { outcome: 'error' });
++          if (sent.body?.error === 'bad_token') {
 +            postNeedEntry(creds.session);
 +            workshopLog('workshop.bridge.need_entry', { sessionId: creds.session });
 +          }
@@ -931,88 +1191,37 @@ index 0000000..af964b4
 +          finish(inst, 'error', false);
 +          break;
 +        }
-+        await delay(1000);
-+        continue;
-+      }
-+      const call = res.body.call ?? null;
-+      if (!call) {
-+        workshopLog('workshop.bridge.poll', { outcome: 'idle' });
-+        await delay(120);
-+        continue;
-+      }
-+      workshopLog('workshop.bridge.poll', { outcome: 'call', callId: call.id, kind: call.kind });
-+      const began = performance.now();
-+      let ok = true;
-+      let result: string | undefined;
-+      let error: string | undefined;
-+      let scriptSettled: Promise<void> | null = null;
-+      if (!inst.operator) {
-+        const mounted = await mountWorkshopOperator();
-+        if (inst.stopped) { mounted?.leave(); break; }
-+        inst.operator = mounted;
-+      }
-+      if (!inst.operator) {
-+        ok = false;
-+        error = 'the workshop has no map to work on';
-+      } else if (call.kind === 'run_script') {
-+        if (typeof call.code !== 'string') { ok = false; error = 'run_script requires code'; }
-+        else {
-+          const done = await runScriptCall(inst.operator.host, call.code, inst.abort.signal);
-+          ok = done.ok;
-+          result = done.result;
-+          error = done.error;
-+          scriptSettled = done.settled;
-+        }
-+      } else if (call.kind === 'guide') {
-+        if (!isGuideSection(call.section)) { ok = false; error = `unknown guide section: ${String(call.section)}`; }
-+        else {
-+          const text = await readGuide(inst.operator.host, call.section);
-+          if (text === undefined) { ok = false; error = `unknown guide section: ${call.section}`; }
-+          else { result = text; workshopLog('workshop.guide.section', { section: call.section, chars: text.length }); }
-+        }
-+      } else {
-+        ok = false;
-+        error = `unknown call kind: ${String((call as { kind?: unknown }).kind)}`;
-+      }
-+      if (inst.stopped) break;
-+      const durationMs = Math.round(performance.now() - began);
-+      const sent = await pagePost<{ ok?: boolean; error?: string }>('/result', creds, {
-+        callId: call.id,
-+        ok,
-+        ...(result !== undefined ? { result } : {}),
-+        ...(ok ? {} : { error: error ?? 'script failed' }),
-+      });
-+      workshopLog('workshop.call.complete', {
-+        callId: call.id, kind: call.kind, ok, durationMs, resultLength: result?.length ?? 0,
-+      });
-+      if (sent.status === 404) {
-+        workshopLog('workshop.bridge.result', { callId: call.id, status: 404, error: sent.body?.error ?? 'unknown_call' });
-+      } else if (sent.status !== 200 && sent.status !== 401) {
-+        workshopLog('workshop.bridge.result', { callId: call.id, status: sent.status, outcome: 'error' });
-+      }
-+      if (sent.status === 401) {
++        // Never start another script while a timed-out host call is still settling.
++        if (scriptSettled) await scriptSettled;
++        if (inst.stopped) break;
++      } catch {
++        // A single failing call or host read must never leave the poll loop as
++        // an unhandled rejection; log the outcome and retry after a pause.
++        if (inst.stopped) break;
 +        workshopLog('workshop.bridge.poll', { outcome: 'error' });
-+        if (sent.body?.error === 'bad_token') {
-+          postNeedEntry(creds.session);
-+          workshopLog('workshop.bridge.need_entry', { sessionId: creds.session });
-+        }
-+        setNotice('工坊页面连接已失效，请关闭本页并从插件重新打开。');
-+        finish(inst, 'error', false);
-+        break;
++        await delay(1000);
 +      }
-+      // Never start another script while a timed-out host call is still settling.
-+      if (scriptSettled) await scriptSettled;
-+      if (inst.stopped) break;
 +    }
 +  };
 +
-+  void connect();
++  void connect().catch(() => {
++    if (!inst.stopped) {
++      setNotice('工坊页面连接失败，正在重试…');
++      if (inst.retryTimer === null) {
++        inst.retryTimer = setTimeout(() => {
++          inst.retryTimer = null;
++          if (!inst.stopped) void connect().catch(() => {});
++        }, 2000);
++      }
++    }
++  });
 +  return cleanup;
 +}
 +
 +/** Stops the active bridge fully: timers, listener, poll abort, operator seat and a best-effort
 + *  disconnect. A later `startWorkshopBridge` connects again. */
 +export function stopWorkshopBridge(): void {
++  restoreOnShow = false;
 +  if (active) finish(active, 'pagehide', true);
 +}
 +
@@ -1325,10 +1534,10 @@ index 0000000..ec5d4d5
 +}
 diff --git a/src/dsh/map-store.ts b/src/dsh/map-store.ts
 new file mode 100644
-index 0000000..24c89b6
+index 0000000..d4dfecd
 --- /dev/null
 +++ b/src/dsh/map-store.ts
-@@ -0,0 +1,57 @@
+@@ -0,0 +1,116 @@
 +/** Loading the bridge map into the editor: parse/migrate through the same SaveFile v3 code as a file
 + *  import, then restore it through the editor's own restore path (repair, arrival, camera, history). */
 +import { parseSave } from '../io/save/parse';
@@ -1336,8 +1545,8 @@ index 0000000..24c89b6
 +import { readParsedSaveCamera } from '../io/save/sections/camera';
 +import { restoreSession } from '../editor/opening/restore';
 +import { configureMapAutosave } from './map-autosave';
-+import { pageGet, type PageCredentials } from './page-client';
-+import { setNotice } from './notice';
++import { pageGet, pagePost, type PageCredentials } from './page-client';
++import { clearNotice, setNotice } from './notice';
 +import { workshopLog } from './log';
 +
 +export class MapLoadError extends Error {
@@ -1347,10 +1556,62 @@ index 0000000..24c89b6
 +  }
 +}
 +
++const CORRUPT_NOTICE_BACKUP =
++  '地图文件已损坏，损坏的原文件会被保留。发现上一版备份，可恢复上一版后继续编辑。';
++const CORRUPT_NOTICE_NO_BACKUP =
++  '地图文件已损坏，原文件已保留。未找到可用的上一版备份（map.prev.json）。请关闭本页并从插件重新打开工坊，或把备份文件复制为 DSH 数据目录 petit_workshop/map.save.json 后刷新页面重试；损坏文件不会被自动删除。';
++const CORRUPT_NOTICE_UNKNOWN =
++  '地图文件已损坏，原文件已保留。可尝试恢复上一版备份；若没有可用备份，请关闭本页后把备份文件复制为 DSH 数据目录 petit_workshop/map.save.json 再刷新页面重试，损坏文件不会被自动删除。';
++const RESTORE_FAILED_NOTICE =
++  '恢复上一版地图失败，损坏的原文件仍被保留。请重试，或关闭本页后从备份复制文件为 DSH 数据目录 petit_workshop/map.save.json 再刷新页面。';
++
++function showCorruptNotice(creds: PageCredentials, backup: 'yes' | 'no' | 'unknown'): void {
++  if (backup === 'no') {
++    setNotice(CORRUPT_NOTICE_NO_BACKUP, [{ label: '刷新页面', run: () => location.reload() }]);
++    return;
++  }
++  setNotice(backup === 'yes' ? CORRUPT_NOTICE_BACKUP : CORRUPT_NOTICE_UNKNOWN, [
++    { label: '恢复上一版', run: () => { void restoreWorkshopMapBackup(creds).catch(() => {}); } },
++    { label: '刷新页面', run: () => location.reload() },
++  ]);
++}
++
++/** Restores `map.prev.json` through the host's recovery entry. The host keeps the corrupt file as a
++ *  sibling `map.save.corrupt-*.json` copy. On success the restored map is loaded into the editor and
++ *  autosave is armed again; without a usable backup the page explains how to bring a backup in. */
++export async function restoreWorkshopMapBackup(creds: PageCredentials): Promise<void> {
++  const res = await pagePost<{ ok?: boolean; revision?: number; error?: string }>('/map/restore', creds, {});
++  if (res.status === 200) {
++    workshopLog('workshop.map.restore', {
++      outcome: 'ok',
++      revision: typeof res.body?.revision === 'number' ? res.body.revision : 0,
++    });
++    clearNotice();
++    await loadWorkshopMap(creds);
++    return;
++  }
++  const reason = res.status === 404 || res.body?.error === 'no_backup'
++    ? 'no_backup' : res.status === 401 ? 'unauthorized' : 'failed';
++  workshopLog('workshop.map.restore', { outcome: 'error', status: res.status, reason });
++  if (reason === 'no_backup') {
++    setNotice(CORRUPT_NOTICE_NO_BACKUP, [{ label: '刷新页面', run: () => location.reload() }]);
++  } else if (reason === 'unauthorized') {
++    setNotice('工坊页面连接已失效，请关闭本页并从插件重新打开。');
++  } else {
++    setNotice(RESTORE_FAILED_NOTICE, [
++      { label: '重试恢复', run: () => { void restoreWorkshopMapBackup(creds).catch(() => {}); } },
++      { label: '刷新页面', run: () => location.reload() },
++    ]);
++  }
++  throw new MapLoadError(res.status, reason);
++}
++
 +/** Loads the stored map (if any) and arms autosave at its revision. Throws MapLoadError on a failed
 + *  load; the caller shows the notice and keeps saving disabled so the stored map is never replaced. */
 +export async function loadWorkshopMap(creds: PageCredentials): Promise<void> {
-+  const res = await pageGet<{ revision?: number; document?: unknown; error?: string }>('/map', creds);
++  const res = await pageGet<{
++    revision?: number; document?: unknown; error?: string; backupAvailable?: boolean;
++  }>('/map', creds);
 +  if (res.status === 200 && res.body) {
 +    const revision = typeof res.body.revision === 'number' ? res.body.revision : 0;
 +    const document = res.body.document;
@@ -1374,12 +1635,19 @@ index 0000000..24c89b6
 +      configureMapAutosave({ revision });
 +    } catch {
 +      workshopLog('workshop.map.load', { outcome: 'error', revision, bytes });
-+      setNotice('地图加载失败，当前编辑不会保存。请刷新页面重试。');
++      showCorruptNotice(creds, 'unknown');
 +      throw new MapLoadError(res.status, 'corrupt');
 +    }
 +    return;
 +  }
 +  const reason = res.status === 422 ? 'corrupt' : res.status === 401 ? 'unauthorized' : res.status === 500 ? 'read_failed' : 'network';
++  if (res.status === 422) {
++    const backup = res.body?.backupAvailable === true ? 'yes'
++      : res.body?.backupAvailable === false ? 'no' : 'unknown';
++    workshopLog('workshop.map.load', { outcome: 'corrupt', revision: 0, bytes: 0, backupAvailable: backup === 'yes' });
++    showCorruptNotice(creds, backup);
++    throw new MapLoadError(res.status, reason);
++  }
 +  workshopLog('workshop.map.load', { outcome: 'error', revision: 0, bytes: 0 });
 +  setNotice(res.status === 401
 +    ? '工坊页面连接已失效，请关闭本页并从插件重新打开。'
@@ -1388,15 +1656,20 @@ index 0000000..24c89b6
 +}
 diff --git a/src/dsh/notice.ts b/src/dsh/notice.ts
 new file mode 100644
-index 0000000..68c32e9
+index 0000000..046851e
 --- /dev/null
 +++ b/src/dsh/notice.ts
-@@ -0,0 +1,50 @@
+@@ -0,0 +1,59 @@
 +/** A visible page notice for the workshop's connection, map load and map save states. The editor's own
 + *  toasts need the i18n tables and the editor root, which may not be mounted when the bridge starts. */
 +
 +let host: HTMLDivElement | null = null;
 +let message: string | null = null;
++
++export interface NoticeAction {
++  label: string;
++  run: () => void;
++}
 +
 +function element(): HTMLDivElement {
 +  if (host) return host;
@@ -1414,8 +1687,8 @@ index 0000000..68c32e9
 +  return box;
 +}
 +
-+/** Shows (or replaces) the workshop's page notice, with a refresh action. */
-+export function setNotice(text: string): void {
++/** Shows (or replaces) the workshop's page notice. Without explicit actions it offers a refresh. */
++export function setNotice(text: string, actions?: NoticeAction[]): void {
 +  message = text;
 +  if (typeof document === 'undefined' || !document.body) return;
 +  const box = element();
@@ -1423,15 +1696,19 @@ index 0000000..68c32e9
 +  const label = document.createElement('span');
 +  label.textContent = text;
 +  label.style.flex = '1 1 auto';
-+  const refresh = document.createElement('button');
-+  refresh.type = 'button';
-+  refresh.textContent = '刷新页面';
-+  Object.assign(refresh.style, {
-+    flex: '0 0 auto', padding: '4px 10px', borderRadius: '6px', border: '1px solid rgba(255,255,255,.35)',
-+    background: 'transparent', color: '#f9fafb', font: 'inherit', cursor: 'pointer',
-+  } as CSSStyleDeclaration);
-+  refresh.addEventListener('click', () => location.reload());
-+  box.append(label, refresh);
++  box.append(label);
++  const buttons: NoticeAction[] = actions ?? [{ label: '刷新页面', run: () => location.reload() }];
++  for (const action of buttons) {
++    const button = document.createElement('button');
++    button.type = 'button';
++    button.textContent = action.label;
++    Object.assign(button.style, {
++      flex: '0 0 auto', padding: '4px 10px', borderRadius: '6px', border: '1px solid rgba(255,255,255,.35)',
++      background: 'transparent', color: '#f9fafb', font: 'inherit', cursor: 'pointer',
++    } as CSSStyleDeclaration);
++    button.addEventListener('click', action.run);
++    box.append(button);
++  }
 +  box.style.display = 'flex';
 +}
 +

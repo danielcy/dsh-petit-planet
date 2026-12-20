@@ -220,7 +220,9 @@ function createWorkshopBridge({
       return request;
     }
     if (pending.focus) {
-      const request = { type: "focus", sessionId, url: pending.focus.url, token: pending.focus.token };
+      const request = { type: "focus", sessionId };
+      if (typeof pending.focus.url === "string") request.url = pending.focus.url;
+      if (typeof pending.focus.token === "string") request.token = pending.focus.token;
       delete pending.focus;
       pendingClient.delete(sessionId);
       return request;
@@ -651,7 +653,7 @@ function createWorkshopBridge({
       throw new BridgeError("occupied", MESSAGES.occupied);
     }
     if (lease && lease.sessionId === sessionId) {
-      enqueueClientRequest(sessionId, "focus", { url: pageUrl(sessionId, lease.token), token: lease.token });
+      enqueueClientRequest(sessionId, "focus", {});
       log2.info("bridge.ensure.focus.sent", { sessionId, pageConnected: true });
       log2.info("bridge.ensure.connected", { sessionId, waitMs: 0 });
       return;
@@ -802,14 +804,16 @@ function createWorkshopBridge({
 }
 
 // plugins/dsh-petit-workshop/src/host/map-store.js
+import { constants as fsConstants } from "node:fs";
 import { open, copyFile, mkdir, readFile, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
 var SAVE_FILE = "map.save.json";
 var PREV_FILE = "map.prev.json";
+var CORRUPT_PREFIX = "map.save.corrupt-";
 var tempCounter = 0;
 var WorkshopMapError = class extends Error {
   /**
-   * @param {'corrupt' | 'read_failed' | 'conflict' | 'too_large' | 'invalid' | 'write_failed'} code
+   * @param {'corrupt' | 'read_failed' | 'conflict' | 'too_large' | 'invalid' | 'write_failed' | 'no_backup'} code
    * @param {string} message
    * @param {{ currentRevision?: number }} [extra]
    */
@@ -830,14 +834,12 @@ function createWorkshopMapStore({ dir, maxBytes = MAX_MAP_BYTES, log: log2 = log
   const savePath = join(dir, SAVE_FILE);
   const prevPath = join(dir, PREV_FILE);
   let chain = Promise.resolve();
-  async function readMap() {
+  async function readEnvelope(path) {
     let raw;
     try {
-      raw = await readFile(savePath);
+      raw = await readFile(path);
     } catch (error) {
-      if (error?.code === "ENOENT") {
-        return { document: null, revision: 0, bytes: 0, missing: true };
-      }
+      if (error?.code === "ENOENT") return null;
       throw new WorkshopMapError("read_failed", "\u5730\u56FE\u6587\u4EF6\u8BFB\u53D6\u5931\u8D25");
     }
     let parsed;
@@ -849,7 +851,12 @@ function createWorkshopMapStore({ dir, maxBytes = MAX_MAP_BYTES, log: log2 = log
     if (!isPlainObject(parsed) || !Number.isInteger(parsed.revision) || parsed.revision < 0 || !isPlainObject(parsed.document)) {
       throw new WorkshopMapError("corrupt", "\u5730\u56FE\u6587\u4EF6\u7ED3\u6784\u65E0\u6548");
     }
-    return { document: parsed.document, revision: parsed.revision, bytes: raw.length };
+    return { document: parsed.document, revision: parsed.revision, bytes: raw.length, raw };
+  }
+  async function readMap() {
+    const current = await readEnvelope(savePath);
+    if (current === null) return { document: null, revision: 0, bytes: 0, missing: true };
+    return current;
   }
   function logLoad(fields) {
     if (fields.outcome === "corrupt") log2.warn("map.load", fields);
@@ -873,15 +880,21 @@ function createWorkshopMapStore({ dir, maxBytes = MAX_MAP_BYTES, log: log2 = log
   }
   function reject(reason, expectedRevision, currentRevision) {
     const write = reason === "write_failed" ? log2.error : log2.warn;
-    write("map.save.rejected", { reason, expectedRevision, currentRevision });
+    const safeExpected = expectedRevision === null || expectedRevision === void 0 || typeof expectedRevision === "number" || typeof expectedRevision === "string" || typeof expectedRevision === "boolean" ? expectedRevision : typeof expectedRevision;
+    write("map.save.rejected", { reason, expectedRevision: safeExpected, currentRevision });
     if (reason === "conflict") {
       return new WorkshopMapError("conflict", "\u5730\u56FE\u7248\u672C\u51B2\u7A81", { currentRevision: currentRevision ?? 0 });
     }
     if (reason === "too_large") return new WorkshopMapError("too_large", "\u5730\u56FE\u6587\u6863\u8D85\u8FC7\u5927\u5C0F\u4E0A\u9650");
     if (reason === "invalid") return new WorkshopMapError("invalid", "\u5730\u56FE\u6587\u6863\u5FC5\u987B\u662F JSON \u5BF9\u8C61");
+    if (reason === "invalid_revision") return new WorkshopMapError("invalid", "\u5730\u56FE\u4FEE\u8BA2\u53F7\u65E0\u6548");
+    if (reason === "no_backup") return new WorkshopMapError("no_backup", "\u6CA1\u6709\u53EF\u6062\u590D\u7684\u4E0A\u4E00\u7248\u5730\u56FE\u5907\u4EFD");
     return new WorkshopMapError("write_failed", "\u5730\u56FE\u4FDD\u5B58\u5931\u8D25");
   }
   async function save({ expectedRevision, document }) {
+    if (!Number.isInteger(expectedRevision) || expectedRevision < 0) {
+      throw reject("invalid_revision", expectedRevision, null);
+    }
     if (!isPlainObject(document)) {
       throw reject("invalid", expectedRevision, null);
     }
@@ -948,7 +961,77 @@ function createWorkshopMapStore({ dir, maxBytes = MAX_MAP_BYTES, log: log2 = log
     );
     return result;
   }
-  return { load, save, dir, savePath, prevPath, maxBytes };
+  async function backupAvailable() {
+    try {
+      return await readEnvelope(prevPath) !== null;
+    } catch {
+      return false;
+    }
+  }
+  async function restoreBackup() {
+    const run = async () => {
+      let backup;
+      try {
+        backup = await readEnvelope(prevPath);
+      } catch (error) {
+        if (error instanceof WorkshopMapError && error.code === "read_failed") {
+          throw error;
+        }
+        backup = null;
+      }
+      if (backup === null) {
+        log2.warn("map.restore.rejected", { reason: "no_backup" });
+        throw new WorkshopMapError("no_backup", "\u6CA1\u6709\u53EF\u6062\u590D\u7684\u4E0A\u4E00\u7248\u5730\u56FE\u5907\u4EFD");
+      }
+      let currentRaw = null;
+      try {
+        await readFile(savePath);
+        currentRaw = true;
+      } catch (error) {
+        if (error?.code !== "ENOENT") {
+          log2.error("map.restore.rejected", { reason: "read_failed" });
+          throw new WorkshopMapError("read_failed", "\u5730\u56FE\u6587\u4EF6\u8BFB\u53D6\u5931\u8D25");
+        }
+      }
+      let preserved = null;
+      let tempPath = null;
+      try {
+        await mkdir(dir, { recursive: true });
+        if (currentRaw !== null) {
+          const stamp = (/* @__PURE__ */ new Date()).toISOString().replace(/[:.]/g, "-");
+          const name2 = `${CORRUPT_PREFIX}${stamp}-${process.pid}-${tempCounter++}.json`;
+          await copyFile(savePath, join(dir, name2), fsConstants.COPYFILE_EXCL);
+          preserved = name2;
+        }
+        const revision = backup.revision;
+        const payload = JSON.stringify({ revision, document: backup.document });
+        tempPath = join(dir, `.map.restore.${process.pid}.${Date.now()}.${tempCounter++}.tmp`);
+        const handle = await open(tempPath, "wx", 384);
+        try {
+          await handle.writeFile(payload, "utf8");
+          await handle.sync();
+        } finally {
+          await handle.close();
+        }
+        await rename(tempPath, savePath);
+        log2.info("map.restore.accepted", { revision, preserved });
+        return { revision, preserved };
+      } catch (error) {
+        if (tempPath !== null) await rm(tempPath, { force: true }).catch(() => {
+        });
+        if (error instanceof WorkshopMapError) throw error;
+        log2.error("map.restore.rejected", { reason: "write_failed" });
+        throw new WorkshopMapError("write_failed", "\u5730\u56FE\u6062\u590D\u5931\u8D25");
+      }
+    };
+    const result = chain.then(run);
+    chain = result.then(
+      () => void 0,
+      () => void 0
+    );
+    return result;
+  }
+  return { load, save, restoreBackup, backupAvailable, dir, savePath, prevPath, maxBytes };
 }
 
 // plugins/dsh-petit-workshop/src/host/static-assets.js
@@ -1224,7 +1307,7 @@ function createWorkshopRoutes({ bridge, mapStore, assetsDir, log: log2 = log }) 
         if (method !== "GET") return sendJson(res, 405, { error: "method_not_allowed" });
         const session = sessionOf(url.searchParams.get("session"));
         if (!session) return sendJson(res, 400, { error: "missing_session" });
-        return pollWithAbort(
+        return await pollWithAbort(
           req,
           res,
           (signal) => bridge.clientPoll(session, url.searchParams.get("wait") ?? void 0, signal)
@@ -1241,7 +1324,7 @@ function createWorkshopRoutes({ bridge, mapStore, assetsDir, log: log2 = log }) 
       }
       if (sub === "/api/page/poll") {
         if (method !== "GET") return sendJson(res, 405, { error: "method_not_allowed" });
-        return pollWithAbort(
+        return await pollWithAbort(
           req,
           res,
           (signal) => bridge.pagePoll(
@@ -1270,6 +1353,26 @@ function createWorkshopRoutes({ bridge, mapStore, assetsDir, log: log2 = log }) 
         }
         return sendBridgeResult(res, bridge.pageDisconnect(parsed.value));
       }
+      if (sub === "/api/page/map/restore") {
+        if (method !== "POST") return sendJson(res, 405, { error: "method_not_allowed" });
+        const parsed = await readJson(req, MAX_JSON_BODY_BYTES);
+        if (!parsed.ok) {
+          if (parsed.aborted) return;
+          return sendJson(res, parsed.status, { error: parsed.error });
+        }
+        const auth = bridge.pageAuth(sessionOf(parsed.value.session), parsed.value.token);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        try {
+          const restored = await mapStore.restoreBackup();
+          return sendJson(res, 200, { ok: true, revision: restored.revision });
+        } catch (error) {
+          if (error instanceof WorkshopMapError) {
+            if (error.code === "no_backup") return sendJson(res, 404, { error: "no_backup" });
+            if (error.code === "read_failed") return sendJson(res, 500, { error: "read_failed" });
+          }
+          return sendJson(res, 500, { error: "restore_failed" });
+        }
+      }
       if (sub === "/api/page/map") {
         if (method !== "GET" && method !== "POST") {
           return sendJson(res, 405, { error: "method_not_allowed" });
@@ -1285,7 +1388,8 @@ function createWorkshopRoutes({ bridge, mapStore, assetsDir, log: log2 = log }) 
             return sendJson(res, 200, { revision, document });
           } catch (error) {
             if (error instanceof WorkshopMapError && error.code === "corrupt") {
-              return sendJson(res, 422, { error: "corrupt" });
+              const backupAvailable = await mapStore.backupAvailable();
+              return sendJson(res, 422, { error: "corrupt", backupAvailable });
             }
             return sendJson(res, 500, { error: "read_failed" });
           }

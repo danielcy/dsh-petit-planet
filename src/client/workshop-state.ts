@@ -14,13 +14,15 @@ import type { WorkshopOpenRequest, WorkshopPollResult, WorkshopPollState, Worksh
 
 export type WorkshopTab = 'archive' | 'codex' | 'guide' | 'online' | 'workshop'
 export type WorkshopTabSource = 'click' | 'keyboard' | 'auto'
-export type WorkshopStatusKind = 'loading' | 'ready' | 'plugin_missing' | 'occupied' | 'version_mismatch' | 'error'
+export type WorkshopStatusKind = 'loading' | 'ready' | 'plugin_missing' | 'occupied' | 'in_use' | 'version_mismatch' | 'error'
 export type WorkshopNoticeKey = 'busy' | 'idle'
 
 export const WORKSHOP_NOTICE_TEXT = '谷地助理正在工作，请不要关闭此页面，否则无法继续编辑'
 export const WORKSHOP_BUSY_TEXT = '正在操作…'
 export const WORKSHOP_PLUGIN_MISSING_TEXT = '工坊插件未启用或未安装，请安装并启用 dsh-petit-workshop'
 export const WORKSHOP_OCCUPIED_TEXT = '工坊正在另一个会话中使用，关闭另一个会话的工坊后可重试'
+export const WORKSHOP_SAME_SESSION_IN_USE_TEXT =
+  '工坊正在此会话的另一个页面或窗口中打开，请先关闭或刷新那个页面后再重试'
 export const WORKSHOP_VERSION_MISMATCH_TEXT = '请刷新页面或升级工坊插件'
 
 export interface WorkshopNoticeState {
@@ -136,10 +138,9 @@ export function setWorkshopPollState(next: WorkshopPollState): void {
 }
 
 function mergeActiveRequest(request: WorkshopOpenRequest): WorkshopOpenRequest {
-  const current = state.activeRequest
-  if (!request.url && current !== null && current.sessionId === request.sessionId && current.url) {
-    return { ...request, url: current.url, token: current.token ?? request.token }
-  }
+  // A focus request must stay URL-less: reusing an old token would make the
+  // pane navigate to a non-issued token, get 401 bad_token and replace the
+  // live lease. Reveal-only semantics are decided by the pane (live frame).
   return request
 }
 
@@ -197,7 +198,15 @@ export interface WorkshopPollerTimers {
 export interface WorkshopPollerOptions {
   getSessionId: () => string | undefined
   subscribeSession?: (listener: () => void) => () => void
+  /** Every known session id; enables concurrent per-session long polls. */
+  listSessions?: () => ReadonlyArray<string>
+  /** Notify when the set of sessions changes. */
+  subscribeSessions?: (listener: () => void) => () => void
+  /** Current main-view session (defaults to getSessionId). */
+  getCurrentSessionId?: () => string | undefined
   openTabIn?: (sessionId: string, kind: string) => void
+  /** Switch the main view so a background session's panel can mount. */
+  openSession?: (sessionId: string) => void
   poll?: (sessionId: string, waitMs: number, options: WorkshopRequestOptions) => Promise<WorkshopPollResult>
   waitMs?: number
   /** Base delay for the first retry; doubles on each consecutive failure. */
@@ -242,18 +251,54 @@ export function createWorkshopPoller(options: WorkshopPollerOptions): WorkshopPo
 
   let disposed = false
   let started = false
-  let activeController: AbortController | null = null
-  let timer: unknown = null
-  let hasTimer = false
   let unsubscribe: (() => void) | null = null
-  let lastErrorKey = ''
-  let failureCount = 0
+  let unsubscribeSessions: (() => void) | null = null
+  let hasDiscoveryTimer = false
+  let discoveryTimer: unknown = null
+  let activeSessionId: string | undefined
+  interface PollLoop {
+    sessionId: string
+    controller: AbortController | null
+    timer: unknown
+    hasTimer: boolean
+    failureCount: number
+    lastErrorKey: string
+    removed: boolean
+  }
+  const loops = new Map<string, PollLoop>()
 
-  function clearTimer(): void {
-    if (!hasTimer) return
-    hasTimer = false
-    const handle = timer
-    timer = null
+  function readCurrent(): string | undefined {
+    try {
+      const value =
+        typeof options.getCurrentSessionId === 'function'
+          ? options.getCurrentSessionId()
+          : options.getSessionId()
+      return typeof value === 'string' && value.length > 0 ? value : undefined
+    } catch {
+      return undefined
+    }
+  }
+
+  function readSessions(current: string | undefined): string[] {
+    const ids: string[] = []
+    if (typeof options.listSessions === 'function') {
+      try {
+        for (const id of options.listSessions()) {
+          if (typeof id === 'string' && id.length > 0) ids.push(id)
+        }
+      } catch {
+        // A throwing list simply behaves like "no known sessions".
+      }
+    }
+    if (current !== undefined && !ids.includes(current)) ids.push(current)
+    return [...new Set(ids)]
+  }
+
+  function clearLoopTimer(loop: PollLoop): void {
+    if (!loop.hasTimer) return
+    loop.hasTimer = false
+    const handle = loop.timer
+    loop.timer = null
     try {
       timers.clearTimeout(handle)
     } catch {
@@ -261,18 +306,52 @@ export function createWorkshopPoller(options: WorkshopPollerOptions): WorkshopPo
     }
   }
 
-  function schedule(ms: number): void {
-    if (disposed) return
-    clearTimer()
-    hasTimer = true
-    timer = timers.setTimeout(() => {
-      hasTimer = false
-      timer = null
-      void tick()
+  function scheduleLoop(loop: PollLoop, ms: number): void {
+    if (disposed || loop.removed) return
+    clearLoopTimer(loop)
+    loop.hasTimer = true
+    loop.timer = timers.setTimeout(() => {
+      loop.hasTimer = false
+      loop.timer = null
+      void tickLoop(loop)
     }, ms)
   }
 
-  function handleRequest(request: WorkshopOpenRequest): void {
+  function clearDiscoveryTimer(): void {
+    if (!hasDiscoveryTimer) return
+    hasDiscoveryTimer = false
+    const handle = discoveryTimer
+    discoveryTimer = null
+    try {
+      timers.clearTimeout(handle)
+    } catch {
+      // ignore timer cleanup failures
+    }
+  }
+
+  function scheduleDiscovery(): void {
+    if (disposed) return
+    clearDiscoveryTimer()
+    hasDiscoveryTimer = true
+    discoveryTimer = timers.setTimeout(() => {
+      hasDiscoveryTimer = false
+      discoveryTimer = null
+      sync()
+    }, noSessionMs)
+  }
+
+  function removeLoop(loop: PollLoop): void {
+    if (loop.removed) return
+    loop.removed = true
+    clearLoopTimer(loop)
+    if (loop.controller !== null) {
+      loop.controller.abort()
+      loop.controller = null
+    }
+    loops.delete(loop.sessionId)
+  }
+
+  function handleRequest(request: WorkshopOpenRequest, state?: WorkshopPollState): boolean {
     const kind = 'planet'
     let ok = false
     try {
@@ -288,61 +367,122 @@ export function createWorkshopPoller(options: WorkshopPollerOptions): WorkshopPo
       kind,
       ok,
     })
+    // A request can arrive for a background session while the user is viewing
+    // another one. Switch the main view so that session's sidebar panel mounts
+    // and can connect; the current session's flow is untouched.
+    const current = readCurrent() ?? activeSessionId
+    let switched = false
+    if (typeof options.openSession === 'function' && request.sessionId !== current) {
+      try {
+        options.openSession(request.sessionId)
+        switched = true
+      } catch {
+        switched = false
+      }
+      writeClientLog(switched ? 'info' : 'warn', 'workshop.autoopen.open_session', {
+        sessionId: request.sessionId,
+        ok: switched,
+      })
+      // Publish the target session's poll state before the request so its
+      // pane mounts already knowing whether the page is connected elsewhere.
+      if (switched && state) setWorkshopPollState(state)
+    }
     try {
       publish(request)
     } catch {
       // A publisher failure must not kill the poll loop.
     }
+    return switched
   }
 
-  async function tick(): Promise<void> {
-    if (disposed) return
-    const sessionId = options.getSessionId()
-    if (typeof sessionId !== 'string' || sessionId.length === 0) {
-      failureCount = 0
-      lastErrorKey = ''
-      if (state.sessionId !== null) setState({ sessionId: null })
-      schedule(noSessionMs)
-      return
-    }
-    if (state.sessionId !== sessionId) {
-      failureCount = 0
-      lastErrorKey = ''
-      setState({ sessionId })
-    }
-
+  async function tickLoop(loop: PollLoop): Promise<void> {
+    if (disposed || loop.removed) return
+    const sessionId = loop.sessionId
     const controller = new AbortController()
-    activeController = controller
+    loop.controller = controller
     let result: WorkshopPollResult
     try {
       result = await poll(sessionId, waitMs, { signal: controller.signal })
     } catch {
       result = { ok: false, kind: 'error', status: null, reason: 'network' }
     }
-    if (disposed || activeController !== controller) return
-    activeController = null
+    if (disposed || loop.removed || loop.controller !== controller) return
+    loop.controller = null
+
+    const current = readCurrent() ?? activeSessionId
+    // The shared poll state describes the session whose panel is on screen.
+    // Background sessions still poll and publish requests, but must not
+    // overwrite the current session's notice/occupied state.
+    const isCurrent = current === sessionId
 
     if (!result.ok) {
       const reason = result.reason
       const key = `${result.status}:${reason}`
-      if (key !== lastErrorKey) {
-        lastErrorKey = key
+      if (key !== loop.lastErrorKey) {
+        loop.lastErrorKey = key
         writeClientLog('warn', 'workshop.poll.error', { sessionId, status: result.status, reason })
       }
-      if (result.kind === 'plugin_missing') setState({ pollMissing: true, pollError: false })
-      else setState({ pollMissing: false, pollError: true })
-      const delay = Math.min(maxRetryMs, retryMs * 2 ** Math.min(failureCount, 30))
-      failureCount += 1
-      schedule(delay)
+      if (isCurrent) {
+        if (result.kind === 'plugin_missing') setState({ pollMissing: true, pollError: false })
+        else setState({ pollMissing: false, pollError: true })
+      }
+      const delay = Math.min(maxRetryMs, retryMs * 2 ** Math.min(loop.failureCount, 30))
+      loop.failureCount += 1
+      scheduleLoop(loop, delay)
       return
     }
 
-    failureCount = 0
-    lastErrorKey = ''
-    setState({ pollMissing: false, pollError: false, sessionId })
-    if (result.request !== null) handleRequest(result.request)
-    setWorkshopPollState(result.state)
-    schedule(0)
+    loop.failureCount = 0
+    loop.lastErrorKey = ''
+    if (isCurrent) {
+      setState({ pollMissing: false, pollError: false, sessionId })
+      if (result.request !== null) handleRequest(result.request)
+      setWorkshopPollState(result.state)
+    } else if (result.request !== null) {
+      // When a background request switches the main view, share that session's
+      // poll state before its pane can mount, so a focus without a live iframe
+      // is seen as "in use" rather than stealing the lease.
+      handleRequest(result.request, result.state)
+    }
+    scheduleLoop(loop, 0)
+  }
+
+  function sync(): void {
+    if (disposed) return
+    const current = readCurrent()
+    const ids = readSessions(current)
+    if (ids.length === 0) {
+      for (const loop of [...loops.values()]) removeLoop(loop)
+      clearDiscoveryTimer()
+      activeSessionId = undefined
+      if (state.sessionId !== null) setState({ sessionId: null })
+      scheduleDiscovery()
+      return
+    }
+    clearDiscoveryTimer()
+    const wanted = new Set(ids)
+    for (const loop of [...loops.values()]) {
+      if (!wanted.has(loop.sessionId)) removeLoop(loop)
+    }
+    const effective =
+      current ??
+      (state.sessionId !== null && ids.includes(state.sessionId) ? state.sessionId : ids[0])
+    activeSessionId = effective
+    if (effective !== undefined && state.sessionId !== effective) setState({ sessionId: effective })
+    for (const id of ids) {
+      if (loops.has(id)) continue
+      const loop: PollLoop = {
+        sessionId: id,
+        controller: null,
+        timer: null,
+        hasTimer: false,
+        failureCount: 0,
+        lastErrorKey: '',
+        removed: false,
+      }
+      loops.set(id, loop)
+      void tickLoop(loop)
+    }
   }
 
   return {
@@ -351,20 +491,19 @@ export function createWorkshopPoller(options: WorkshopPollerOptions): WorkshopPo
       started = true
       if (typeof options.subscribeSession === 'function') {
         try {
-          unsubscribe = options.subscribeSession(() => {
-            if (disposed) return
-            if (activeController !== null) {
-              activeController.abort()
-              activeController = null
-            }
-            clearTimer()
-            void tick()
-          })
+          unsubscribe = options.subscribeSession(sync)
         } catch {
           unsubscribe = null
         }
       }
-      void tick()
+      if (typeof options.subscribeSessions === 'function') {
+        try {
+          unsubscribeSessions = options.subscribeSessions(sync)
+        } catch {
+          unsubscribeSessions = null
+        }
+      }
+      sync()
     },
     stop() {
       disposed = true
@@ -377,11 +516,16 @@ export function createWorkshopPoller(options: WorkshopPollerOptions): WorkshopPo
         }
         unsubscribe = null
       }
-      if (activeController !== null) {
-        activeController.abort()
-        activeController = null
+      if (unsubscribeSessions !== null) {
+        try {
+          unsubscribeSessions()
+        } catch {
+          // ignore unsubscribe failures
+        }
+        unsubscribeSessions = null
       }
-      clearTimer()
+      for (const loop of [...loops.values()]) removeLoop(loop)
+      clearDiscoveryTimer()
     },
   }
 }

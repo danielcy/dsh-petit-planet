@@ -5,7 +5,7 @@
  *   - static page assets under / and /<path> (non-/api paths)
  *   - client channel: /api/client/entry, /api/client/poll
  *   - page channel:   /api/page/connect, /api/page/poll, /api/page/result,
- *                     /api/page/disconnect, /api/page/map
+ *                     /api/page/disconnect, /api/page/map, /api/page/map/restore
  *   - page script calls: /api/page/poll
  */
 
@@ -174,7 +174,7 @@ export function createWorkshopRoutes({ bridge, mapStore, assetsDir, log = hostLo
         if (method !== 'GET') return sendJson(res, 405, { error: 'method_not_allowed' })
         const session = sessionOf(url.searchParams.get('session'))
         if (!session) return sendJson(res, 400, { error: 'missing_session' })
-        return pollWithAbort(req, res, (signal) =>
+        return await pollWithAbort(req, res, (signal) =>
           bridge.clientPoll(session, url.searchParams.get('wait') ?? undefined, signal),
         )
       }
@@ -191,7 +191,7 @@ export function createWorkshopRoutes({ bridge, mapStore, assetsDir, log = hostLo
 
       if (sub === '/api/page/poll') {
         if (method !== 'GET') return sendJson(res, 405, { error: 'method_not_allowed' })
-        return pollWithAbort(req, res, (signal) =>
+        return await pollWithAbort(req, res, (signal) =>
           bridge.pagePoll(
             url.searchParams.get('session') ?? '',
             url.searchParams.get('token') ?? '',
@@ -221,6 +221,27 @@ export function createWorkshopRoutes({ bridge, mapStore, assetsDir, log = hostLo
         return sendBridgeResult(res, bridge.pageDisconnect(parsed.value))
       }
 
+      if (sub === '/api/page/map/restore') {
+        if (method !== 'POST') return sendJson(res, 405, { error: 'method_not_allowed' })
+        const parsed = await readJson(req, MAX_JSON_BODY_BYTES)
+        if (!parsed.ok) {
+          if (parsed.aborted) return
+          return sendJson(res, parsed.status, { error: parsed.error })
+        }
+        const auth = bridge.pageAuth(sessionOf(parsed.value.session), parsed.value.token)
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error })
+        try {
+          const restored = await mapStore.restoreBackup()
+          return sendJson(res, 200, { ok: true, revision: restored.revision })
+        } catch (error) {
+          if (error instanceof WorkshopMapError) {
+            if (error.code === 'no_backup') return sendJson(res, 404, { error: 'no_backup' })
+            if (error.code === 'read_failed') return sendJson(res, 500, { error: 'read_failed' })
+          }
+          return sendJson(res, 500, { error: 'restore_failed' })
+        }
+      }
+
       if (sub === '/api/page/map') {
         if (method !== 'GET' && method !== 'POST') {
           return sendJson(res, 405, { error: 'method_not_allowed' })
@@ -236,7 +257,8 @@ export function createWorkshopRoutes({ bridge, mapStore, assetsDir, log = hostLo
             return sendJson(res, 200, { revision, document })
           } catch (error) {
             if (error instanceof WorkshopMapError && error.code === 'corrupt') {
-              return sendJson(res, 422, { error: 'corrupt' })
+              const backupAvailable = await mapStore.backupAvailable()
+              return sendJson(res, 422, { error: 'corrupt', backupAvailable })
             }
             return sendJson(res, 500, { error: 'read_failed' })
           }

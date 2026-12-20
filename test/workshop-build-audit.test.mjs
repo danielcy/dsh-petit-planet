@@ -177,7 +177,7 @@ test('audit-page-assets exits 0 on the installed page and the reported figure ma
   const onDisk = walkFiles(ASSETS_DIR)
   const diskBytes = onDisk.reduce((total, file) => total + statSync(file).size, 0)
   assert.equal(onDisk.length, 361)
-  assert.equal(diskBytes, 83659364)
+  assert.equal(diskBytes, 83661772)
 
   const result = spawnSync(process.execPath, [AUDIT_SCRIPT, '--dir', ASSETS_DIR, '--json'], {
     cwd: ROOT,

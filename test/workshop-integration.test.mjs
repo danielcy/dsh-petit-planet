@@ -333,7 +333,23 @@ test('run_script end-to-end: client open -> page connect -> call -> result -> to
 })
 
 test('logs are off by default: a full flow emits zero console output', async (t) => {
-  configureLogMode('silent')
+  const savedEnv = {
+    PETIT_WORKSHOP_LOG: process.env.PETIT_WORKSHOP_LOG,
+    DSH_PETIT_WORKSHOP_LOG: process.env.DSH_PETIT_WORKSHOP_LOG,
+    NODE_ENV: process.env.NODE_ENV,
+  }
+  delete process.env.PETIT_WORKSHOP_LOG
+  delete process.env.DSH_PETIT_WORKSHOP_LOG
+  delete process.env.NODE_ENV
+  t.after(() => {
+    for (const [key, value] of Object.entries(savedEnv)) {
+      if (value === undefined) delete process.env[key]
+      else process.env[key] = value
+    }
+    configureLogMode(null)
+  })
+  // 不传 silent，让默认策略自己解析：没有任何开关时必须是关的。
+  assert.equal(configureLogMode(null), 'silent', 'logging resolves to off with no flags or NODE_ENV')
   const lines = captureHostConsole(t)
   const host = mountPlugin(t)
   const base = await startHost(t, host)
@@ -804,7 +820,7 @@ test('map store via page routes: load empty, save revisions, backup, conflict, i
   writeFileSync(savePath, '{not valid json', 'utf8')
   const corrupt = await mapGet('m1', page.token)
   assert.equal(corrupt.status, 422)
-  assert.deepEqual(corrupt.body, { error: 'corrupt' })
+  assert.deepEqual(corrupt.body, { error: 'corrupt', backupAvailable: true })
 
   const logs = hostLines(lines)
   assertSequence(logs, [
@@ -865,7 +881,7 @@ test('map limits: 32 MiB document and 33 MiB body are rejected with 413, and a c
     `/petit-workshop/api/page/map?session=lim&token=${encodeURIComponent(page.token)}`,
   )
   assert.equal(corrupt.status, 422)
-  assert.deepEqual(corrupt.body, { error: 'corrupt' })
+  assert.deepEqual(corrupt.body, { error: 'corrupt', backupAvailable: false })
   const saveOnCorrupt = await mapPost({
     session: 'lim',
     token: page.token,

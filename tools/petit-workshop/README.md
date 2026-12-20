@@ -79,17 +79,25 @@ The shared baseline `/tmp/petit-repo` is never modified. The work tree must be a
   model/catalog request. A `bad_token` reload posts `petit-workshop:need-entry` to the parent.
   Cleanup fully tears down the instance (poll abort, retry timer, `pagehide` listener, operator
   seat, best-effort disconnect) and clears the active slot, so a remount or React StrictMode's
-  start-cleanup-start connects again. `run_script` passes an abort signal into `host.call`, clears
-  its 25 s guard timer, and waits for a timed-out host call to settle before taking another call;
-  `/result` 404 `unknown_call` is logged explicitly.
+  start-cleanup-start connects again. A `persisted` `pageshow` after bfcache restores the bridge
+  and reconnects; poll-loop and per-call failures are caught and logged instead of becoming
+  unhandled rejections. `run_script` passes an abort signal into `host.call`, clears its 25 s guard
+  timer, and waits for a timed-out host call to settle before taking another call; `/result` 404
+  `unknown_call` is logged explicitly.
 - **Map storage** (`src/dsh/map-autosave.ts`, `map-store.ts`): all SaveFile load/save goes through
   `GET/POST /petit-workshop/api/page/map` with `expectedRevision`. Conflict/too-large/invalid
   responses show a visible notice with a refresh button, halt saving and keep the old map; 401/403
   show the invalid-connection notice and 500 shows a store-failure notice (both halt), while status
   0 stays a retryable network fault; there is no localStorage map fallback. A newer edit arriving
-  during a slow in-flight save is rescheduled from the newest state (never the stale snapshot). `readRestorableAutosave()` returns `null`. JSON import confirms
-  replacement (existing flow) and the resulting map change is saved as the next revision; JSON
-  export stays a local download.
+  during a slow in-flight save is rescheduled from the newest state (never the stale snapshot).
+  A corrupt map (`422 corrupt`, with `backupAvailable`) shows a notice that the original file is
+  preserved: when `map.prev.json` is usable the notice offers「恢复上一版」(`POST
+  /api/page/map/restore`, which keeps the corrupt file as `map.save.corrupt-*.json` before
+  restoring the backup and then re-arms autosave via a fresh load); without a backup the notice
+  explains how to place a backup as `petit_workshop/map.save.json` and refresh, and never deletes
+  the corrupt file. `readRestorableAutosave()` returns `null`. JSON import confirms replacement
+  (existing flow) and the resulting map change is saved as the next revision; JSON export stays a
+  local download.
 - **Logging** (`src/dsh/log.ts`): `[petit-workshop] event=<event> k=v` lines, off by default; enable
   with `localStorage['petit-workshop:log'] = '1'` or `globalThis.__PETIT_WORKSHOP_LOG__ = true`.
   Tokens, map documents and script source are never logged (lengths/ids only). The flag is read
@@ -100,14 +108,15 @@ The shared baseline `/tmp/petit-repo` is never modified. The work tree must be a
   bits, help/command folding, no assistant UI, stub isolation (no model catalog/adapter/live-link),
   operator seat + editing tool subset, `run_script` execution with a fake map and DSH provenance,
   guide resources/capabilities, map adapter through the bridge with expectedRevision/conflict/
-  oversize/no localStorage/401/500 halt and the slow-save lost-edit regression, bridge
-  start-cleanup-start/StrictMode remount/poll abort/timed-out `run_script`, and the DSH
-  edition-review policy.
+  oversize/no localStorage/401/500 halt and the slow-save lost-edit regression, corrupt-map
+  backup recovery (restore button, notice, autosave re-arm) with and without a backup, bridge
+  start-cleanup-start/StrictMode remount/poll abort/timed-out `run_script`/bfcache `pageshow`
+  reconnect, and the DSH edition-review policy.
 
 ## Pruning and sizes
 
 `build-page.mjs` removes `dist-dsh/moderation/` (nsfw weights + tesseract/OCR data), `asset-sizes.json`
-and any source maps. The installed page is **361 files / 79.8 MB** (83,659,364 bytes), down from
+and any source maps. The installed page is **361 files / 79.8 MB** (83,661,772 bytes), down from
 the upstream 160 MB baseline; the largest remaining files are the furniture/decoration/utility/greenery/
 outdoor model chunks and the 3D scene worker. Required languages, models, 3D and wasm stay.
 
@@ -131,5 +140,5 @@ features by name; those are not UI entries and are not flagged. Last run:
 Run in the patched `/tmp/petit-workshop-build` with Node 24.22.1:
 
 - `PETIT_WEB_HOST=dsh npx tsc -p tsconfig.json --noEmit` — passes.
-- `npx vitest run --project 'unit-*' src/__tests__/dsh src/__tests__/platform/build/dsh-edition.test.ts src/__tests__/platform/build/lite-hosts.test.ts src/__tests__/platform/build/web-hosts.test.ts src/__tests__/platform/storage/prefs.test.ts` — **7 files, 44 tests passed** (19 new DSH tests in 4 files: edition 6, operator 3, map-autosave 7, bridge 3; plus existing lite-hosts 9, web-hosts 3 and prefs 13).
+- `npx vitest run --project 'unit-*' src/__tests__/dsh src/__tests__/platform/build/dsh-edition.test.ts src/__tests__/platform/build/lite-hosts.test.ts src/__tests__/platform/build/web-hosts.test.ts src/__tests__/platform/storage/prefs.test.ts` — **8 files, 48 tests passed** (23 new DSH tests in 5 files: edition 6, operator 3, map-autosave 7, bridge 4, map-store 3; plus existing lite-hosts 9, web-hosts 3 and prefs 13).
 - Full `npx vitest run --project 'unit-*'` (run before the review fixes) — 692 files: 683 passed, 9 failed; 11383 tests: 11364 passed, 19 failed. The 8 non-DSH failing files reproduce the same locale/English-vs-Chinese and changelog failures on clean `v2.5.882`; the 9th (`prefs.test.ts`, caused by `dsh/log.ts` reaching `localStorage` directly) was fixed via `prefs.ts#workshopLogStored` and now passes.

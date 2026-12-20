@@ -46,6 +46,8 @@ function logIconEffect(action: 'mount' | 'dispose', workspaceServiceAvailable: b
 interface WorkshopSessionSource {
   getSessionId: () => string | undefined
   subscribe: (listener: () => void) => () => void
+  listSessions?: () => string[]
+  subscribeSessions?: (listener: () => void) => () => void
 }
 
 const noSubscription = (): (() => void) => () => {}
@@ -59,6 +61,64 @@ function readableSessionId(snapshot: unknown): string | undefined {
   return undefined
 }
 
+function readableSessionIds(snapshot: unknown): string[] {
+  const ids: string[] = []
+  if (snapshot !== null && typeof snapshot === 'object') {
+    const byId = (snapshot as { byId?: unknown }).byId
+    if (byId !== null && typeof byId === 'object' && !Array.isArray(byId)) {
+      for (const key of Object.keys(byId as Record<string, unknown>)) {
+        if (key.length > 0) ids.push(key)
+      }
+    }
+    const list = (snapshot as { ids?: unknown }).ids
+    if (Array.isArray(list)) {
+      for (const item of list) if (typeof item === 'string' && item.length > 0) ids.push(item)
+    }
+  }
+  if (Array.isArray(snapshot)) {
+    for (const item of snapshot) {
+      if (typeof item === 'string' && item.length > 0) ids.push(item)
+      else if (item !== null && typeof item === 'object') {
+        const id = (item as { id?: unknown }).id
+        if (typeof id === 'string' && id.length > 0) ids.push(id)
+      }
+    }
+  }
+  return [...new Set(ids)]
+}
+
+/**
+ * All sessions known to the host's session list. Missing services or a
+ * throwing snapshot simply yield no list; the poller then polls only the
+ * current session (single-session fallback).
+ */
+function resolveSessionListSource(ctx: ClientContext): Pick<WorkshopSessionSource, 'listSessions' | 'subscribeSessions'> | undefined {
+  try {
+    const services = [safeGet(ctx, 'sessions'), (ctx as unknown as { sessions?: unknown }).sessions]
+    for (const service of services) {
+      const list = (service as { list?: unknown } | undefined)?.list
+      if (list === null || typeof list !== 'object') continue
+      const snapshot = list as {
+        getSnapshot?: () => unknown
+        subscribe?: (listener: () => void) => () => void
+      }
+      if (typeof snapshot.getSnapshot !== 'function') continue
+      const read = snapshot.getSnapshot
+      const subscribeSessions =
+        typeof snapshot.subscribe === 'function'
+          ? (listener: () => void) => snapshot.subscribe!(listener)
+          : noSubscription
+      return {
+        listSessions: () => readableSessionIds(read.call(snapshot)),
+        subscribeSessions,
+      }
+    }
+  } catch {
+    // Optional service: absence degrades to single-session polling.
+  }
+  return undefined
+}
+
 /**
  * Resolve the active main-view session id for the workshop poller. DSH exposes
  * the authoritative current session on `uiSession.adapter.current`; when that
@@ -67,6 +127,11 @@ function readableSessionId(snapshot: unknown): string | undefined {
  * "no active session yet" — the poller waits and retries.
  */
 function resolveWorkshopSessionSource(ctx: ClientContext): WorkshopSessionSource {
+  const listSource = resolveSessionListSource(ctx)
+  const withList = (
+    getSessionId: () => string | undefined,
+    subscribe: (listener: () => void) => () => void,
+  ): WorkshopSessionSource => ({ getSessionId, subscribe, ...(listSource ?? {}) })
   try {
     const service =
       typeof ctx.get === 'function' ? (ctx.get('uiSession' as never) as unknown) : undefined
@@ -82,7 +147,7 @@ function resolveWorkshopSessionSource(ctx: ClientContext): WorkshopSessionSource
           typeof snapshot.subscribe === 'function'
             ? (listener: () => void) => snapshot.subscribe!(listener)
             : noSubscription
-        return { getSessionId: () => readableSessionId(read.call(snapshot)), subscribe }
+        return withList(() => readableSessionId(read.call(snapshot)), subscribe)
       }
     }
   } catch {
@@ -102,7 +167,7 @@ function resolveWorkshopSessionSource(ctx: ClientContext): WorkshopSessionSource
           typeof snapshot.subscribe === 'function'
             ? (listener: () => void) => snapshot.subscribe!(listener)
             : noSubscription
-        return { getSessionId: () => readableSessionId(read.call(snapshot)), subscribe }
+        return withList(() => readableSessionId(read.call(snapshot)), subscribe)
       }
     }
   } catch {
@@ -140,13 +205,13 @@ function resolveWorkshopSessionSource(ctx: ClientContext): WorkshopSessionSource
         typeof snapshot.subscribe === 'function'
           ? (listener: () => void) => snapshot.subscribe!(listener)
           : noSubscription
-      return { getSessionId, subscribe }
+      return withList(getSessionId, subscribe)
     }
   } catch {
     // No session source: the poller waits without crashing.
   }
 
-  return { getSessionId: () => undefined, subscribe: noSubscription }
+  return withList(() => undefined, noSubscription)
 }
 
 function safeGet(ctx: ClientContext, name: string): unknown {
@@ -256,11 +321,29 @@ export function apply(ctx: ClientContext): void {
   // own. It only publishes requests / notices; the panel and pane react.
   ctx.effect(() => {
     const source = resolveWorkshopSessionSource(ctx)
+    // `openTabIn` is exposed by DSH's SidebarRightController but is not part of
+    // the `ISidebarRight` typing, so read it through a narrow local type.
+    const sidebar = ctx.sidebarRight as unknown as {
+      openTabIn?: (sessionId: string, kind: string) => void
+      openTab?: (kind: string) => void
+    }
+    const workspace = (safeGet(ctx, 'uiWorkspace') ??
+      (ctx as unknown as { uiWorkspace?: unknown }).uiWorkspace) as
+      | { openSession?: (sessionId: string) => void }
+      | undefined
     const poller = createWorkshopPoller({
       getSessionId: source.getSessionId,
       subscribeSession: source.subscribe,
-      openTabIn: (sessionId, kind) =>
-        ctx.sidebarRight.openTabIn(sessionId, kind as never),
+      listSessions: source.listSessions,
+      subscribeSessions: source.subscribeSessions,
+      openTabIn:
+        typeof sidebar.openTabIn === 'function'
+          ? (sessionId, kind) => sidebar.openTabIn!(sessionId, kind)
+          : undefined,
+      openSession:
+        workspace && typeof workspace.openSession === 'function'
+          ? (sessionId) => workspace.openSession!(sessionId)
+          : undefined,
     })
     poller.start()
     let disposed = false

@@ -5,6 +5,7 @@
  * The host validates only the outer JSON object shape and size.
  */
 
+import { constants as fsConstants } from 'node:fs'
 import { open, copyFile, mkdir, readFile, rename, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 
@@ -13,12 +14,13 @@ import { log as hostLog } from './log.js'
 
 const SAVE_FILE = 'map.save.json'
 const PREV_FILE = 'map.prev.json'
+const CORRUPT_PREFIX = 'map.save.corrupt-'
 
 let tempCounter = 0
 
 export class WorkshopMapError extends Error {
   /**
-   * @param {'corrupt' | 'read_failed' | 'conflict' | 'too_large' | 'invalid' | 'write_failed'} code
+   * @param {'corrupt' | 'read_failed' | 'conflict' | 'too_large' | 'invalid' | 'write_failed' | 'no_backup'} code
    * @param {string} message
    * @param {{ currentRevision?: number }} [extra]
    */
@@ -46,18 +48,13 @@ export function createWorkshopMapStore({ dir, maxBytes = MAX_MAP_BYTES, log = ho
   const prevPath = join(dir, PREV_FILE)
   let chain = Promise.resolve()
 
-  /**
-   * Read the current file without emitting a map.load event.
-   * @returns {Promise<{ document: any, revision: number, bytes: number, missing?: boolean }>}
-   */
-  async function readMap() {
+  /** @param {string} path */
+  async function readEnvelope(path) {
     let raw
     try {
-      raw = await readFile(savePath)
+      raw = await readFile(path)
     } catch (error) {
-      if (error?.code === 'ENOENT') {
-        return { document: null, revision: 0, bytes: 0, missing: true }
-      }
+      if (error?.code === 'ENOENT') return null
       throw new WorkshopMapError('read_failed', '地图文件读取失败')
     }
     let parsed
@@ -74,7 +71,17 @@ export function createWorkshopMapStore({ dir, maxBytes = MAX_MAP_BYTES, log = ho
     ) {
       throw new WorkshopMapError('corrupt', '地图文件结构无效')
     }
-    return { document: parsed.document, revision: parsed.revision, bytes: raw.length }
+    return { document: parsed.document, revision: parsed.revision, bytes: raw.length, raw }
+  }
+
+  /**
+   * Read the current file without emitting a map.load event.
+   * @returns {Promise<{ document: any, revision: number, bytes: number, missing?: boolean }>}
+   */
+  async function readMap() {
+    const current = await readEnvelope(savePath)
+    if (current === null) return { document: null, revision: 0, bytes: 0, missing: true }
+    return current
   }
 
   /** @param {Record<string, any>} fields */
@@ -108,12 +115,22 @@ export function createWorkshopMapStore({ dir, maxBytes = MAX_MAP_BYTES, log = ho
   /** @param {string} reason @param {unknown} expectedRevision @param {number | null} currentRevision */
   function reject(reason, expectedRevision, currentRevision) {
     const write = reason === 'write_failed' ? log.error : log.warn
-    write('map.save.rejected', { reason, expectedRevision, currentRevision })
+    const safeExpected =
+      expectedRevision === null ||
+      expectedRevision === undefined ||
+      typeof expectedRevision === 'number' ||
+      typeof expectedRevision === 'string' ||
+      typeof expectedRevision === 'boolean'
+        ? expectedRevision
+        : typeof expectedRevision
+    write('map.save.rejected', { reason, expectedRevision: safeExpected, currentRevision })
     if (reason === 'conflict') {
       return new WorkshopMapError('conflict', '地图版本冲突', { currentRevision: currentRevision ?? 0 })
     }
     if (reason === 'too_large') return new WorkshopMapError('too_large', '地图文档超过大小上限')
     if (reason === 'invalid') return new WorkshopMapError('invalid', '地图文档必须是 JSON 对象')
+    if (reason === 'invalid_revision') return new WorkshopMapError('invalid', '地图修订号无效')
+    if (reason === 'no_backup') return new WorkshopMapError('no_backup', '没有可恢复的上一版地图备份')
     return new WorkshopMapError('write_failed', '地图保存失败')
   }
 
@@ -123,6 +140,9 @@ export function createWorkshopMapStore({ dir, maxBytes = MAX_MAP_BYTES, log = ho
    * @returns {Promise<{ revision: number, prevRevision: number, bytes: number, backupWritten: boolean }>}
    */
   async function save({ expectedRevision, document }) {
+    if (!Number.isInteger(expectedRevision) || expectedRevision < 0) {
+      throw reject('invalid_revision', expectedRevision, null)
+    }
     if (!isPlainObject(document)) {
       throw reject('invalid', expectedRevision, null)
     }
@@ -193,5 +213,91 @@ export function createWorkshopMapStore({ dir, maxBytes = MAX_MAP_BYTES, log = ho
     return result
   }
 
-  return { load, save, dir, savePath, prevPath, maxBytes }
+  /** True when `map.prev.json` exists and is a valid save envelope. */
+  async function backupAvailable() {
+    try {
+      return (await readEnvelope(prevPath)) !== null
+    } catch {
+      return false
+    }
+  }
+
+  /**
+   * Restore the previous map version after the current file was found corrupt.
+   * The corrupt file is never overwritten in place: it is first copied to a
+   * timestamped `map.save.corrupt-*.json` sibling, then the backup envelope is
+   * written atomically as the new current map. Revision and backup semantics
+   * stay intact: the restored revision is the backup's own revision, and the
+   * next save moves it to `map.prev.json` as usual.
+   * @returns {Promise<{ revision: number, preserved: string | null }>}
+   */
+  async function restoreBackup() {
+    const run = async () => {
+      let backup
+      try {
+        backup = await readEnvelope(prevPath)
+      } catch (error) {
+        if (error instanceof WorkshopMapError && error.code === 'read_failed') {
+          throw error
+        }
+        backup = null
+      }
+      if (backup === null) {
+        log.warn('map.restore.rejected', { reason: 'no_backup' })
+        throw new WorkshopMapError('no_backup', '没有可恢复的上一版地图备份')
+      }
+
+      let currentRaw = null
+      try {
+        await readFile(savePath)
+        currentRaw = true
+      } catch (error) {
+        if (error?.code !== 'ENOENT') {
+          log.error('map.restore.rejected', { reason: 'read_failed' })
+          throw new WorkshopMapError('read_failed', '地图文件读取失败')
+        }
+      }
+
+      let preserved = null
+      let tempPath = null
+      try {
+        await mkdir(dir, { recursive: true })
+        if (currentRaw !== null) {
+          const stamp = new Date().toISOString().replace(/[:.]/g, '-')
+          const name = `${CORRUPT_PREFIX}${stamp}-${process.pid}-${tempCounter++}.json`
+          // COPYFILE_EXCL guarantees an existing preserved copy is never
+          // overwritten by a later restore.
+          await copyFile(savePath, join(dir, name), fsConstants.COPYFILE_EXCL)
+          preserved = name
+        }
+        const revision = backup.revision
+        const payload = JSON.stringify({ revision, document: backup.document })
+        tempPath = join(dir, `.map.restore.${process.pid}.${Date.now()}.${tempCounter++}.tmp`)
+        const handle = await open(tempPath, 'wx', 0o600)
+        try {
+          await handle.writeFile(payload, 'utf8')
+          await handle.sync()
+        } finally {
+          await handle.close()
+        }
+        await rename(tempPath, savePath)
+        log.info('map.restore.accepted', { revision, preserved })
+        return { revision, preserved }
+      } catch (error) {
+        if (tempPath !== null) await rm(tempPath, { force: true }).catch(() => {})
+        if (error instanceof WorkshopMapError) throw error
+        log.error('map.restore.rejected', { reason: 'write_failed' })
+        throw new WorkshopMapError('write_failed', '地图恢复失败')
+      }
+    }
+
+    const result = chain.then(run)
+    chain = result.then(
+      () => undefined,
+      () => undefined,
+    )
+    return result
+  }
+
+  return { load, save, restoreBackup, backupAvailable, dir, savePath, prevPath, maxBytes }
 }

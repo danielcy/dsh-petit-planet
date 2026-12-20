@@ -16,11 +16,11 @@
 <profile>/plugins/dsh-petit-planet/
 ```
 
-仓库根目录的 `package.json` 负责聚合两个插件（由集成任务维护）。安装后重启 DSH，或重新加载插件即可。
+仓库根目录的 `package.json` 提供 `build:workshop` 与 `test:workshop` 聚合脚本，但它不是 npm workspace，也不把 `plugins/` 打进根包；两个插件需分别安装到 profile。安装后重启 DSH，或重新加载插件即可。
 
 ## 页面资源
 
-页面资源**不随本仓库提交**，由页面构建任务产出到：
+页面资源**随本仓库提交**在以下目录，由页面构建任务（`tools/petit-workshop/build-page.mjs` 与 `plugins/dsh-petit-workshop/build.mjs`）生成和更新：
 
 ```text
 plugins/dsh-petit-workshop/assets/page/
@@ -51,8 +51,9 @@ plugins/dsh-petit-workshop/assets/page/
 | POST | `/api/page/disconnect` | 页面断开并释放租约 |
 | GET | `/api/page/map?session=&token=` | 读取工坊地图 |
 | POST | `/api/page/map` | 保存工坊地图（`expectedRevision` 乐观锁） |
+| POST | `/api/page/map/restore` | 保留损坏文件后恢复 `map.prev.json` 上一版（无备份 `404 no_backup`） |
 
-租约 30 秒无心跳自动释放；同一会话重连会替换旧页面并使旧令牌失效；其他会话占用时返回 `409 busy`，不会抢占。
+租约 30 秒无心跳自动释放；同一会话重连会替换旧页面并使旧令牌失效；其他会话占用时返回 `409 busy`，不会抢占。同一会话已有活跃租约时，发给客户端的 `focus` 请求不携带 URL 或令牌；没有 live 页面的窗口只显示占用提示，不会抢租约。
 
 ## 地图存储
 
@@ -63,7 +64,7 @@ $DSH_HOME/petit_workshop/map.save.json
 $DSH_HOME/petit_workshop/map.prev.json
 ```
 
-未设置 `DSH_HOME` 时回退到 `~/.dsh/petit_workshop/`。保存使用同目录临时文件 + 原子重命名，并保留上一版备份；最大 32 MiB，仅接受外层为 JSON 对象的地图文档。文件损坏时读取返回 `422 corrupt` 且不修改文件；保存遇到损坏/不可读文件返回 `500 write_failed`，不会覆盖原文件。
+未设置 `DSH_HOME` 时回退到 `~/.dsh/petit_workshop/`。保存使用同目录临时文件 + 原子重命名，并保留上一版备份；最大 32 MiB，仅接受外层为 JSON 对象的地图文档。文件损坏时读取返回 `422 corrupt` 且不修改文件，响应附带 `backupAvailable`；页面提示损坏原文件会被保留，并在有备份时提供「恢复上一版」，恢复前把损坏文件复制为 `map.save.corrupt-*.json`、再用 `map.prev.json` 恢复并可继续自动保存；无备份时提示手工导入路径，不会删除损坏文件。保存遇到损坏/不可读文件返回 `500 write_failed`，不会覆盖原文件。
 
 ## 日志
 

@@ -5,8 +5,8 @@
 当前锁定：
 
 - 上游 tag `v2.5.882`，commit `b334d02681a93476af30f55582883b2c6470b141`
-- 补丁 `tools/petit-workshop/patches/dsh-edition.patch`（65 个文件：21 个修改、44 个新增）
-- 页面 `361` 个文件 / `83,659,364` 字节（约 79.8 MB）
+- 补丁 `tools/petit-workshop/patches/dsh-edition.patch`（66 个文件：21 个修改、45 个新增）
+- 页面 `361` 个文件 / `83,661,772` 字节（约 79.8 MB）
 - 页面版本 `PAGE_VERSION=0.1.0`，协议 `1`；宿主插件版本 `0.1.0`
 
 ## 何时需要同步
@@ -48,7 +48,7 @@ npx vitest run --project 'unit-*' \
   src/__tests__/platform/storage/prefs.test.ts
 ```
 
-当前基线是 7 个文件、44 个测试通过（其中 DSH 新增 19 个）。同步期间**不需要**在常规流程里运行上游完整 Vitest 套件；只有怀疑补丁影响上游核心行为时才额外运行 `npx vitest run --project 'unit-*'`，并与干净 tag 的失败集合对比，记录差异。
+当前基线是 8 个文件、48 个测试通过（其中 DSH 新增 23 个）。同步期间**不需要**在常规流程里运行上游完整 Vitest 套件；只有怀疑补丁影响上游核心行为时才额外运行 `npx vitest run --project 'unit-*'`，并与干净 tag 的失败集合对比，记录差异。
 
 ### 页面侧日志点门禁（合并同步分支前必须运行）
 

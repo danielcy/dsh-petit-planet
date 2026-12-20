@@ -90,6 +90,7 @@ const NOTICE = '谷地助理正在工作，请不要关闭此页面，否则无�
 const BUSY = '正在操作…'
 const PLUGIN_MISSING = '工坊插件未启用或未安装，请安装并启用 dsh-petit-workshop'
 const OCCUPIED = '工坊正在另一个会话中使用，关闭另一个会话的工坊后可重试'
+const SAME_SESSION_IN_USE = '工坊正在此会话的另一个页面或窗口中打开，请先关闭或刷新那个页面后再重试'
 const VERSION_MISMATCH = '请刷新页面或升级工坊插件'
 const IDLE = { pageConnected: true, busy: false, occupiedByOther: false }
 
@@ -517,6 +518,53 @@ test('focus request without URL keeps the ready iframe and does not fetch a new 
     assert.equal(events(log.lines, 'workshop.iframe.mount').length, mountsBefore, 'focus does not re-key the iframe')
     const received = events(log.lines, 'workshop.autoopen.received')
     assert.ok(received.some((line) => /sessionId=sess-1 requestType=focus panelMounted=true/.test(line)))
+  } finally {
+    await unmountPanel()
+    fetchStub.restore()
+    log.restore()
+  }
+})
+
+test('focus without a live frame shows the same-session occupied state and recovers without stealing the lease', async () => {
+  resetWorkshopState()
+  const log = captureLog()
+  const fetchStub = installFetch((count) => entryOk(`tok-${count}`))
+  try {
+    // 另一个窗口/页面仍持有该会话的租约，本页只剩一条不带 URL 的 focus。
+    await act(async () => {
+      setWorkshopPollState({ ...IDLE })
+    })
+    publishWorkshopRequest({ type: 'focus', sessionId: 'sess-1' })
+    await renderPanel({ sessionId: 'sess-1' })
+    await flush()
+
+    let pane = workshopPane()
+    assert.ok(pane, 'pending focus selects the workshop pane')
+    assert.ok(pane.textContent.includes(SAME_SESSION_IN_USE))
+    assert.equal(iframe(), null)
+    assert.equal(fetchStub.calls.entry.length, 0, 'focus must not issue a new entry token')
+    assert.ok(events(log.lines, 'workshop.state').some((line) => /kind=in_use/.test(line)))
+
+    // 另一个页面仍在时，重试也不能去抢租约。
+    const retry = buttonByText(pane, '重试')
+    assert.ok(retry)
+    await act(async () => {
+      retry.click()
+    })
+    await flush()
+    assert.equal(fetchStub.calls.entry.length, 0)
+    assert.ok(workshopPane().textContent.includes(SAME_SESSION_IN_USE))
+
+    // 另一个页面关闭后 host 释放租约，轮询的 pageConnected 变 false，本页恢复取 entry。
+    await act(async () => {
+      setWorkshopPollState({ pageConnected: false, busy: false, occupiedByOther: false })
+    })
+    await flush()
+    assert.equal(fetchStub.calls.entry.length, 1)
+    assert.ok(iframe())
+    assert.equal(iframe().getAttribute('src'), '/petit-workshop/?session=sess-1&token=tok-1')
+    pane = workshopPane()
+    assert.ok(!pane.textContent.includes(SAME_SESSION_IN_USE))
   } finally {
     await unmountPanel()
     fetchStub.restore()

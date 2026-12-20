@@ -274,3 +274,85 @@ test('保存后目录中不残留临时文件', async (t) => {
   const entries = (await readdir(dir)).sort()
   assert.deepEqual(entries, ['map.prev.json', 'map.save.json'])
 })
+
+test('损坏时可用备份恢复上一版：保留损坏原文件、恢复后可加载并继续保存', async (t) => {
+  const dir = await createTempDir(t)
+  const collector = createCollector()
+  const store = createWorkshopMapStore({ dir, log: collector.log })
+
+  await store.save({ expectedRevision: 0, document: { v: 1 } })
+  await store.save({ expectedRevision: 1, document: { v: 2 } })
+  const broken = '{ broken map'
+  await writeFile(join(dir, 'map.save.json'), broken, 'utf8')
+
+  await assert.rejects(store.load(), (error) => error instanceof WorkshopMapError && error.code === 'corrupt')
+  assert.equal(await store.backupAvailable(), true)
+
+  const restored = await store.restoreBackup()
+  assert.equal(restored.revision, 1)
+  assert.ok(restored.preserved && restored.preserved.startsWith('map.save.corrupt-'))
+  assert.equal(await readFile(join(dir, restored.preserved), 'utf8'), broken)
+  const current = JSON.parse(await readFile(join(dir, 'map.save.json'), 'utf8'))
+  assert.deepEqual(current, { revision: 1, document: { v: 1 } })
+  assert.deepEqual(await store.load(), { document: { v: 1 }, revision: 1 })
+
+  const accepted = eventsNamed(collector, 'map.restore.accepted').at(-1)
+  assert.equal(accepted.fields.revision, 1)
+  assert.equal(accepted.fields.preserved, restored.preserved)
+
+  // 恢复后的地图继续保存：修订号递增，备份语义保持。
+  const saved = await store.save({ expectedRevision: 1, document: { v: 3 } })
+  assert.equal(saved.revision, 2)
+  assert.equal(saved.backupWritten, true)
+  const prev = JSON.parse(await readFile(join(dir, 'map.prev.json'), 'utf8'))
+  assert.deepEqual(prev, { revision: 1, document: { v: 1 } })
+  assert.deepEqual(await store.load(), { document: { v: 3 }, revision: 2 })
+  // 损坏原文件的副本始终保留。
+  assert.equal(await readFile(join(dir, restored.preserved), 'utf8'), broken)
+})
+
+test('没有可用备份时恢复返回 no_backup 且损坏文件原样保留', async (t) => {
+  const dir = await createTempDir(t)
+  const collector = createCollector()
+  const store = createWorkshopMapStore({ dir, log: collector.log })
+  const broken = '{ not json'
+  await writeFile(join(dir, 'map.save.json'), broken, 'utf8')
+
+  assert.equal(await store.backupAvailable(), false)
+  await assert.rejects(
+    store.restoreBackup(),
+    (error) => error instanceof WorkshopMapError && error.code === 'no_backup',
+  )
+  assert.equal(await readFile(join(dir, 'map.save.json'), 'utf8'), broken)
+  assert.deepEqual(await readdir(dir), ['map.save.json'])
+  assert.equal(eventsNamed(collector, 'map.restore.rejected').at(-1).fields.reason, 'no_backup')
+
+  // 备份本身损坏同样视为不可用，不会覆盖损坏的当前文件。
+  await writeFile(join(dir, 'map.prev.json'), '{ also broken', 'utf8')
+  assert.equal(await store.backupAvailable(), false)
+  await assert.rejects(
+    store.restoreBackup(),
+    (error) => error instanceof WorkshopMapError && error.code === 'no_backup',
+  )
+  assert.equal(await readFile(join(dir, 'map.save.json'), 'utf8'), broken)
+})
+
+test('非法 expectedRevision（非整数、负数、字符串、null、对象）返回 invalid 而非 conflict', async (t) => {
+  const dir = await createTempDir(t)
+  const collector = createCollector()
+  const store = createWorkshopMapStore({ dir, log: collector.log })
+  await store.save({ expectedRevision: 0, document: { v: 1 } })
+
+  for (const expectedRevision of [null, '1', -1, 1.5, {}, undefined]) {
+    await assert.rejects(
+      store.save({ expectedRevision, document: { v: 2 } }),
+      (error) => error instanceof WorkshopMapError && error.code === 'invalid',
+    )
+  }
+  const rejected = eventsNamed(collector, 'map.save.rejected')
+  assert.equal(rejected.length, 6)
+  assert.ok(rejected.every((item) => item.fields.reason === 'invalid_revision'))
+  assert.deepEqual(await store.load(), { document: { v: 1 }, revision: 1 })
+  const raw = JSON.parse(await readFile(join(dir, 'map.save.json'), 'utf8'))
+  assert.deepEqual(raw, { revision: 1, document: { v: 1 } })
+})

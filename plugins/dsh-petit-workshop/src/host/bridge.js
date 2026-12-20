@@ -79,7 +79,7 @@ export function createWorkshopBridge({
   const clientWaiters = new Map()
   /** @type {Map<string, Set<any>>} sessionId -> first-connect waiters */
   const connectWaiters = new Map()
-  /** @type {Map<string, { open?: { url: string, token: string }, focus?: { url: string, token: string } }>} */
+  /** @type {Map<string, { open?: { url: string, token: string }, focus?: { url?: string, token?: string } }>} */
   const pendingClient = new Map()
 
   const pageUrl = (sessionId, token) =>
@@ -146,7 +146,13 @@ export function createWorkshopBridge({
       return request
     }
     if (pending.focus) {
-      const request = { type: 'focus', sessionId, url: pending.focus.url, token: pending.focus.token }
+      // A focus request only reveals an already-connected page. It must never
+      // carry a lease token/URL: that token's record is `active`, not `issued`,
+      // so a pane loading it would get 401 `bad_token` and re-entry would
+      // replace the live lease (and kill the in-flight call).
+      const request = { type: 'focus', sessionId }
+      if (typeof pending.focus.url === 'string') request.url = pending.focus.url
+      if (typeof pending.focus.token === 'string') request.token = pending.focus.token
       delete pending.focus
       pendingClient.delete(sessionId)
       return request
@@ -665,7 +671,7 @@ export function createWorkshopBridge({
       throw new BridgeError('occupied', MESSAGES.occupied)
     }
     if (lease && lease.sessionId === sessionId) {
-      enqueueClientRequest(sessionId, 'focus', { url: pageUrl(sessionId, lease.token), token: lease.token })
+      enqueueClientRequest(sessionId, 'focus', {})
       log.info('bridge.ensure.focus.sent', { sessionId, pageConnected: true })
       log.info('bridge.ensure.connected', { sessionId, waitMs: 0 })
       return
