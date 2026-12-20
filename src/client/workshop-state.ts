@@ -161,6 +161,22 @@ export function publishWorkshopRequest(request: WorkshopOpenRequest): void {
   setState({ tab: 'workshop', activeRequest, pendingRequest: null })
 }
 
+/**
+ * Publish a request for a session that is not (yet) on screen. The currently
+ * mounted panel belongs to another session and its cleanup clears
+ * `activeRequest`, so a background request must stay pending until the target
+ * session's panel mounts and consumes it.
+ */
+export function publishPendingWorkshopRequest(request: WorkshopOpenRequest): void {
+  const panelMounted = panelCount > 0
+  writeClientLog('info', 'workshop.autoopen.received', {
+    sessionId: request.sessionId,
+    requestType: request.type,
+    panelMounted,
+  })
+  setState({ pendingRequest: request })
+}
+
 /** Consume an auto-open request saved while the panel was unmounted. */
 export function consumePendingWorkshopRequest(): WorkshopOpenRequest | null {
   const pending = state.pendingRequest
@@ -209,6 +225,26 @@ export interface WorkshopPollerOptions {
   openSession?: (sessionId: string) => void
   poll?: (sessionId: string, waitMs: number, options: WorkshopRequestOptions) => Promise<WorkshopPollResult>
   waitMs?: number
+  /**
+   * Wait used for background sessions. Must stay short (default 0): the host
+   * answers immediately, so a background session never holds a browser
+   * connection open. Only the current session owns a long poll.
+   */
+  backgroundWaitMs?: number
+  /** Spacing between background short polls while rotating (default 50ms). */
+  backgroundIntervalMs?: number
+  /** Delay between tab-open attempts while the sidebar adopts (default 100ms). */
+  tabOpenRetryMs?: number
+  /** Give up retrying a background tab open after this long (default 2000ms). */
+  tabOpenTimeoutMs?: number
+  /**
+   * Tabs known for a session. DSH's SidebarRightController exposes this as
+   * `tabsIn(sessionId)`; before the session's sidebar store is adopted it
+   * returns an empty list, which is how the poller knows to keep retrying.
+   */
+  tabsIn?: (sessionId: string) => ReadonlyArray<{ kind?: string } | string> | undefined
+  /** Currently mounted sidebar session, when the host exposes it. */
+  getMountedSessionId?: () => string | undefined
   /** Base delay for the first retry; doubles on each consecutive failure. */
   retryMs?: number
   /** Upper bound for the exponential retry delay (default 30000ms). */
@@ -236,13 +272,28 @@ const defaultTimers: WorkshopPollerTimers = {
 }
 
 /**
- * Create the client-level long-poll loop. All side effects (session source,
- * transport, timers, sidebar opener, publisher) are injectable so tests never
- * touch the network or real timers.
+ * Create the client-level poller.
+ *
+ * Only the current session owns a long poll (`waitMs`). Every other known
+ * session is visited by a single background scheduler that uses short polls
+ * (`backgroundWaitMs`, default 0) with a small delay between visits and a
+ * round-robin cursor. This keeps at most two HTTP requests in flight no matter
+ * how many sessions exist, while still discovering a background session's
+ * request within a few hundred milliseconds.
+ *
+ * A background open request first switches the main view (`openSession`), then
+ * publishes the request and poll state as pending, and finally opens the
+ * sidebar tab once that session's sidebar store has been adopted. DSH's
+ * `openTabIn` is a no-op before adoption, so the poller retries with a bounded
+ * timer and stops as soon as `tabsIn` reports the tab.
  */
 export function createWorkshopPoller(options: WorkshopPollerOptions): WorkshopPoller {
   const timers = options.timers ?? defaultTimers
   const waitMs = options.waitMs ?? WORKSHOP_WAIT_MS
+  const backgroundWaitMs = Math.max(0, options.backgroundWaitMs ?? 0)
+  const backgroundIntervalMs = Math.max(0, options.backgroundIntervalMs ?? 50)
+  const tabOpenRetryMs = Math.max(1, options.tabOpenRetryMs ?? 100)
+  const tabOpenTimeoutMs = Math.max(tabOpenRetryMs, options.tabOpenTimeoutMs ?? 2000)
   const retryMs = Math.max(1, options.retryMs ?? 1000)
   const maxRetryMs = Math.max(retryMs, options.maxRetryMs ?? 30000)
   const noSessionMs = options.noSessionMs ?? 1000
@@ -256,16 +307,45 @@ export function createWorkshopPoller(options: WorkshopPollerOptions): WorkshopPo
   let hasDiscoveryTimer = false
   let discoveryTimer: unknown = null
   let activeSessionId: string | undefined
-  interface PollLoop {
+
+  interface CurrentPoll {
     sessionId: string
     controller: AbortController | null
     timer: unknown
     hasTimer: boolean
+    inFlight: boolean
     failureCount: number
     lastErrorKey: string
-    removed: boolean
   }
-  const loops = new Map<string, PollLoop>()
+  let currentPoll: CurrentPoll | null = null
+
+  interface BackgroundState {
+    timer: unknown
+    hasTimer: boolean
+    inFlight: { sessionId: string; controller: AbortController } | null
+    cursor: string | null
+    failureCount: number
+    lastErrorKey: string
+  }
+  const background: BackgroundState = {
+    timer: null,
+    hasTimer: false,
+    inFlight: null,
+    cursor: null,
+    failureCount: 0,
+    lastErrorKey: '',
+  }
+
+  interface PendingTabOpen {
+    sessionId: string
+    kind: string
+    attempts: number
+    maxAttempts: number
+    timer: unknown
+    hasTimer: boolean
+    openedAfterMount: boolean
+  }
+  const pendingTabs = new Map<string, PendingTabOpen>()
 
   function readCurrent(): string | undefined {
     try {
@@ -294,27 +374,43 @@ export function createWorkshopPoller(options: WorkshopPollerOptions): WorkshopPo
     return [...new Set(ids)]
   }
 
-  function clearLoopTimer(loop: PollLoop): void {
-    if (!loop.hasTimer) return
-    loop.hasTimer = false
-    const handle = loop.timer
-    loop.timer = null
+  function effectiveCurrent(): string | undefined {
+    return readCurrent() ?? activeSessionId
+  }
+
+  function readMountedSession(): string | undefined {
+    if (typeof options.getMountedSessionId !== 'function') return undefined
+    try {
+      const value = options.getMountedSessionId()
+      return typeof value === 'string' && value.length > 0 ? value : undefined
+    } catch {
+      return undefined
+    }
+  }
+
+  /**
+   * Whether the tab is already open in the session's adopted store.
+   * `undefined` means the host exposes no way to observe it.
+   */
+  function tabIsOpen(sessionId: string, kind: string): boolean | undefined {
+    if (typeof options.tabsIn !== 'function') return undefined
+    let tabs: ReadonlyArray<{ kind?: string } | string> | undefined
+    try {
+      tabs = options.tabsIn(sessionId)
+    } catch {
+      return undefined
+    }
+    if (!Array.isArray(tabs)) return false
+    return tabs.some((entry) => (typeof entry === 'string' ? entry === kind : entry?.kind === kind))
+  }
+
+  function clearTimer(handle: unknown, has: boolean): void {
+    if (!has) return
     try {
       timers.clearTimeout(handle)
     } catch {
       // ignore timer cleanup failures
     }
-  }
-
-  function scheduleLoop(loop: PollLoop, ms: number): void {
-    if (disposed || loop.removed) return
-    clearLoopTimer(loop)
-    loop.hasTimer = true
-    loop.timer = timers.setTimeout(() => {
-      loop.hasTimer = false
-      loop.timer = null
-      void tickLoop(loop)
-    }, ms)
   }
 
   function clearDiscoveryTimer(): void {
@@ -322,11 +418,7 @@ export function createWorkshopPoller(options: WorkshopPollerOptions): WorkshopPo
     hasDiscoveryTimer = false
     const handle = discoveryTimer
     discoveryTimer = null
-    try {
-      timers.clearTimeout(handle)
-    } catch {
-      // ignore timer cleanup failures
-    }
+    clearTimer(handle, true)
   }
 
   function scheduleDiscovery(): void {
@@ -340,39 +432,268 @@ export function createWorkshopPoller(options: WorkshopPollerOptions): WorkshopPo
     }, noSessionMs)
   }
 
-  function removeLoop(loop: PollLoop): void {
-    if (loop.removed) return
-    loop.removed = true
-    clearLoopTimer(loop)
-    if (loop.controller !== null) {
-      loop.controller.abort()
-      loop.controller = null
-    }
-    loops.delete(loop.sessionId)
+  function clearCurrentTimer(cp: CurrentPoll): void {
+    if (!cp.hasTimer) return
+    cp.hasTimer = false
+    const handle = cp.timer
+    cp.timer = null
+    clearTimer(handle, true)
   }
 
-  function handleRequest(request: WorkshopOpenRequest, state?: WorkshopPollState): boolean {
-    const kind = 'planet'
-    let ok = false
-    try {
-      if (typeof options.openTabIn === 'function') {
-        options.openTabIn(request.sessionId, kind)
-        ok = true
+  function scheduleCurrent(cp: CurrentPoll, ms: number): void {
+    if (disposed || currentPoll !== cp) return
+    if (cp.inFlight) return
+    clearCurrentTimer(cp)
+    cp.hasTimer = true
+    cp.timer = timers.setTimeout(() => {
+      cp.hasTimer = false
+      cp.timer = null
+      void tickCurrent(cp)
+    }, ms)
+  }
+
+  function stopCurrent(abort: boolean): void {
+    const cp = currentPoll
+    if (cp === null) return
+    currentPoll = null
+    clearCurrentTimer(cp)
+    if (abort && cp.controller !== null) {
+      cp.controller.abort()
+      cp.controller = null
+    }
+  }
+
+  function ensureCurrent(sessionId: string): void {
+    if (currentPoll !== null && currentPoll.sessionId === sessionId) return
+    stopCurrent(true)
+    const cp: CurrentPoll = {
+      sessionId,
+      controller: null,
+      timer: null,
+      hasTimer: false,
+      inFlight: false,
+      failureCount: 0,
+      lastErrorKey: '',
+    }
+    currentPoll = cp
+    void tickCurrent(cp)
+  }
+
+  function clearBackgroundTimer(): void {
+    if (!background.hasTimer) return
+    background.hasTimer = false
+    const handle = background.timer
+    background.timer = null
+    clearTimer(handle, true)
+  }
+
+  function scheduleBackground(ms: number): void {
+    if (disposed) return
+    // A background request is already in flight; its completion schedules the
+    // next visit. Scheduling now would create a timer that fires while busy and
+    // silently stops the rotation.
+    if (background.inFlight !== null) return
+    clearBackgroundTimer()
+    background.hasTimer = true
+    background.timer = timers.setTimeout(() => {
+      background.hasTimer = false
+      background.timer = null
+      void tickBackground()
+    }, ms)
+  }
+
+  function backgroundSessionIds(): string[] {
+    const current = effectiveCurrent()
+    return readSessions(current).filter((id) => id !== current)
+  }
+
+  function stopBackground(abort: boolean): void {
+    clearBackgroundTimer()
+    if (abort && background.inFlight !== null) {
+      const controller = background.inFlight.controller
+      background.inFlight = null
+      controller.abort()
+    }
+  }
+
+  function clearPendingTab(entry: PendingTabOpen): void {
+    if (!entry.hasTimer) return
+    entry.hasTimer = false
+    const handle = entry.timer
+    entry.timer = null
+    clearTimer(handle, true)
+  }
+
+  function removePendingTab(sessionId: string): void {
+    const entry = pendingTabs.get(sessionId)
+    if (entry === undefined) return
+    clearPendingTab(entry)
+    pendingTabs.delete(sessionId)
+  }
+
+  function finishTabOpen(
+    entry: PendingTabOpen,
+    ok: boolean,
+    extra: Record<string, unknown> = {},
+  ): void {
+    clearPendingTab(entry)
+    if (pendingTabs.get(entry.sessionId) === entry) pendingTabs.delete(entry.sessionId)
+    writeClientLog(ok ? 'info' : 'warn', 'workshop.autoopen.open_tab', {
+      sessionId: entry.sessionId,
+      kind: entry.kind,
+      ok,
+      ...extra,
+    })
+  }
+
+  function scheduleTabOpen(sessionId: string, kind: string): void {
+    removePendingTab(sessionId)
+    const entry: PendingTabOpen = {
+      sessionId,
+      kind,
+      attempts: 0,
+      maxAttempts: Math.max(1, Math.ceil(tabOpenTimeoutMs / tabOpenRetryMs)),
+      timer: null,
+      hasTimer: false,
+      openedAfterMount: false,
+    }
+    pendingTabs.set(sessionId, entry)
+
+    const attempt = (): void => {
+      if (disposed || pendingTabs.get(sessionId) !== entry) return
+      if (entry.attempts >= entry.maxAttempts) {
+        finishTabOpen(entry, false, { reason: 'timeout' })
+        return
       }
-    } catch {
-      ok = false
+      entry.attempts += 1
+      const already = tabIsOpen(sessionId, kind)
+      if (already === true) {
+        finishTabOpen(entry, true, { existing: true })
+        return
+      }
+      const mounted = readMountedSession()
+      if (
+        already === undefined &&
+        mounted !== undefined &&
+        mounted !== sessionId
+      ) {
+        // The session's sidebar is not mounted yet. Calling openTabIn now is a
+        // no-op; wait for the mount instead of burning attempts.
+        entry.hasTimer = true
+        entry.timer = timers.setTimeout(() => {
+          entry.hasTimer = false
+          entry.timer = null
+          attempt()
+        }, tabOpenRetryMs)
+        return
+      }
+      if (
+        already === undefined &&
+        mounted === sessionId &&
+        entry.openedAfterMount
+      ) {
+        // Gave the adopted store one more timer turn to expose the tab.
+        finishTabOpen(entry, true)
+        return
+      }
+      if (typeof options.openTabIn !== 'function') {
+        finishTabOpen(entry, false, { reason: 'no_open_tab' })
+        return
+      }
+      try {
+        options.openTabIn(sessionId, kind)
+      } catch {
+        finishTabOpen(entry, false, { reason: 'threw' })
+        return
+      }
+      if (already === undefined && mounted === sessionId) entry.openedAfterMount = true
+      const opened = tabIsOpen(sessionId, kind)
+      if (opened === true) {
+        finishTabOpen(entry, true)
+        return
+      }
+      if (opened === undefined && already === undefined && mounted === undefined) {
+        // No read API at all: one bounded retry window, because openTabIn is
+        // idempotent (it focuses an existing tab) but may no-op before adoption.
+        if (entry.attempts < entry.maxAttempts) {
+          entry.hasTimer = true
+          entry.timer = timers.setTimeout(() => {
+            entry.hasTimer = false
+            entry.timer = null
+            attempt()
+          }, tabOpenRetryMs)
+          return
+        }
+        finishTabOpen(entry, true)
+        return
+      }
+      if (opened === undefined && mounted === sessionId) {
+        // Mounted, but the host has no tab inventory to verify against. One
+        // more turn catches a store adopted just after the mount signal.
+        if (entry.attempts < entry.maxAttempts) {
+          entry.hasTimer = true
+          entry.timer = timers.setTimeout(() => {
+            entry.hasTimer = false
+            entry.timer = null
+            attempt()
+          }, tabOpenRetryMs)
+          return
+        }
+        finishTabOpen(entry, true)
+        return
+      }
+      if (entry.attempts >= entry.maxAttempts) {
+        finishTabOpen(entry, false, { reason: 'timeout' })
+        return
+      }
+      entry.hasTimer = true
+      entry.timer = timers.setTimeout(() => {
+        entry.hasTimer = false
+        entry.timer = null
+        attempt()
+      }, tabOpenRetryMs)
+    }
+    attempt()
+  }
+
+  function openCurrentTab(sessionId: string, kind: string): void {
+    removePendingTab(sessionId)
+    let ok = false
+    if (typeof options.openTabIn === 'function') {
+      try {
+        options.openTabIn(sessionId, kind)
+        ok = true
+      } catch {
+        ok = false
+      }
     }
     writeClientLog(ok ? 'info' : 'warn', 'workshop.autoopen.open_tab', {
-      sessionId: request.sessionId,
+      sessionId,
       kind,
       ok,
     })
-    // A request can arrive for a background session while the user is viewing
-    // another one. Switch the main view so that session's sidebar panel mounts
-    // and can connect; the current session's flow is untouched.
-    const current = readCurrent() ?? activeSessionId
+  }
+
+  function handleRequest(request: WorkshopOpenRequest, pollState?: WorkshopPollState): boolean {
+    const kind = 'planet'
+    const current = effectiveCurrent()
+    if (request.sessionId === current) {
+      // The current session's store is already adopted: keep the original
+      // immediate flow.
+      openCurrentTab(request.sessionId, kind)
+      try {
+        publish(request)
+      } catch {
+        // A publisher failure must not kill the poll loop.
+      }
+      return false
+    }
+
+    // Background request: switch first so the target session's sidebar store
+    // gets adopted, publish its poll state and listen for the tab, then open
+    // the tab once adoption is observable.
     let switched = false
-    if (typeof options.openSession === 'function' && request.sessionId !== current) {
+    if (typeof options.openSession === 'function') {
       try {
         options.openSession(request.sessionId)
         switched = true
@@ -383,68 +704,125 @@ export function createWorkshopPoller(options: WorkshopPollerOptions): WorkshopPo
         sessionId: request.sessionId,
         ok: switched,
       })
+    }
+    if (switched && pollState) {
       // Publish the target session's poll state before the request so its
       // pane mounts already knowing whether the page is connected elsewhere.
-      if (switched && state) setWorkshopPollState(state)
+      setWorkshopPollState(pollState)
     }
     try {
-      publish(request)
+      // Never publish a background request into the currently mounted panel:
+      // its unmount clears activeRequest and would lose the request.
+      publishPendingWorkshopRequest(request)
     } catch {
       // A publisher failure must not kill the poll loop.
+    }
+    if (switched) {
+      scheduleTabOpen(request.sessionId, kind)
+    } else {
+      // Safe degrade: no session switch (missing or throwing openSession)
+      // means the target sidebar cannot be adopted. Keep the request pending
+      // for a later manual switch; never open a tab in the current session.
+      writeClientLog('warn', 'workshop.autoopen.open_tab', {
+        sessionId: request.sessionId,
+        kind,
+        ok: false,
+        reason: 'not_switched',
+      })
     }
     return switched
   }
 
-  async function tickLoop(loop: PollLoop): Promise<void> {
-    if (disposed || loop.removed) return
-    const sessionId = loop.sessionId
+  async function tickCurrent(cp: CurrentPoll): Promise<void> {
+    if (disposed || currentPoll !== cp || cp.inFlight) return
+    const sessionId = cp.sessionId
     const controller = new AbortController()
-    loop.controller = controller
+    cp.controller = controller
+    cp.inFlight = true
     let result: WorkshopPollResult
     try {
       result = await poll(sessionId, waitMs, { signal: controller.signal })
     } catch {
       result = { ok: false, kind: 'error', status: null, reason: 'network' }
     }
-    if (disposed || loop.removed || loop.controller !== controller) return
-    loop.controller = null
-
-    const current = readCurrent() ?? activeSessionId
-    // The shared poll state describes the session whose panel is on screen.
-    // Background sessions still poll and publish requests, but must not
-    // overwrite the current session's notice/occupied state.
-    const isCurrent = current === sessionId
+    if (disposed || currentPoll !== cp || cp.controller !== controller) return
+    cp.controller = null
+    cp.inFlight = false
+    if (effectiveCurrent() !== sessionId) return
 
     if (!result.ok) {
       const reason = result.reason
       const key = `${result.status}:${reason}`
-      if (key !== loop.lastErrorKey) {
-        loop.lastErrorKey = key
+      if (key !== cp.lastErrorKey) {
+        cp.lastErrorKey = key
         writeClientLog('warn', 'workshop.poll.error', { sessionId, status: result.status, reason })
       }
-      if (isCurrent) {
-        if (result.kind === 'plugin_missing') setState({ pollMissing: true, pollError: false })
-        else setState({ pollMissing: false, pollError: true })
-      }
-      const delay = Math.min(maxRetryMs, retryMs * 2 ** Math.min(loop.failureCount, 30))
-      loop.failureCount += 1
-      scheduleLoop(loop, delay)
+      if (result.kind === 'plugin_missing') setState({ pollMissing: true, pollError: false })
+      else setState({ pollMissing: false, pollError: true })
+      const delay = Math.min(maxRetryMs, retryMs * 2 ** Math.min(cp.failureCount, 30))
+      cp.failureCount += 1
+      scheduleCurrent(cp, delay)
       return
     }
 
-    loop.failureCount = 0
-    loop.lastErrorKey = ''
-    if (isCurrent) {
-      setState({ pollMissing: false, pollError: false, sessionId })
-      if (result.request !== null) handleRequest(result.request)
-      setWorkshopPollState(result.state)
-    } else if (result.request !== null) {
-      // When a background request switches the main view, share that session's
-      // poll state before its pane can mount, so a focus without a live iframe
-      // is seen as "in use" rather than stealing the lease.
-      handleRequest(result.request, result.state)
+    cp.failureCount = 0
+    cp.lastErrorKey = ''
+    setState({ pollMissing: false, pollError: false, sessionId })
+    if (result.request !== null) handleRequest(result.request, result.state)
+    // handleRequest may have switched sessions synchronously, replacing
+    // currentPoll; never reschedule a poll for the session we just left.
+    if (disposed || currentPoll !== cp || effectiveCurrent() !== sessionId) return
+    setWorkshopPollState(result.state)
+    scheduleCurrent(cp, 0)
+  }
+
+  async function tickBackground(): Promise<void> {
+    if (disposed || background.inFlight !== null) return
+    const ids = backgroundSessionIds()
+    if (ids.length === 0) return
+    let index = 0
+    if (background.cursor !== null) {
+      const position = ids.indexOf(background.cursor)
+      index = position === -1 ? 0 : (position + 1) % ids.length
     }
-    scheduleLoop(loop, 0)
+    const sessionId = ids[index]
+    background.cursor = sessionId
+    const controller = new AbortController()
+    background.inFlight = { sessionId, controller }
+    let result: WorkshopPollResult
+    try {
+      result = await poll(sessionId, backgroundWaitMs, { signal: controller.signal })
+    } catch {
+      result = { ok: false, kind: 'error', status: null, reason: 'network' }
+    }
+    if (disposed || background.inFlight?.controller !== controller) return
+    background.inFlight = null
+
+    const effective = effectiveCurrent()
+    const stillBackground = sessionId !== effective && readSessions(effective).includes(sessionId)
+    if (!stillBackground) {
+      scheduleBackground(0)
+      return
+    }
+
+    if (!result.ok) {
+      const reason = result.reason
+      const key = `${sessionId}:${result.status}:${reason}`
+      if (key !== background.lastErrorKey) {
+        background.lastErrorKey = key
+        writeClientLog('warn', 'workshop.poll.error', { sessionId, status: result.status, reason })
+      }
+      const delay = Math.min(maxRetryMs, retryMs * 2 ** Math.min(background.failureCount, 30))
+      background.failureCount += 1
+      scheduleBackground(delay)
+      return
+    }
+
+    background.failureCount = 0
+    background.lastErrorKey = ''
+    if (result.request !== null) handleRequest(result.request, result.state)
+    if (disposed) return
+    scheduleBackground(backgroundIntervalMs)
   }
 
   function sync(): void {
@@ -452,7 +830,10 @@ export function createWorkshopPoller(options: WorkshopPollerOptions): WorkshopPo
     const current = readCurrent()
     const ids = readSessions(current)
     if (ids.length === 0) {
-      for (const loop of [...loops.values()]) removeLoop(loop)
+      stopCurrent(true)
+      stopBackground(true)
+      for (const sessionId of [...pendingTabs.keys()]) removePendingTab(sessionId)
+      background.cursor = null
       clearDiscoveryTimer()
       activeSessionId = undefined
       if (state.sessionId !== null) setState({ sessionId: null })
@@ -461,27 +842,35 @@ export function createWorkshopPoller(options: WorkshopPollerOptions): WorkshopPo
     }
     clearDiscoveryTimer()
     const wanted = new Set(ids)
-    for (const loop of [...loops.values()]) {
-      if (!wanted.has(loop.sessionId)) removeLoop(loop)
+    for (const sessionId of [...pendingTabs.keys()]) {
+      if (!wanted.has(sessionId)) removePendingTab(sessionId)
     }
     const effective =
       current ??
       (state.sessionId !== null && ids.includes(state.sessionId) ? state.sessionId : ids[0])
     activeSessionId = effective
     if (effective !== undefined && state.sessionId !== effective) setState({ sessionId: effective })
-    for (const id of ids) {
-      if (loops.has(id)) continue
-      const loop: PollLoop = {
-        sessionId: id,
-        controller: null,
-        timer: null,
-        hasTimer: false,
-        failureCount: 0,
-        lastErrorKey: '',
-        removed: false,
-      }
-      loops.set(id, loop)
-      void tickLoop(loop)
+
+    // A background request that became current (or whose session disappeared)
+    // must be aborted so two polls never run for the same session.
+    if (
+      background.inFlight !== null &&
+      (background.inFlight.sessionId === effective || !wanted.has(background.inFlight.sessionId))
+    ) {
+      const controller = background.inFlight.controller
+      background.inFlight = null
+      clearBackgroundTimer()
+      controller.abort()
+    }
+
+    if (effective !== undefined) ensureCurrent(effective)
+    if (backgroundSessionIds().length > 0) {
+      // Visit a background session promptly on start/switch; if a background
+      // visit is already in flight its completion schedules the next one.
+      clearBackgroundTimer()
+      if (background.inFlight === null) void tickBackground()
+    } else {
+      clearBackgroundTimer()
     }
   }
 
@@ -524,7 +913,10 @@ export function createWorkshopPoller(options: WorkshopPollerOptions): WorkshopPo
         }
         unsubscribeSessions = null
       }
-      for (const loop of [...loops.values()]) removeLoop(loop)
+      stopCurrent(true)
+      stopBackground(true)
+      for (const sessionId of [...pendingTabs.keys()]) removePendingTab(sessionId)
+      background.cursor = null
       clearDiscoveryTimer()
     },
   }

@@ -326,11 +326,16 @@ export function apply(ctx: ClientContext): void {
     const sidebar = ctx.sidebarRight as unknown as {
       openTabIn?: (sessionId: string, kind: string) => void
       openTab?: (kind: string) => void
+      tabsIn?: (sessionId: string) => ReadonlyArray<{ kind?: string }>
+      mounted?: { getSnapshot?: () => string | undefined }
     }
-    const workspace = (safeGet(ctx, 'uiWorkspace') ??
-      (ctx as unknown as { uiWorkspace?: unknown }).uiWorkspace) as
-      | { openSession?: (sessionId: string) => void }
-      | undefined
+    // `uiWorkspace` may be registered after this plugin applies, so resolve it
+    // lazily for every switch instead of capturing the service once.
+    const readWorkspace = (): { openSession?: (sessionId: string) => void } | undefined =>
+      (safeGet(ctx, 'uiWorkspace') ??
+        (ctx as unknown as { uiWorkspace?: unknown }).uiWorkspace) as
+        | { openSession?: (sessionId: string) => void }
+        | undefined
     const poller = createWorkshopPoller({
       getSessionId: source.getSessionId,
       subscribeSession: source.subscribe,
@@ -340,9 +345,23 @@ export function apply(ctx: ClientContext): void {
         typeof sidebar.openTabIn === 'function'
           ? (sessionId, kind) => sidebar.openTabIn!(sessionId, kind)
           : undefined,
-      openSession:
-        workspace && typeof workspace.openSession === 'function'
-          ? (sessionId) => workspace.openSession!(sessionId)
+      openSession: (sessionId) => {
+        const workspace = readWorkspace()
+        if (workspace === undefined || typeof workspace.openSession !== 'function') {
+          throw new Error('uiWorkspace.openSession is unavailable')
+        }
+        workspace.openSession(sessionId)
+      },
+      // `tabsIn` returns [] before the session's sidebar store is adopted,
+      // which lets the poller wait for adoption instead of calling openTabIn
+      // once into a no-op.
+      tabsIn:
+        typeof sidebar.tabsIn === 'function'
+          ? (sessionId) => sidebar.tabsIn!(sessionId)
+          : undefined,
+      getMountedSessionId:
+        typeof sidebar.mounted?.getSnapshot === 'function'
+          ? () => sidebar.mounted!.getSnapshot!()
           : undefined,
     })
     poller.start()

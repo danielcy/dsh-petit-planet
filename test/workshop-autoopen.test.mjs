@@ -169,6 +169,12 @@ function makePoller(overrides = {}) {
       return pollImpl(session, waitMs, options)
     },
     waitMs: 1234,
+    backgroundWaitMs: overrides.backgroundWaitMs,
+    backgroundIntervalMs: overrides.backgroundIntervalMs,
+    tabOpenRetryMs: overrides.tabOpenRetryMs,
+    tabOpenTimeoutMs: overrides.tabOpenTimeoutMs,
+    tabsIn: overrides.tabsIn,
+    getMountedSessionId: overrides.getMountedSessionId,
     retryMs: 1000,
     noSessionMs: 777,
     timers: fakeTimers.timers,
@@ -186,6 +192,58 @@ function makePoller(overrides = {}) {
     },
     setPollImpl(next) {
       pollImpl = next
+    },
+  }
+}
+
+/**
+ * Stateful fake for DSH's SidebarRightController. `openTabIn` is a no-op until
+ * the session's sidebar store is adopted, exactly like the real host; a tab
+ * that already exists is focused instead of duplicated.
+ */
+function createStateSidebar(initiallyAdopted = []) {
+  const adopted = new Set(initiallyAdopted)
+  let mounted = initiallyAdopted[0]
+  const mountedListeners = new Set()
+  const tabs = []
+  const attempts = []
+  const controller = {
+    openTabIn(sessionId, kind) {
+      attempts.push({ sessionId, kind, adopted: adopted.has(sessionId) })
+      if (!adopted.has(sessionId)) return
+      if (!tabs.some((tab) => tab.sessionId === sessionId && tab.kind === kind)) {
+        tabs.push({ sessionId, kind })
+      }
+    },
+    tabsIn(sessionId) {
+      return adopted.has(sessionId) ? tabs.filter((tab) => tab.sessionId === sessionId) : []
+    },
+    mounted: {
+      getSnapshot: () => mounted,
+      subscribe(listener) {
+        mountedListeners.add(listener)
+        return () => mountedListeners.delete(listener)
+      },
+    },
+  }
+  return {
+    controller,
+    attempts,
+    tabs,
+    adopt(sessionId) {
+      adopted.add(sessionId)
+      mounted = sessionId
+      for (const listener of [...mountedListeners]) listener()
+    },
+    unmount() {
+      mounted = undefined
+      for (const listener of [...mountedListeners]) listener()
+    },
+    notifyMounted() {
+      for (const listener of [...mountedListeners]) listener()
+    },
+    isAdopted(sessionId) {
+      return adopted.has(sessionId)
     },
   }
 }
@@ -554,105 +612,587 @@ test('poller handles a throwing openTabIn without crashing and logs ok=false', a
   }
 })
 
-test('multi-session poller polls every listed session, opens the tab and switches to a background session on request', async () => {
+test('background session that was never rendered switches first, waits for sidebar adoption, then opens its tab without losing the request', async () => {
   resetWorkshopState()
+  const log = captureLog()
   let current = 'sess-A'
-  let sessions = ['sess-A', 'sess-B']
-  let notifySession = () => {}
+  const sessions = ['sess-A', 'sess-B']
+  const sidebar = createStateSidebar(['sess-A'])
   const fakeTimers = createFakeTimers()
   const calls = []
-  const opened = []
   const switched = []
-  const polls = new Map()
+  const pendingPolls = new Map()
+  let notify = () => {}
+  const poll = (session, waitMs, options) => {
+    calls.push({ session, waitMs, signal: options.signal })
+    const d = deferred()
+    if (!pendingPolls.has(session)) pendingPolls.set(session, [])
+    pendingPolls.get(session).push({ d, waitMs, signal: options.signal })
+    options.signal.addEventListener('abort', () => d.reject(new Error('aborted')), { once: true })
+    return d.promise
+  }
   const poller = createWorkshopPoller({
     getSessionId: () => current,
     getCurrentSessionId: () => current,
     subscribeSession: (listener) => {
-      notifySession = listener
+      notify = listener
       return () => {
-        notifySession = () => {}
+        notify = () => {}
       }
     },
     listSessions: () => sessions,
     subscribeSessions: () => () => {},
-    openTabIn: (session, kind) => opened.push({ session, kind }),
-    openSession: (session) => switched.push(session),
-    poll: (session, waitMs, options) => {
-      calls.push({ session, waitMs, signal: options.signal })
-      const d = deferred()
-      if (!polls.has(session)) polls.set(session, [])
-      polls.get(session).push(d)
-      return d.promise
+    openTabIn: (sessionId, kind) => sidebar.controller.openTabIn(sessionId, kind),
+    openSession: (sessionId) => {
+      switched.push(sessionId)
+      current = sessionId
+      // The session's sidebar store is only adopted on the next tick after the
+      // switch (DSH mints it while rendering the session's slot runtime).
+      queueMicrotask(() => sidebar.adopt(sessionId))
+      notify()
     },
+    poll,
     waitMs: 1234,
-    retryMs: 1000,
-    maxRetryMs: 4000,
-    noSessionMs: 777,
+    tabOpenRetryMs: 100,
+    tabOpenTimeoutMs: 2000,
+    tabsIn: sidebar.controller.tabsIn,
+    getMountedSessionId: sidebar.controller.mounted.getSnapshot,
     timers: fakeTimers.timers,
     publish: publishWorkshopRequest,
   })
-  const latest = (session) => polls.get(session).at(-1)
-  const latestCall = (session) => calls.filter((call) => call.session === session).at(-1)
+  const latest = (session) => pendingPolls.get(session).at(-1)
   try {
     poller.start()
     await flush()
     assert.deepEqual(calls.map((call) => call.session).sort(), ['sess-A', 'sess-B'])
-    assert.equal(getWorkshopState().sessionId, 'sess-A')
-    assert.equal(calls[0].signal.aborted, false)
+    assert.equal(calls.find((call) => call.session === 'sess-A').waitMs, 1234)
+    assert.equal(latest('sess-B').waitMs, 0, 'background poll must be short')
+    assert.equal(sidebar.controller.tabsIn('sess-B').length, 0)
 
-    // 当前视图在 A 时，B 的请求也要触发 openTabIn + openSession，使 B 的面板能挂载连接。
-    latest('sess-B').resolve({
+    const request = {
+      type: 'open',
+      sessionId: 'sess-B',
+      url: '/petit-workshop/?session=sess-B&token=t-B',
+      token: 't-B',
+    }
+    latest('sess-B').d.resolve({
       ok: true,
-      request: { type: 'open', sessionId: 'sess-B', url: '/petit-workshop/?session=sess-B&token=t-B' },
-      state: idleState,
+      request,
+      state: { pageConnected: true, busy: true, occupiedByOther: false },
     })
     await flush()
-    assert.deepEqual(opened, [{ session: 'sess-B', kind: 'planet' }])
-    assert.deepEqual(switched, ['sess-B'])
+
+    assert.deepEqual(switched, ['sess-B'], 'switches before trying to open the target tab')
+    assert.equal(current, 'sess-B')
+    assert.equal(sidebar.controller.mounted.getSnapshot(), 'sess-B', 'target session is adopted after the switch tick')
     assert.equal(getWorkshopState().pendingRequest?.sessionId, 'sess-B')
-    assert.equal(getWorkshopState().sessionId, 'sess-A', 'background response does not steal the shared state')
+    assert.equal(getWorkshopState().pollState.busy, true, 'target poll state is published before its pane mounts')
+    assert.equal(getWorkshopState().sessionId, 'sess-B')
+    // The immediate openTabIn attempt happened before adoption and was a no-op;
+    // the poller keeps a bounded retry timer instead of giving up.
+    assert.equal(sidebar.tabs.length, 0)
+    assert.equal(sidebar.attempts[0].adopted, false, 'immediate attempt is a no-op before adoption')
+    assert.equal(fakeTimers.delays.at(-1), 100)
+    assert.ok(fakeTimers.count() >= 1)
+    assert.equal(events(log.lines, 'workshop.autoopen.open_tab').length, 0)
 
-    // 当前会话的请求仍走原有流程，不额外切换。
-    latest('sess-A').resolve({
+    // The retry observes adoption and opens the planet tab exactly once.
+    fakeTimers.fireNext()
+    await flush()
+    assert.deepEqual(sidebar.tabs, [{ sessionId: 'sess-B', kind: 'planet' }])
+    assert.equal(sidebar.attempts.at(-1).adopted, true)
+    const openLog = events(log.lines, 'workshop.autoopen.open_tab')
+    assert.equal(openLog.length, 1)
+    assert.match(openLog[0], /sessionId=sess-B kind=planet ok=true/)
+    assert.equal(events(log.lines, 'workshop.autoopen.open_session').length, 1)
+
+    // A panel that mounts later still finds the pending request and state.
+    const unregister = registerWorkshopPanel()
+    assert.equal(consumePendingWorkshopRequest()?.sessionId, 'sess-B')
+    assert.equal(getWorkshopState().activeRequest?.sessionId, 'sess-B')
+    assert.equal(getWorkshopState().tab, 'workshop')
+    unregister()
+  } finally {
+    poller.stop()
+    log.restore()
+  }
+})
+
+test('current session request keeps immediate openTabIn and does not switch', async () => {
+  resetWorkshopState()
+  let current = 'sess-A'
+  const sessions = ['sess-A', 'sess-B']
+  const sidebar = createStateSidebar(['sess-A'])
+  const fakeTimers = createFakeTimers()
+  const calls = []
+  const switched = []
+  const pendingPolls = new Map()
+  let notify = () => {}
+  const poller = createWorkshopPoller({
+    getSessionId: () => current,
+    getCurrentSessionId: () => current,
+    subscribeSession: (listener) => {
+      notify = listener
+      return () => {
+        notify = () => {}
+      }
+    },
+    listSessions: () => sessions,
+    subscribeSessions: () => () => {},
+    openTabIn: (sessionId, kind) => sidebar.controller.openTabIn(sessionId, kind),
+    openSession: (sessionId) => {
+      switched.push(sessionId)
+      current = sessionId
+      sidebar.adopt(sessionId)
+      notify()
+    },
+    poll: (session, waitMs, options) => {
+      calls.push({ session, waitMs, signal: options.signal })
+      const d = deferred()
+      if (!pendingPolls.has(session)) pendingPolls.set(session, [])
+      pendingPolls.get(session).push({ d, waitMs, signal: options.signal })
+      options.signal.addEventListener('abort', () => d.reject(new Error('aborted')), { once: true })
+      return d.promise
+    },
+    waitMs: 1234,
+    tabOpenRetryMs: 100,
+    tabsIn: sidebar.controller.tabsIn,
+    getMountedSessionId: sidebar.controller.mounted.getSnapshot,
+    timers: fakeTimers.timers,
+    publish: publishWorkshopRequest,
+  })
+  try {
+    poller.start()
+    await flush()
+    pendingPolls.get('sess-A').at(-1).d.resolve({
       ok: true,
-      request: { type: 'focus', sessionId: 'sess-A' },
-      state: idleState,
+      request: {
+        type: 'open',
+        sessionId: 'sess-A',
+        url: '/petit-workshop/?session=sess-A&token=t-A',
+        token: 't-A',
+      },
+      state: { pageConnected: true, busy: false, occupiedByOther: false },
     })
     await flush()
-    assert.deepEqual(switched, ['sess-B'])
-    assert.deepEqual(opened.map((item) => item.session), ['sess-B', 'sess-A'])
+    assert.deepEqual(switched, [])
+    assert.deepEqual(sidebar.attempts, [{ sessionId: 'sess-A', kind: 'planet', adopted: true }])
+    assert.deepEqual(sidebar.tabs, [{ sessionId: 'sess-A', kind: 'planet' }])
     assert.equal(getWorkshopState().pendingRequest?.sessionId, 'sess-A')
+    assert.equal(fakeTimers.delays.includes(100), false, 'current session tab open is immediate, no retry timer')
+  } finally {
+    poller.stop()
+  }
+})
 
-    fakeTimers.fireAll()
+test('background request stays pending while another panel is mounted and survives its unmount', async () => {
+  resetWorkshopState()
+  let current = 'sess-A'
+  const sessions = ['sess-A', 'sess-B']
+  const sidebar = createStateSidebar(['sess-A'])
+  const fakeTimers = createFakeTimers()
+  const pendingPolls = new Map()
+  let notify = () => {}
+  const poller = createWorkshopPoller({
+    getSessionId: () => current,
+    getCurrentSessionId: () => current,
+    subscribeSession: (listener) => {
+      notify = listener
+      return () => {
+        notify = () => {}
+      }
+    },
+    listSessions: () => sessions,
+    subscribeSessions: () => () => {},
+    openTabIn: (sessionId, kind) => sidebar.controller.openTabIn(sessionId, kind),
+    openSession: (sessionId) => {
+      current = sessionId
+      queueMicrotask(() => sidebar.adopt(sessionId))
+      notify()
+    },
+    poll: (session, waitMs, options) => {
+      const d = deferred()
+      if (!pendingPolls.has(session)) pendingPolls.set(session, [])
+      pendingPolls.get(session).push({ d, waitMs, signal: options.signal })
+      options.signal.addEventListener('abort', () => d.reject(new Error('aborted')), { once: true })
+      return d.promise
+    },
+    waitMs: 1234,
+    tabOpenRetryMs: 100,
+    tabOpenTimeoutMs: 2000,
+    tabsIn: sidebar.controller.tabsIn,
+    getMountedSessionId: sidebar.controller.mounted.getSnapshot,
+    timers: fakeTimers.timers,
+    publish: publishWorkshopRequest,
+  })
+  try {
+    // The panel of the currently viewed session is mounted.
+    const unregisterA = registerWorkshopPanel()
+    poller.start()
     await flush()
-    assert.ok(calls.some((call) => call.session === 'sess-A' && !call.signal.aborted))
-
-    // 切到 B 时两路轮询都保留，旧会话的在途轮询不被中断。
-    current = 'sess-B'
-    notifySession()
+    const bPoll = pendingPolls.get('sess-B').at(-1)
+    assert.equal(bPoll.waitMs, 0)
+    bPoll.d.resolve({
+      ok: true,
+      request: {
+        type: 'open',
+        sessionId: 'sess-B',
+        url: '/petit-workshop/?session=sess-B&token=t-B',
+        token: 't-B',
+      },
+      state: { pageConnected: true, busy: true, occupiedByOther: false },
+    })
     await flush()
-    assert.equal(getWorkshopState().sessionId, 'sess-B')
-    assert.equal(latestCall('sess-A').signal.aborted, false, 'switching sessions keeps the old session polling')
+    assert.equal(getWorkshopState().pendingRequest?.sessionId, 'sess-B')
+    assert.equal(getWorkshopState().activeRequest, null, 'the mounted panel of sess-A must not take sess-B request')
+    assert.equal(getWorkshopState().tab, 'archive')
 
-    // 列表移除后台会话时中止并清理其循环。
+    // sess-A panel unmounts during the switch; its cleanup must not drop the
+    // pending request for sess-B.
+    unregisterA()
+    assert.equal(getWorkshopState().pendingRequest?.sessionId, 'sess-B')
+    assert.equal(getWorkshopState().activeRequest, null)
+
+    const unregisterB = registerWorkshopPanel()
+    assert.equal(consumePendingWorkshopRequest()?.sessionId, 'sess-B')
+    assert.equal(getWorkshopState().activeRequest?.sessionId, 'sess-B')
+    assert.equal(getWorkshopState().tab, 'workshop')
+    unregisterB()
+  } finally {
+    poller.stop()
+  }
+})
+
+test('background request degrades safely when openSession is missing or throws', async () => {
+  const run = async (openSession) => {
+    resetWorkshopState()
+    const log = captureLog()
+    let current = 'sess-A'
+    const harness = makePoller({
+      sessionId: 'sess-A',
+      getCurrentSessionId: () => current,
+      listSessions: () => ['sess-A', 'sess-B'],
+      openSession,
+      poll: (session) => {
+        if (session === 'sess-B') {
+          return Promise.resolve({
+            ok: true,
+            request: { type: 'open', sessionId: 'sess-B', url: '/petit-workshop/?session=sess-B&token=t-B' },
+            state: { pageConnected: true, busy: true, occupiedByOther: false },
+          })
+        }
+        const d = deferred()
+        return d.promise
+      },
+    })
+    try {
+      harness.poller.start()
+      await flush()
+      // Current session poll is still alive; A is untouched.
+      const aCall = harness.calls.find((call) => call.session === 'sess-A')
+      assert.ok(aCall)
+      assert.equal(aCall.signal.aborted, false)
+      assert.deepEqual(harness.opened, [], 'never opens a tab in a session that was not switched to')
+      assert.equal(getWorkshopState().pendingRequest?.sessionId, 'sess-B', 'request is preserved for a later manual switch')
+      assert.equal(getWorkshopState().sessionId, 'sess-A')
+      assert.equal(getWorkshopState().pollState.busy, false, 'background poll state is not applied to the current session')
+      return { harness, log, switched: harness.switched }
+    } finally {
+      harness.poller.stop()
+      log.restore()
+    }
+  }
+
+  const throwing = await run(() => {
+    throw new Error('cannot switch')
+  })
+  assert.deepEqual(throwing.switched, ['sess-B'])
+
+  const missing = await run(undefined)
+  assert.deepEqual(missing.switched, [])
+})
+
+test('ten-session scheduler holds at most one long poll and one background short poll, rotates, and moves long-poll ownership on switch', async () => {
+  resetWorkshopState()
+  let current = 'sess-0'
+  const sessions = Array.from({ length: 10 }, (_, index) => `sess-${index}`)
+  const sidebar = createStateSidebar(['sess-0'])
+  const fakeTimers = createFakeTimers()
+  let notify = () => {}
+  const calls = []
+  let longInFlight = 0
+  let longMax = 0
+  let bgInFlight = 0
+  let bgMax = 0
+  let totalInFlight = 0
+  let totalMax = 0
+  let delivered = false
+  const switched = []
+  const poller = createWorkshopPoller({
+    getSessionId: () => current,
+    getCurrentSessionId: () => current,
+    subscribeSession: (listener) => {
+      notify = listener
+      return () => {
+        notify = () => {}
+      }
+    },
+    listSessions: () => sessions,
+    subscribeSessions: () => () => {},
+    openTabIn: (sessionId, kind) => sidebar.controller.openTabIn(sessionId, kind),
+    openSession: (sessionId) => {
+      switched.push(sessionId)
+      current = sessionId
+      queueMicrotask(() => sidebar.adopt(sessionId))
+      notify()
+    },
+    poll: (session, waitMs, options) => {
+      calls.push({ session, waitMs, signal: options.signal })
+      if (session !== current) {
+        assert.equal(waitMs, 0, `background session ${session} must be polled with wait=0`)
+        bgInFlight += 1
+        bgMax = Math.max(bgMax, bgInFlight)
+        totalInFlight = longInFlight + bgInFlight
+        totalMax = Math.max(totalMax, totalInFlight)
+        return Promise.resolve().then(() => {
+          bgInFlight -= 1
+          if (session === 'sess-7' && !delivered) {
+            delivered = true
+            return {
+              ok: true,
+              request: {
+                type: 'open',
+                sessionId: 'sess-7',
+                url: '/petit-workshop/?session=sess-7&token=t-7',
+                token: 't-7',
+              },
+              state: { pageConnected: true, busy: false, occupiedByOther: false },
+            }
+          }
+          return { ok: true, request: null, state: idleState }
+        })
+      }
+      assert.ok(waitMs > 0, 'current session must use the long-poll wait')
+      longInFlight += 1
+      longMax = Math.max(longMax, longInFlight)
+      totalInFlight = longInFlight + bgInFlight
+      totalMax = Math.max(totalMax, totalInFlight)
+      const d = deferred()
+      options.signal.addEventListener(
+        'abort',
+        () => {
+          longInFlight -= 1
+          d.reject(new Error('aborted'))
+        },
+        { once: true },
+      )
+      return d.promise
+    },
+    waitMs: 1234,
+    backgroundIntervalMs: 50,
+    tabOpenRetryMs: 100,
+    tabOpenTimeoutMs: 2000,
+    tabsIn: sidebar.controller.tabsIn,
+    getMountedSessionId: sidebar.controller.mounted.getSnapshot,
+    timers: fakeTimers.timers,
+    publish: publishWorkshopRequest,
+  })
+  try {
+    poller.start()
+    await flush()
+    assert.equal(longMax, 1)
+    assert.equal(bgMax, 1)
+    assert.ok(totalMax <= 2)
+
+    let steps = 0
+    while (!delivered && steps <= sessions.length) {
+      assert.ok(fakeTimers.count() > 0, 'background rotation schedules the next visit')
+      fakeTimers.fireNext()
+      await flush()
+      steps += 1
+    }
+    assert.equal(delivered, true)
+    assert.ok(steps <= sessions.length, `background request discovered in ${steps} visits, within one rotation`)
+    assert.ok(steps * 50 < 2000, 'background discovery stays well under the 30s ensureOpen timeout')
+    assert.equal(longMax, 1, 'at most one long poll is ever in flight')
+    assert.ok(bgMax <= 1, 'at most one background short poll is in flight')
+    assert.ok(totalMax <= 2, 'at most two poll connections are held open')
+    assert.deepEqual(switched, ['sess-7'])
+    assert.equal(getWorkshopState().pendingRequest?.sessionId, 'sess-7')
+
+    // The tab opens once sess-7's sidebar store is adopted after the switch.
+    let tabOpened = sidebar.tabs.some((tab) => tab.sessionId === 'sess-7' && tab.kind === 'planet')
+    for (let index = 0; index < 5 && !tabOpened; index += 1) {
+      if (fakeTimers.count() === 0) break
+      fakeTimers.fireNext()
+      await flush()
+      tabOpened = sidebar.tabs.some((tab) => tab.sessionId === 'sess-7' && tab.kind === 'planet')
+    }
+    assert.equal(tabOpened, true, 'background tab opens after adoption')
+    const s7LongCalls = calls.filter((call) => call.session === 'sess-7' && call.waitMs > 0)
+    assert.ok(s7LongCalls.length >= 1)
+    assert.equal(s7LongCalls.at(-1).signal.aborted, false)
+
+    // Another manual switch aborts sess-7's long poll and gives the long poll
+    // to sess-3; sess-7 returns to the short background rotation.
+    current = 'sess-3'
+    notify()
+    await flush()
+    assert.equal(s7LongCalls.every((call) => call.signal.aborted), true, 'leaving a session aborts its long poll')
+    const activeLong = calls.filter((call) => call.waitMs > 0 && !call.signal.aborted)
+    assert.equal(activeLong.length, 1)
+    assert.equal(activeLong[0].session, 'sess-3')
+    let s7ShortPolled = false
+    for (let index = 0; index < sessions.length && !s7ShortPolled; index += 1) {
+      if (fakeTimers.count() === 0) await flush()
+      assert.ok(fakeTimers.count() > 0, 'background rotation keeps running')
+      fakeTimers.fireNext()
+      await flush()
+      s7ShortPolled = calls.some((call) => call.session === 'sess-7' && call.waitMs === 0)
+    }
+    assert.equal(s7ShortPolled, true, 'previous current session becomes a wait=0 background poll')
+    assert.ok(totalMax <= 2)
+  } finally {
+    poller.stop()
+  }
+  await flush()
+  assert.equal(fakeTimers.count(), 0, 'stop clears every timer')
+  assert.equal(
+    calls.filter((call) => call.waitMs > 0).at(-1).signal.aborted,
+    true,
+    'stop aborts the current long poll',
+  )
+})
+
+test('removing a session aborts its in-flight background poll and removing a tab target clears its retry timer', async () => {
+  resetWorkshopState()
+  let current = 'sess-A'
+  let sessions = ['sess-A', 'sess-B']
+  const sidebar = createStateSidebar(['sess-A'])
+  let notify = () => {}
+  const fakeTimers = createFakeTimers()
+  const calls = []
+  const pendingPolls = new Map()
+  const poller = createWorkshopPoller({
+    getSessionId: () => current,
+    getCurrentSessionId: () => current,
+    subscribeSession: (listener) => {
+      notify = listener
+      return () => {
+        notify = () => {}
+      }
+    },
+    listSessions: () => sessions,
+    subscribeSessions: () => () => {},
+    openTabIn: (sessionId, kind) => sidebar.controller.openTabIn(sessionId, kind),
+    openSession: (sessionId) => {
+      current = sessionId
+      queueMicrotask(() => sidebar.adopt(sessionId))
+      notify()
+    },
+    poll: (session, waitMs, options) => {
+      calls.push({ session, waitMs, signal: options.signal })
+      const d = deferred()
+      if (!pendingPolls.has(session)) pendingPolls.set(session, [])
+      pendingPolls.get(session).push({ d, waitMs, signal: options.signal })
+      options.signal.addEventListener('abort', () => d.reject(new Error('aborted')), { once: true })
+      return d.promise
+    },
+    waitMs: 1234,
+    tabOpenRetryMs: 100,
+    tabOpenTimeoutMs: 2000,
+    tabsIn: sidebar.controller.tabsIn,
+    getMountedSessionId: sidebar.controller.mounted.getSnapshot,
+    timers: fakeTimers.timers,
+    publish: publishWorkshopRequest,
+  })
+  try {
+    poller.start()
+    await flush()
+    const bCall = pendingPolls.get('sess-B').at(-1)
+    assert.equal(bCall.waitMs, 0)
+    assert.equal(bCall.signal.aborted, false)
+
+    // Removing the background session aborts its in-flight short poll.
     sessions = ['sess-A']
     current = 'sess-A'
-    notifySession()
+    notify()
     await flush()
-    const removed = latestCall('sess-B')
-    assert.equal(removed.signal.aborted, true)
-    assert.equal(latestCall('sess-A').signal.aborted, false)
-    assert.ok(fakeTimers.count() >= 0)
+    assert.equal(bCall.signal.aborted, true)
+    assert.equal(calls.filter((call) => call.session === 'sess-B').length, 1)
 
-    // 没有任何会话时进入发现等待，停止时清理定时器与在途请求。
-    sessions = []
-    current = undefined
-    notifySession()
+    // A background request whose target session never adopts holds a retry
+    // timer; removing that session clears it.
+    sidebar.adopt('sess-B')
+    sessions = ['sess-A', 'sess-B']
+    notify()
     await flush()
-    assert.equal(latestCall('sess-A').signal.aborted, true)
-    assert.ok(fakeTimers.count() >= 1)
+    const b2 = pendingPolls.get('sess-B').at(-1)
+    assert.equal(b2.waitMs, 0)
     poller.stop()
+    await flush()
     assert.equal(fakeTimers.count(), 0)
+    assert.equal(b2.signal.aborted, true)
+
+    resetWorkshopState()
+    current = 'sess-A'
+    sessions = ['sess-A', 'sess-B']
+    const unadopted = createStateSidebar(['sess-A'])
+    const fakeTimers2 = createFakeTimers()
+    const pendingPolls2 = new Map()
+    let notify2 = () => {}
+    const poller2 = createWorkshopPoller({
+      getSessionId: () => current,
+      getCurrentSessionId: () => current,
+      subscribeSession: (listener) => {
+        notify2 = listener
+        return () => {
+          notify2 = () => {}
+        }
+      },
+      listSessions: () => sessions,
+      subscribeSessions: () => () => {},
+      openTabIn: (sessionId, kind) => unadopted.controller.openTabIn(sessionId, kind),
+      openSession: (sessionId) => {
+        current = sessionId
+        notify2()
+      },
+      poll: (session, waitMs, options) => {
+        const d = deferred()
+        if (!pendingPolls2.has(session)) pendingPolls2.set(session, [])
+        pendingPolls2.get(session).push({ d, waitMs, signal: options.signal })
+        options.signal.addEventListener('abort', () => d.reject(new Error('aborted')), { once: true })
+        return d.promise
+      },
+      waitMs: 1234,
+      tabOpenRetryMs: 100,
+      tabOpenTimeoutMs: 2000,
+      tabsIn: unadopted.controller.tabsIn,
+      getMountedSessionId: unadopted.controller.mounted.getSnapshot,
+      timers: fakeTimers2.timers,
+      publish: publishWorkshopRequest,
+    })
+    try {
+      poller2.start()
+      await flush()
+      pendingPolls2.get('sess-B').at(-1).d.resolve({
+        ok: true,
+        request: { type: 'open', sessionId: 'sess-B', url: '/petit-workshop/?session=sess-B&token=t-B' },
+        state: idleState,
+      })
+      await flush()
+      assert.ok(fakeTimers2.count() >= 1, 'unadopted target keeps a bounded tab retry timer')
+      assert.equal(unadopted.tabs.length, 0)
+      // Remove the target session while its tab retry timer is pending.
+      sessions = ['sess-A']
+      current = 'sess-A'
+      notify2()
+      await flush()
+      assert.equal(fakeTimers2.count(), 0, 'removing the session clears its tab retry timer')
+    } finally {
+      poller2.stop()
+    }
+    assert.equal(fakeTimers2.count(), 0)
   } finally {
     poller.stop()
   }
@@ -885,5 +1425,175 @@ test('apply falls back to the sessions list when uiSession and sidebar mounted a
     await flush(10)
   } finally {
     globalThis.fetch = originalFetch
+  }
+})
+
+test('apply resolves uiWorkspace per request, so one registered after apply still switches sessions and opens the tab', async () => {
+  resetWorkshopState()
+  const log = captureLog()
+  const effects = []
+  const fetchCalls = []
+  const hangingSignals = []
+  const workspaceSwitched = []
+  const opened = []
+  const tabs = []
+  const adopted = new Set(['sess-A'])
+  let mountedSession = 'sess-A'
+  let workspaceReady = false
+  let bPolls = 0
+  const mountedListeners = new Set()
+  const originalFetch = globalThis.fetch
+  const openB = {
+    request: {
+      type: 'open',
+      sessionId: 'sess-B',
+      url: '/petit-workshop/?session=sess-B&token=tok-b',
+      token: 'tok-b',
+    },
+    state: { pageConnected: true, busy: true, occupiedByOther: false },
+  }
+  const hang = (init) => {
+    if (init?.signal) hangingSignals.push(init.signal)
+    return new Promise((resolve, reject) => {
+      init?.signal?.addEventListener('abort', () => {
+        const error = new Error('aborted')
+        error.name = 'AbortError'
+        reject(error)
+      })
+    })
+  }
+  globalThis.fetch = async (url, init) => {
+    fetchCalls.push({ url: String(url), init })
+    const target = String(url)
+    if (target.startsWith('/petit-workshop/api/client/poll')) {
+      if (target.includes('session=sess-B')) {
+        if (workspaceSwitched.length > 0) return hang(init)
+        if (workspaceReady) {
+          return new Response(JSON.stringify(openB), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          })
+        }
+        bPolls += 1
+        if (bPolls === 1) {
+          return new Response(JSON.stringify(openB), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          })
+        }
+        return new Response(JSON.stringify({ request: null, state: openB.state }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        })
+      }
+      return hang(init)
+    }
+    return new Response('{}', { status: 404 })
+  }
+  const sidebar = {
+    openTab() {},
+    openTabIn(sessionId, kind) {
+      opened.push({ session: sessionId, kind })
+      if (!adopted.has(sessionId)) return
+      if (!tabs.some((tab) => tab.sessionId === sessionId && tab.kind === kind)) {
+        tabs.push({ sessionId, kind })
+      }
+    },
+    tabsIn(sessionId) {
+      return adopted.has(sessionId) ? tabs.filter((tab) => tab.sessionId === sessionId) : []
+    },
+    mounted: {
+      getSnapshot: () => mountedSession,
+      subscribe(listener) {
+        mountedListeners.add(listener)
+        return () => mountedListeners.delete(listener)
+      },
+    },
+  }
+  const workspace = {
+    openSession(sessionId) {
+      workspaceSwitched.push(sessionId)
+      adopted.add(sessionId)
+      mountedSession = sessionId
+      for (const listener of [...mountedListeners]) listener()
+    },
+  }
+  const notifications = new Set()
+  const sessionsList = {
+    getSnapshot: () => ({ activeId: mountedSession, byId: { 'sess-A': {}, 'sess-B': {} } }),
+    subscribe(listener) {
+      notifications.add(listener)
+      return () => notifications.delete(listener)
+    },
+  }
+  const ctx = {
+    effect(factory, label) {
+      effects.push({ label, dispose: factory() })
+      return () => {}
+    },
+    slots: {
+      inject(name, callback) {
+        callback({ register: () => () => {} })
+        return () => {}
+      },
+      register() {
+        return () => {}
+      },
+    },
+    sidebarRightTabs: { register: () => () => {} },
+    sidebarRight: sidebar,
+    get(name) {
+      if (name === 'sessions') return { list: sessionsList }
+      if (name === 'uiWorkspace') return workspaceReady ? workspace : undefined
+      return undefined
+    },
+  }
+
+  try {
+    mod.apply(ctx)
+    const pollerEffect = effects.find((effect) => effect.label === 'petit-planet: workshop poller')
+    assert.ok(pollerEffect, 'poller effect is registered')
+    await flush(30)
+
+    // uiWorkspace is not registered yet: the background request is queued
+    // safely without switching or opening a tab in the wrong session.
+    assert.ok(fetchCalls.some((call) => call.url.includes('session=sess-B')))
+    assert.ok(
+      fetchCalls
+        .filter((call) => call.url.includes('session=sess-B'))
+        .every((call) => call.url.includes('wait=0')),
+      'background session polls use wait=0',
+    )
+    assert.deepEqual(workspaceSwitched, [])
+    assert.deepEqual(opened, [])
+    assert.equal(getWorkshopState().pendingRequest?.sessionId, 'sess-B')
+    assert.match(events(log.lines, 'workshop.autoopen.open_session')[0], /ok=false/)
+
+    // uiWorkspace becomes available later; the next background request must
+    // resolve it dynamically and perform the switch.
+    workspaceReady = true
+    let waited = 0
+    while (workspaceSwitched.length === 0 && waited < 1000) {
+      await new Promise((resolve) => setTimeout(resolve, 10))
+      waited += 10
+    }
+    await flush(10)
+    assert.deepEqual(workspaceSwitched, ['sess-B'], 'dynamically resolved uiWorkspace switches the session')
+    assert.deepEqual(opened, [{ session: 'sess-B', kind: 'planet' }])
+    assert.deepEqual(tabs, [{ sessionId: 'sess-B', kind: 'planet' }])
+    assert.equal(getWorkshopState().sessionId, 'sess-B')
+    assert.equal(getWorkshopState().pendingRequest?.sessionId, 'sess-B')
+    assert.equal(getWorkshopState().pollState.busy, true)
+
+    pollerEffect.dispose()
+    await flush(10)
+    const callsAfterDispose = fetchCalls.length
+    assert.ok(hangingSignals.length >= 1)
+    assert.equal(hangingSignals.every((signal) => signal.aborted), true, 'dispose aborts hanging polls')
+    await new Promise((resolve) => setTimeout(resolve, 80))
+    assert.equal(fetchCalls.length, callsAfterDispose, 'dispose leaves no polling timers behind')
+  } finally {
+    globalThis.fetch = originalFetch
+    log.restore()
   }
 })
