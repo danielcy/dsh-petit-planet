@@ -119,9 +119,20 @@ test('ADR-0011 records the vendoring, host storage, bridge, tool and licence dec
     '云同步',
     '第五个',
     '两插件耦合',
+    'workshop.bridge.connect',
+    'workshop.call.complete',
+    'workshop.map.save',
+    '__PETIT_WORKSHOP_LOG__',
+    'petit-workshop:log',
+    '静态守卫',
+    '上游 Vitest',
   ]) {
     assert.ok(compact.includes(needle), `ADR-0011 should mention: ${needle}`)
   }
+  assert.ok(
+    !compact.includes('验证与测试覆盖了默认静默以及打开后每条流程的事件序列'),
+    'ADR-0011 must not claim every page-side log point is covered by CI behavior tests',
+  )
 
   // The version pair documented in the ADR matches the shipped plugin.
   const pkg = JSON.parse(read(join(PLUGIN_DIR, 'package.json')))
@@ -162,6 +173,14 @@ test('workshop-upstream-sync.md documents apply, build, audit, tests, provenance
     'test/workshop-build-audit.test.mjs',
     '不要手工编辑',
     '## 回退',
+    '页面侧日志点门禁',
+    'src/__tests__/dsh/bridge.test.ts',
+    'src/__tests__/dsh/map-autosave.test.ts',
+    'workshop.bridge.connect',
+    'workshop.call.complete',
+    'workshop.map.save',
+    '旧工作树',
+    '--reuse',
   ]) {
     assert.ok(compact.includes(needle), `sync guide should mention: ${needle}`)
   }

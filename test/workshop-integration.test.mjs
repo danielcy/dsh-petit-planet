@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -817,6 +817,73 @@ test('map store via page routes: load empty, save revisions, backup, conflict, i
   ])
   assert.ok(logs.some((line) => line.includes('event=map.save.accepted revision=2 prevRevision=1') && line.includes('backupWritten=true')))
   assert.ok(logs.some((line) => line.includes('event=map.load outcome=ok revision=2')))
+})
+
+test('map limits: 32 MiB document and 33 MiB body are rejected with 413, and a corrupt store is never overwritten', async (t) => {
+  configureLogMode('verbose')
+  const lines = captureHostConsole(t)
+  const host = mountPlugin(t)
+  const base = await startHost(t, host)
+  const page = await connectPage(base, 'lim')
+  const savePath = join(host.storeDir, 'map.save.json')
+  const prevPath = join(host.storeDir, 'map.prev.json')
+  const mapPost = (body) => postJson(base, '/petit-workshop/api/page/map', body)
+
+  // A document just over MAX_MAP_BYTES (32 MiB) fits inside the 33 MiB HTTP
+  // body limit and is rejected by the map store with 413 too_large.
+  const tooBigDocument = await mapPost({
+    session: 'lim',
+    token: page.token,
+    expectedRevision: 0,
+    document: { blob: 'x'.repeat(32 * 1024 * 1024 + 1) },
+  })
+  assert.equal(tooBigDocument.status, 413)
+  assert.deepEqual(tooBigDocument.body, { error: 'too_large' })
+  assert.equal(existsSync(savePath), false)
+  assert.equal(existsSync(prevPath), false)
+
+  // A body over MAX_MAP_BODY_BYTES is rejected while reading, before auth or
+  // JSON parsing, with the same 413 too_large response.
+  const tooBigBody = await mapPost({
+    session: 'lim',
+    token: page.token,
+    expectedRevision: 0,
+    document: { blob: 'y'.repeat(33 * 1024 * 1024) },
+  })
+  assert.equal(tooBigBody.status, 413)
+  assert.deepEqual(tooBigBody.body, { error: 'too_large' })
+  assert.equal(existsSync(savePath), false)
+  assert.equal(existsSync(prevPath), false)
+
+  // Corrupt storage: GET reports 422 corrupt; a save attempt fails with
+  // write_failed and must leave the corrupt bytes (and the missing backup)
+  // untouched rather than overwriting the file.
+  mkdirSync(host.storeDir, { recursive: true })
+  writeFileSync(savePath, '{corrupt', 'utf8')
+  const corrupt = await getJson(
+    base,
+    `/petit-workshop/api/page/map?session=lim&token=${encodeURIComponent(page.token)}`,
+  )
+  assert.equal(corrupt.status, 422)
+  assert.deepEqual(corrupt.body, { error: 'corrupt' })
+  const saveOnCorrupt = await mapPost({
+    session: 'lim',
+    token: page.token,
+    expectedRevision: 0,
+    document: { name: 'should not land' },
+  })
+  assert.equal(saveOnCorrupt.status, 500)
+  assert.deepEqual(saveOnCorrupt.body, { error: 'write_failed' })
+  assert.equal(readFileSync(savePath, 'utf8'), '{corrupt')
+  assert.equal(existsSync(prevPath), false)
+
+  const logs = hostLines(lines)
+  assertSequence(logs, [
+    'event=map.save.rejected reason=too_large expectedRevision=0 currentRevision=null',
+    'event=map.save.rejected reason=too_large expectedRevision=null currentRevision=null',
+    'event=map.load outcome=corrupt',
+    'event=map.save.rejected reason=write_failed expectedRevision=0 currentRevision=null',
+  ])
 })
 
 test('plugin dispose removes both tools, the route, the session listener, and closes a pending call', async (t) => {

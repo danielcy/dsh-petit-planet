@@ -203,6 +203,46 @@ test('audit-page-assets exits 0 on the installed page and the reported figure ma
   assert.match(text.stdout, /findings: 0 — OK/)
 })
 
+test('static guard: built page assets keep the three page-side log events and the page log switches (not behavioral coverage)', () => {
+  // The host/client log events and their sequences are asserted behaviorally by
+  // test/workshop-integration.test.mjs and test/workshop-client-integration.test.mjs.
+  // Three brief log_points are emitted only by page code inside the built Vite
+  // bundles, which the t4 HTTP harness does not execute. This test is a static
+  // rename/removal guard over the shipped assets, not proof the emitters run:
+  // behavioral coverage of the page bridge/autosave comes from the upstream
+  // Vitest gate documented in docs/workshop-upstream-sync.md. Do not delete or
+  // weaken this guard on an upstream sync; update the event names together with
+  // the page patch and the brief if upstream/DSH ever renames them.
+  const files = walkFiles(ASSETS_DIR).filter((file) => file.endsWith('.js'))
+  const sources = new Map(files.map((file) => [file, readFileSync(file, 'utf8')]))
+  const findLiteral = (literal, filePrefix) =>
+    files.filter((file) => relative(ASSETS_DIR, file).startsWith(filePrefix) && sources.get(file).includes(literal))
+
+  // Vite wrote the minified bundle: event names stay as plain string literals
+  // passed to workshopLog, so assert those literals in the expected chunks.
+  for (const [event, chunkPrefix] of [
+    ['workshop.bridge.connect', 'assets/main-'],
+    ['workshop.call.complete', 'assets/main-'],
+    ['workshop.map.save', 'assets/run-'],
+  ]) {
+    assert.ok(
+      findLiteral(event, chunkPrefix).length >= 1,
+      `built page chunk ${chunkPrefix}*.js must still contain the log event literal ${event}`,
+    )
+  }
+
+  // Page log switch from src/dsh/log.ts: globalThis.__PETIT_WORKSHOP_LOG__ === true
+  // or localStorage['petit-workshop:log'] === '1' (minified as backtick literal).
+  const globalSwitch = files.filter((file) => sources.get(file).includes('__PETIT_WORKSHOP_LOG__'))
+  const storageSwitch = files.filter((file) => sources.get(file).includes('petit-workshop:log'))
+  assert.ok(globalSwitch.length >= 1, 'built page chunks must keep the __PETIT_WORKSHOP_LOG__ switch')
+  assert.ok(storageSwitch.length >= 1, "built page chunks must keep the 'petit-workshop:log' localStorage switch")
+  assert.ok(
+    storageSwitch.some((file) => /petit-workshop:log[`'"][^;]{0,120}[`'"]1[`'"]/.test(sources.get(file))),
+    "the 'petit-workshop:log' switch must still be compared against '1'",
+  )
+})
+
 test('the host-only plugin keeps its contract: no dsh.client, no dsh-tools dependency, no listening port, and exactly the two plain-object tools', (t) => {
   const pkg = JSON.parse(readFileSync(join(PLUGIN_DIR, 'package.json'), 'utf8'))
   assert.equal(pkg.name, 'dsh-petit-workshop')

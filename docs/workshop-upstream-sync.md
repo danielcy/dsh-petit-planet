@@ -50,6 +50,27 @@ npx vitest run --project 'unit-*' \
 
 当前基线是 7 个文件、44 个测试通过（其中 DSH 新增 19 个）。同步期间**不需要**在常规流程里运行上游完整 Vitest 套件；只有怀疑补丁影响上游核心行为时才额外运行 `npx vitest run --project 'unit-*'`，并与干净 tag 的失败集合对比，记录差异。
 
+### 页面侧日志点门禁（合并同步分支前必须运行）
+
+宿主与客户端的日志事件及事件序列由根仓库的 `test/workshop-integration.test.mjs` 与 `test/workshop-client-integration.test.mjs` 行为断言。以下 3 个事件只在页面构建产物（`plugins/dsh-petit-workshop/assets/page/`）里发出，本仓库的集成测试用 HTTP 伪造页面、不执行页面代码：
+
+- `workshop.bridge.connect`
+- `workshop.call.complete`
+- `workshop.map.save`
+
+因此每次同步上游（以及改动补丁里的 `src/dsh/**` 或 `src/__tests__/dsh/**`）后，合并前必须单独运行上游页面测试：
+
+```sh
+npx vitest run --project 'unit-*' \
+  src/__tests__/dsh/bridge.test.ts \
+  src/__tests__/dsh/map-autosave.test.ts \
+  src/__tests__/dsh/operator.test.ts
+```
+
+这些是页面侧日志点及相关桥接/自动保存行为的**行为覆盖**：`map-autosave.test.ts` 直接断言 `workshop.map.save`（含 `outcome=conflict` 与页面日志开关），`bridge.test.ts` 覆盖 connect、poll 收调用、result 回传与断开流程（不逐条断言日志行）。另外 `test/workshop-build-audit.test.mjs` 有静态守卫，断言构建产物仍保留这 3 个事件字面量与页面日志开关（`globalThis.__PETIT_WORKSHOP_LOG__`、`localStorage['petit-workshop:log']==='1'`）；静态守卫只能防改名/删除，不能替代上述行为测试。上游页面测试失败时不得合并同步分支。
+
+已知限制：上游 `vite.config.ts` 的生产 minify 配置为 `dropConsole: true`，所以已安装的压缩页面产物会保留事件字面量与开关，但 `console.info` 输出被移除；页面日志行为只在源码 Vitest（未压缩的测试环境）与开发构建里可观察。这是上游构建配置行为，本仓库不在同步中篡改它；若未来要让生产页面也能输出这些日志，需要在上游侧评估日志通道（或保留工坊日志的构建选项），并同步更新 ADR-0011 与静态守卫。
+
 ## 3. 更新版本号与冻结契约
 
 如果页面版本或协议发生变化：
@@ -75,6 +96,8 @@ git diff b334d02681a93476af30f55582883b2c6470b141 > /path/to/dsh-petit-planet/to
 ## 5. 重建并审计页面
 
 先更新 `tools/petit-workshop/build-page.mjs` 顶部的 `TAG` 与 `COMMIT`，再执行：
+
+旧工作树提示：`--reuse` 只校验工作树里的提交，**不**校验补丁是否与当前 `dsh-edition.patch` 一致；上一次同步残留的补丁可能仍留在 `/tmp/petit-workshop-build`。换版本或重新应用补丁前先清理该目录，或在其中执行 `git checkout -- . && git clean -fd`（`--force` 只丢弃跟踪文件下的本地改动），再去掉 `--reuse` 或使用 `--force` 重建。
 
 ```sh
 # 首次或全新版本（需要网络克隆上游）
