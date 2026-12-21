@@ -1,8 +1,25 @@
 {
   "name": "dsh-petit-planet",
   "version": "0.1.0",
-  "private": true,
-  "description": "星布谷地档案：米游社扫码绑定，展示入住天数、露卡树、万象收藏与友邻。",
+  "description": "星布谷地游戏伴侣：谷地助理、档案、图鉴、攻略、联机行情与工坊地图编辑。",
+  "license": "MIT",
+  "author": "danielcy",
+  "homepage": "https://github.com/danielcy/dsh-petit-planet#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/danielcy/dsh-petit-planet.git"
+  },
+  "bugs": {
+    "url": "https://github.com/danielcy/dsh-petit-planet/issues"
+  },
+  "keywords": [
+    "dsh-plugin",
+    "deepseek-harness",
+    "petit-planet",
+    "星布谷地",
+    "game",
+    "wiki"
+  ],
   "type": "module",
   "main": "./index.js",
   "files": [
