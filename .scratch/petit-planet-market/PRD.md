@@ -1,6 +1,6 @@
 # PRD：市集与好星友市集
 
-Status: needs-triage
+Status: complete
 Feature-Slug: petit-planet-market
 
 ## Problem Statement
@@ -204,3 +204,8 @@ Feature-Slug: petit-planet-market
 - ADR-0009 的「不调用写接口」原本约束星海联机只读适配模块；本期保留该模块只读，同时新增独立的星布终端匿名发布写入模块，并新增 ADR 说明边界，避免把写操作塞进只读网关。`online` 现有路由和 agent 工具不因本期增加写权限。
 - 星布终端 `guest/publish` 不需要登录，但这是公开写入；`shareSanha` 默认 true 可能把手动公开的菜价、种子、商店信息同步到星光小站。插件绕过星布终端页面的同意流程，因此发布预览必须用明确文案承担告知责任，而不是只在实现里默认。
 - 好星友市集的新页面和 host 模块独立于旧 `OnlineView`；旧页面只做明确修复清单。后续如果官方市集扩容到更多角色、更多账号或新接口，应另立 PRD/ADR，而不是把逻辑继续堆进旧联机状态。
+
+## Comments
+
+- 2026-12-25：实现完成并合入 `feat/petit-planet-market`（最终代码提交 `198bb34`）。全量测试 `npm test` 1058/1058 通过，`lib/` 构建产物与源码一致；8 个子任务经两批并行实现与独立审查，最终整分支审查 0 P0、0 P1、4 个 P2 遗留（详情见 [code_review.md](../../local_docs/feat/petit-planet-market/code_review.md)）。
+- 面向普通用户放开前仍需完成一项运营验证：官方 Crop/Seed/Goods 发布写接口尚未用真实账号调用，必须先用测试账号验证成功发布、重复发布和失败形态；星布终端匿名发布也是公开写入，需要用户明确授权后才能真实测试。官方适配可用 `PETIT_PLANET_MARKET_OFFICIAL=0`（别名 `DSH_PETIT_PLANET_MARKET_OFFICIAL=0`）按请求停用，旧联机只读路由不受影响。
