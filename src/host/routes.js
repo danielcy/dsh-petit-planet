@@ -87,7 +87,7 @@ function etagMatches(req, etag) {
  * @param {import('node:http').IncomingMessage} req
  * @returns {Promise<any>}
  */
-async function readJsonBody(req) {
+async function readJsonBody(req, { invalidMessage = '请求体不是合法 JSON' } = {}) {
   /** @type {Buffer[]} */
   const chunks = []
   for await (const chunk of req) chunks.push(Buffer.from(chunk))
@@ -96,8 +96,19 @@ async function readJsonBody(req) {
   try {
     return JSON.parse(text)
   } catch {
-    throw new MiyousheError('server', '请求体不是合法 JSON')
+    throw new MiyousheError('server', invalidMessage)
   }
+}
+
+/**
+ * Official 好星友市集 adapter switch. Read on every request so a user can turn
+ * the adapter off without restarting the host; the plugin-specific variable
+ * wins over the host-level alias.
+ * @param {Record<string, string | undefined>} [env]
+ * @returns {boolean}
+ */
+export function isMarketOfficialEnabled(env = process.env) {
+  return (env?.PETIT_PLANET_MARKET_OFFICIAL ?? env?.DSH_PETIT_PLANET_MARKET_OFFICIAL) !== '0'
 }
 
 /**
@@ -117,6 +128,7 @@ async function readJsonBody(req) {
  *   starseaStore?: ReturnType<typeof createStarseaStore>,
  *   assistantWorkspace?: { getState: () => object, ensure: () => Promise<object>, setIconMode: (mode: 'css' | 'emoji') => Promise<object> },
  *   onlineRouter?: ((request: { method?: string, route?: string, url: URL | string }) => Promise<{ status: number, body: object }>) | { handle: (request: { method?: string, route?: string, url: URL | string }) => Promise<{ status: number, body: object }> },
+ *   marketRouter?: ((request: { method?: string, route?: string, url?: URL | string, body?: unknown }) => Promise<{ status: number, body: object }>) | { handle: (request: { method?: string, route?: string, url?: URL | string, body?: unknown }) => Promise<{ status: number, body: object }> },
  *   log?: {info: Function, warn: Function, error: Function},
  * }} runtime
  */
@@ -403,6 +415,51 @@ export function createApiHandler(ctx, runtime) {
         if (onlineHandle) {
           const sub = route === 'online' ? '' : route.slice('online/'.length)
           const result = await onlineHandle({ method: req.method, route: sub, url })
+          sendJson(res, result.status, result.body)
+          return true
+        }
+      }
+
+      if (route === 'haoxingyou' || route.startsWith('haoxingyou/')) {
+        const sub = route === 'haoxingyou' ? '' : route.slice('haoxingyou/'.length)
+        if (!isMarketOfficialEnabled()) {
+          handlerLog.info('market.official.disabled', { route: sub })
+          sendJson(res, 503, {
+            ok: false,
+            error: { kind: 'unavailable', message: '好星友市集官方适配已停用' },
+          })
+          return true
+        }
+        const marketRouter = runtime.marketRouter
+        const marketHandle =
+          typeof marketRouter === 'function'
+            ? marketRouter
+            : typeof marketRouter?.handle === 'function'
+              ? (request) => marketRouter.handle(request)
+              : null
+        if (marketHandle) {
+          const publishesJson = sub === 'publish/preview' || sub === 'publish'
+          const request = { method: req.method, route: sub, url }
+          if (req.method === 'POST' && publishesJson) {
+            try {
+              request.body = await readJsonBody(req, { invalidMessage: '请求体不是有效的 JSON' })
+            } catch (error) {
+              if (error instanceof MiyousheError) {
+                handlerLog.warn('market.request.rejected', {
+                  route: sub,
+                  reason: 'invalid-json',
+                  status: 400,
+                })
+                sendJson(res, 400, {
+                  ok: false,
+                  error: { kind: 'invalid', message: '请求体不是有效的 JSON' },
+                })
+                return true
+              }
+              throw error
+            }
+          }
+          const result = await marketHandle(request)
           sendJson(res, result.status, result.body)
           return true
         }
