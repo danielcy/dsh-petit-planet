@@ -1,5 +1,6 @@
 /**
- * Client for the plugin host's 好星友市集 routes under `/haoxingyou`.
+ * Client for the plugin host's 好星友市集 routes under
+ * `/petit-planet/api/haoxingyou`.
  *
  * Every method unwraps the host envelope into a discriminated result. Read
  * calls keep the last successful payload in process memory and fall back to it
@@ -336,7 +337,7 @@ export function createMarketApiClient(
     (typeof globalThis.fetch === 'function'
       ? globalThis.fetch.bind(globalThis)
       : undefined)
-  const base = (options.baseUrl ?? '').replace(/\/+$/, '')
+  const base = (options.baseUrl ?? '/petit-planet/api').replace(/\/+$/, '')
   const cache = new Map<string, CacheEntry>()
 
   async function request(url: string, init?: RequestInit): Promise<RawOutcome> {

@@ -247,7 +247,7 @@ test('URL/方法/头/体：只走 /haoxingyou/*，refresh=1 按需附加，查�
   )
 })
 
-test('默认 baseUrl 为空串拼接 /haoxingyou；成功 envelope 拆为 data 且 fromCache=false', async () => {
+test('默认 baseUrl 使用宿主前缀并发往 /haoxingyou；成功 envelope 拆为 data 且 fromCache=false', async () => {
   const { fetchImpl, calls } = okFetch()
   const client = createMarketApiClient({ fetchImpl })
 
@@ -273,8 +273,8 @@ test('默认 baseUrl 为空串拼接 /haoxingyou；成功 envelope 拆为 data �
     fromCache: false,
   })
 
-  assert.equal(calls[0].url, '/haoxingyou/home')
-  assert.equal(calls[1].url, '/haoxingyou/list?type=Crop&filterItemId=0')
+  assert.equal(calls[0].url, '/petit-planet/api/haoxingyou/home')
+  assert.equal(calls[1].url, '/petit-planet/api/haoxingyou/list?type=Crop&filterItemId=0')
 })
 
 test('非 2xx 的 error envelope 保留 kind/message 与 auth 字段，不泄露额外字段', async () => {

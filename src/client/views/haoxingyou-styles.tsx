@@ -53,7 +53,6 @@ const HAOXINGYOU_CSS = `
 .pp-hx-result{border:1px solid rgba(245,200,75,.22);border-radius:8px;padding:6px 8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;}
 .pp-hx-feedback{font-size:11px;color:${C.sky};}
 @media (max-width:560px){
-  .pp-hx-root{padding:2px;}
   .pp-hx-grid{grid-template-columns:1fr;}
   .pp-hx-head{flex-direction:column;align-items:stretch;}
   .pp-hx-dialog{padding:9px;}

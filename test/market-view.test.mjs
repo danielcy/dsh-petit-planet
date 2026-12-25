@@ -254,6 +254,11 @@ test('SSR 默认：市集内导航顺序/默认好星友市集/两个内层视�
   assert.ok(html.includes('flex-wrap:wrap'))
   assert.ok(html.includes('min-width:0'))
   assert.ok(html.includes('@media'))
+  assert.match(
+    html,
+    /\.pp-mkt-root\{[^}]*flex:1 1 auto[^}]*min-height:0[^}]*overflow-y:auto[^}]*padding:4px 14px 22px/,
+  )
+  assert.match(html, /\.pp-mkt-root \.pp-online-root\{[^}]*padding:0/)
 })
 
 test('SSR initialState：可指定旧板块作为初始内层页签', () => {
