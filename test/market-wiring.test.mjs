@@ -2025,7 +2025,7 @@ test('the real xbgdtool writer sends an anonymous guest publish with the exact b
   assert.equal(xbg?.status, 'success')
 
   const [{ url, init }] = writes
-  assert.equal(url, 'https://xbgdtool.com/v1/guest/publish')
+  assert.equal(url, 'https://xbgdtool.com/9QOGpLQP5SxypD4W/v1/guest/publish')
   assert.equal(init.method, 'POST')
   assert.equal(init.credentials, 'omit')
   const headerNames = Object.keys(init.headers).map((key) => key.toLowerCase())
@@ -2160,7 +2160,7 @@ test('the applied host maps the online gateway day context and persists a publis
     if (parsed.pathname === '/event/hyg_wet_market/goods/publish') {
       return jsonResponse(200, { retcode: 0, message: 'OK', data: { publish_id: 7002 } })
     }
-    if (parsed.pathname === '/v1/guest/publish') {
+    if (parsed.pathname === '/9QOGpLQP5SxypD4W/v1/guest/publish') {
       return jsonResponse(200, { ok: true })
     }
     return rawFetch(url, init)
@@ -2207,10 +2207,10 @@ test('the applied host maps the online gateway day context and persists a publis
     }
 
     const xbgCall = fetchCalls.find(
-      (call) => new URL(call.url).pathname === '/v1/guest/publish',
+      (call) => new URL(call.url).pathname === '/9QOGpLQP5SxypD4W/v1/guest/publish',
     )
     assert.ok(xbgCall, '发布经真实 writer 发往星布终端')
-    assert.equal(xbgCall.url, 'https://xbgdtool.com/v1/guest/publish')
+    assert.equal(xbgCall.url, 'https://xbgdtool.com/9QOGpLQP5SxypD4W/v1/guest/publish')
     assert.equal(xbgCall.init.method, 'POST')
     assert.equal(xbgCall.init.credentials, 'omit')
     assert.equal(headerValue(xbgCall.init.headers, 'cookie'), undefined)

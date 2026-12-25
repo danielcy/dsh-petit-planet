@@ -63,13 +63,12 @@ const PAYLOAD = {
   shop: [{ name: '小圆凳', onlineItemId: 3003, price: 100 }],
 }
 
-test('publish 只 POST /v1/guest/publish，credentials omit，无 Cookie/Authorization，body 键精确且 shareSanha 默认 true', async () => {
+test('publish 只 POST /9QOGpLQP5SxypD4W/v1/guest/publish，credentials omit，无 Cookie/Authorization，body 键精确且 shareSanha 默认 true', async () => {
   const { writer, calls, log } = setup()
   const result = await writer.publish(PAYLOAD)
   assert.equal(calls.length, 1)
   const { url, init } = calls[0]
-  assert.equal(url, 'https://xbgdtool.com/v1/guest/publish')
-  assert.ok(!url.includes('/9QOGpLQP5SxypD4W'))
+  assert.equal(url, 'https://xbgdtool.com/9QOGpLQP5SxypD4W/v1/guest/publish')
   assert.equal(init.method, 'POST')
   assert.equal(init.credentials, 'omit')
   assert.equal(init.headers['Content-Type'], 'application/json')
@@ -122,10 +121,10 @@ test('shareSanha 显式 false 仍以 boolean 发送；未传的块补空数组�
   assert.deepEqual(body.shop, [])
 })
 
-test('baseUrl 尾部斜杠被规范化，仍只请求 /v1/guest/publish', async () => {
+test('baseUrl 尾部斜杠被规范化，仍只请求带 API 前缀的 /v1/guest/publish', async () => {
   const { writer, calls } = setup({ baseUrl: 'https://example.test/' })
   await writer.publish(PAYLOAD)
-  assert.equal(calls[0].url, 'https://example.test/v1/guest/publish')
+  assert.equal(calls[0].url, 'https://example.test/9QOGpLQP5SxypD4W/v1/guest/publish')
 })
 
 test('上游安全 ids 作为 remoteIds 返回，counts 按输入块长度计算', async () => {

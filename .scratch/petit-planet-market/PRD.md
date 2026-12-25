@@ -130,7 +130,7 @@ Feature-Slug: petit-planet-market
 ### 认证与数据契约
 
 - 换票接口：`POST /common/badge/v1/login/account?game_biz=hyg_cn&lang=zh-cn`，请求体 `{game_biz: "hyg_cn", lang: "zh-cn", region, uid}`；Cookie 只带 `account_id_v2/account_id` 与 `cookie_token_v2/cookie_token`，不发送 `ltoken/ltoken_v2`。换票成功以 `Set-Cookie` 的 `e_hyg_token` 为准，并记录其 Max-Age；如果 body 里也出现 token，可作为兼容回退，但不把 body 原始内容写日志。
-- 市场读取：`GET /event/hyg_wet_market/shop/home`、`/market/list?type=Crop|Seed|Goods&filter_item_id=0`、`/market/filter_options?dict_type=crop|seed|goods&offset=&limit=&value=`；请求只带 `e_hyg_token` Cookie，不混入 ltoken，不加 authkey、DS 或 x-rpc 头。
+- 市场读取：`GET /event/hyg_wet_market/shop/home`；菜市/种子 `GET /market/list?type=Crop|Seed&filter_item_id=`；商店 `GET /goods/list?category_l1=4|5&category_l2=0|<subId>&filter_item_id=`；筛选选项菜市/种子 `GET /market/filter_options?dict_type=crop|seed&offset=&limit=&value=`，商店 `GET /market/filter_options?dict_type=furniture|clothing&offset=&limit=&value=`。请求只带 `e_hyg_token` Cookie，不混入 ltoken，不加 authkey、DS 或 x-rpc 头。
 - 市场发布：`POST /event/hyg_wet_market/market/publish` 请求体 `{type: "Crop"|"Seed", with_visit_code: boolean}`；`POST /event/hyg_wet_market/goods/publish` 请求体 `{with_visit_code: boolean}`。`with_visit_code` 仅当 `visit_code.available` 为真时为 true。两者都是整板发布，不传单品列表。
 - home 归一化结果：`player`（uid/nickname/avatar 等可用字段）、`crops`、`seeds`、`goods`、`countdowns`（作物/种子/商品/周度，含 remainSeconds、refreshStart/End、serverTime）、`visitCode`（available/code/remainSeconds）、`timezone`、`flags`（cropPriceFromMuip、cropPriceFromMarketPool）、`meta`。物品项保留 `itemId/name/iconUrl/price/priceMultiplier/categoryName/categoryL1/categoryL2` 等官方字段，不重算价格。
 - 列表归一化结果：`entries`（publisher/item/visitCode/stalePeriod/batchId/publishId）、`pageSize`、`curBatchId`、`prevBatchId`、`curRefreshEndTime`、`meta`。筛选选项归一化为 `{items: [{itemId, name}], offset, hasMore}`，界面按 10 条分页；如果上游只返回固定批次，不伪造偏移分页。
@@ -209,3 +209,4 @@ Feature-Slug: petit-planet-market
 
 - 2026-12-25：实现完成并合入 `feat/petit-planet-market`（最终代码提交 `198bb34`）。全量测试 `npm test` 1058/1058 通过，`lib/` 构建产物与源码一致；8 个子任务经两批并行实现与独立审查，最终整分支审查 0 P0、0 P1、4 个 P2 遗留（详情见 [code_review.md](../../local_docs/feat/petit-planet-market/code_review.md)）。
 - 面向普通用户放开前仍需完成一项运营验证：官方 Crop/Seed/Goods 发布写接口尚未用真实账号调用，必须先用测试账号验证成功发布、重复发布和失败形态；星布终端匿名发布也是公开写入，需要用户明确授权后才能真实测试。官方适配可用 `PETIT_PLANET_MARKET_OFFICIAL=0`（别名 `DSH_PETIT_PLANET_MARKET_OFFICIAL=0`）按请求停用，旧联机只读路由不受影响。
+- 2026-12-26：按真实响应校正并修复：商店看板实际走 `goods/list` 与 `furniture|clothing` 的 `filter_options`（`market/list?type=Goods`、`dict_type=goods` 会返回 -400005）；`market/list` 条目的 `visit_code` 可能是字符串、`stale_period` 可能是布尔；星布终端游客发布路径需带 `/9QOGpLQP5SxypD4W` 前缀。已补回归测试并通过全量测试。

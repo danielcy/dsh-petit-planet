@@ -581,11 +581,57 @@ test('list 使用 type/filter_item_id/game_biz/lang，保留全部 entries（不
   assert.equal(log.entries.find((entry) => entry.event === 'market.source.request').fields.op, 'list')
 })
 
+test('list 接受字符串 visit_code 与布尔 stale_period', async () => {
+  const { source } = createSource(() =>
+    jsonResponse(200, {
+      retcode: 0,
+      data: {
+        entries: [
+          {
+            publish_id: '1',
+            batch_id: '2',
+            publisher: { uid: 1, nickname: 'A' },
+            item_id: 3,
+            name: '小麦',
+            price: 10,
+            visit_code: '7AC269ZP',
+            stale_period: false,
+          },
+          {
+            publish_id: '2',
+            batch_id: '2',
+            publisher: { uid: 2, nickname: 'B' },
+            item_id: 4,
+            name: '玉米',
+            price: 11,
+            visit_code: '',
+            stale_period: true,
+          },
+        ],
+        page_size: 10,
+      },
+    }),
+  )
+  const list = await source.list(FAKE_TOKEN, { type: 'Crop' })
+  assert.deepEqual(list.entries[0].visitCode, {
+    available: true,
+    code: '7AC269ZP',
+    remainSeconds: 0,
+  })
+  assert.deepEqual(list.entries[0].stalePeriod, { remainSeconds: 0, expireAt: null })
+  assert.deepEqual(list.entries[1].visitCode, {
+    available: false,
+    code: null,
+    remainSeconds: 0,
+  })
+  assert.deepEqual(list.entries[1].stalePeriod, { remainSeconds: 0, expireAt: null })
+})
+
 test('list 支持扁平 item 结构与默认 filterItemId=0、prev_batch_id 字符串', async () => {
   const { source, fetchImpl } = createSource(({ url }) => {
     assert.equal(
       url,
-      `${MARKET_BASE}/event/hyg_wet_market/market/list?type=Goods&filter_item_id=0&game_biz=hyg_cn&lang=zh-cn`,
+      `${MARKET_BASE}/event/hyg_wet_market/market/list?type=Seed&filter_item_id=0&game_biz=hyg_cn&lang=zh-cn`,
     )
     return jsonResponse(200, {
       retcode: 0,
@@ -615,7 +661,7 @@ test('list 支持扁平 item 结构与默认 filterItemId=0、prev_batch_id 字�
     })
   })
 
-  const list = await source.list(FAKE_TOKEN, { type: 'Goods', filterItemId: 0 })
+  const list = await source.list(FAKE_TOKEN, { type: 'Seed', filterItemId: 0 })
   assert.equal(fetchImpl.calls.length, 1)
   assert.equal(list.entries.length, 1)
   assert.equal(list.entries[0].publishId, 'p1')
@@ -625,30 +671,110 @@ test('list 支持扁平 item 结构与默认 filterItemId=0、prev_batch_id 字�
   assert.equal(list.curRefreshEndTime, null)
 })
 
+test('list 对 Goods 分别请求家具/服饰并按 publish_id 合并', async () => {
+  const { source, fetchImpl } = createSource(({ url }) => {
+    if (url.includes('category_l1=4')) {
+      return jsonResponse(200, {
+        retcode: 0,
+        data: {
+          entries: [
+            {
+              publish_id: '900',
+              batch_id: '500',
+              publisher: { uid: 1, nickname: 'A' },
+              item: { item_id: 301, name: '家具', price: 30, category_l1: 4, category_l2: 0 },
+              visit_code: null,
+              stale_period: null,
+            },
+          ],
+          page_size: 10,
+          cur_batch_id: '500',
+          prev_batch_id: null,
+          cur_refresh_end_time: '1766684000',
+        },
+      })
+    }
+    assert.ok(url.includes('category_l1=5'))
+    return jsonResponse(200, {
+      retcode: 0,
+      data: {
+        entries: [
+          {
+            publish_id: '950',
+            batch_id: '500',
+            publisher: { uid: 2, nickname: 'B' },
+            item: { item_id: 302, name: '服饰', price: 40, category_l1: 5, category_l2: 0 },
+            visit_code: null,
+            stale_period: null,
+          },
+        ],
+        page_size: 10,
+        cur_batch_id: '500',
+        prev_batch_id: '499',
+        cur_refresh_end_time: '1766684001',
+      },
+    })
+  })
+
+  const list = await source.list(FAKE_TOKEN, { type: 'Goods', filterItemId: 0 })
+
+  assert.deepEqual(fetchImpl.calls.map((call) => call.url), [
+    `${MARKET_BASE}/event/hyg_wet_market/goods/list?category_l1=4&category_l2=0&filter_item_id=0&game_biz=hyg_cn&lang=zh-cn`,
+    `${MARKET_BASE}/event/hyg_wet_market/goods/list?category_l1=5&category_l2=0&filter_item_id=0&game_biz=hyg_cn&lang=zh-cn`,
+  ])
+  assert.equal(list.type, 'Goods')
+  assert.deepEqual(list.entries.map((entry) => entry.publishId), ['950', '900'])
+  assert.equal(list.pageSize, 10)
+  assert.equal(list.curBatchId, '500')
+  assert.equal(list.prevBatchId, '499')
+  assert.equal(list.curRefreshEndTime, iso(1766684000))
+})
+
 test('filterOptions 映射 dict_type、offset/limit、value 仅非空时发送，并保留响应 offset/hasMore', async () => {
-  const responses = [
-    { items: [{ id: 5, value: '小麦' }, { id: '6', value: '玉米' }], has_more: true, offset: '20' },
-    { items: [], has_more: false, offset: 0 },
-    { items: [{ id: 1, value: '肥料' }], has_more: false, offset: 10 },
-  ]
   const { source, fetchImpl, log } = createSource(({ url }) => {
-    if (fetchImpl.calls.length === 1) {
+    if (url.includes('dict_type=seed')) {
       assert.equal(
         url,
         `${MARKET_BASE}/event/hyg_wet_market/market/filter_options?dict_type=seed&offset=10&limit=10&value=%E9%BA%A6&game_biz=hyg_cn&lang=zh-cn`,
       )
-    } else if (fetchImpl.calls.length === 2) {
+      return jsonResponse(200, {
+        retcode: 0,
+        data: { items: [{ id: 5, value: '小麦' }, { id: '6', value: '玉米' }], has_more: true, offset: '20' },
+      })
+    }
+    if (url.includes('dict_type=crop')) {
       assert.equal(
         url,
         `${MARKET_BASE}/event/hyg_wet_market/market/filter_options?dict_type=crop&offset=0&limit=10&game_biz=hyg_cn&lang=zh-cn`,
       )
-    } else {
+      return jsonResponse(200, { retcode: 0, data: { items: [], has_more: false, offset: 0 } })
+    }
+    if (url.includes('dict_type=furniture')) {
       assert.equal(
         url,
-        `${MARKET_BASE}/event/hyg_wet_market/market/filter_options?dict_type=goods&offset=0&limit=5&value=g&game_biz=hyg_cn&lang=zh-cn`,
+        `${MARKET_BASE}/event/hyg_wet_market/market/filter_options?dict_type=furniture&offset=0&limit=5&value=g&game_biz=hyg_cn&lang=zh-cn`,
       )
+      return jsonResponse(200, {
+        retcode: 0,
+        data: {
+          items: [{ id: 1, value: '肥料' }, { id: 2, value: '木凳' }],
+          has_more: true,
+          offset: 10,
+        },
+      })
     }
-    return jsonResponse(200, { retcode: 0, data: responses[fetchImpl.calls.length - 1] })
+    assert.equal(
+      url,
+      `${MARKET_BASE}/event/hyg_wet_market/market/filter_options?dict_type=clothing&offset=0&limit=5&value=g&game_biz=hyg_cn&lang=zh-cn`,
+    )
+    return jsonResponse(200, {
+      retcode: 0,
+      data: {
+        items: [{ id: 2, value: '木凳' }, { id: 3, value: '衣服' }],
+        has_more: false,
+        offset: 20,
+      },
+    })
   })
 
   const seed = await source.filterOptions(FAKE_TOKEN, {
@@ -684,19 +810,23 @@ test('filterOptions 映射 dict_type、offset/limit、value 仅非空时发送�
   })
   assert.deepEqual(goods, {
     type: 'Goods',
-    items: [{ itemId: '1', name: '肥料' }],
-    offset: 10,
-    hasMore: false,
+    items: [
+      { itemId: '1', name: '肥料' },
+      { itemId: '2', name: '木凳' },
+      { itemId: '3', name: '衣服' },
+    ],
+    offset: 20,
+    hasMore: true,
   })
-  assert.equal(fetchImpl.calls.length, 3)
+  assert.equal(fetchImpl.calls.length, 4)
   assert.equal(fetchImpl.calls[0].init.method, 'GET')
-  assert.equal(log.entries.filter((entry) => entry.event === 'market.source.request').length, 3)
+  assert.equal(log.entries.filter((entry) => entry.event === 'market.source.request').length, 4)
 })
 
 test('publishMarket 发送 POST JSON（with_visit_code 仅按给定值）并返回 remoteIds', async () => {
   const { source, fetchImpl, log } = createSource(({ url, init, index }) => {
     if (index === 0) {
-      assert.equal(url, `${MARKET_BASE}/event/hyg_wet_market/market/publish`)
+      assert.equal(url, `${MARKET_BASE}/event/hyg_wet_market/market/publish?game_biz=hyg_cn&lang=zh-cn`)
       assert.equal(init.method, 'POST')
       assert.equal(headerValue(init, 'content-type'), 'application/json')
       assert.equal(headerValue(init, 'cookie'), `e_hyg_token=${FAKE_TOKEN}`)
@@ -706,7 +836,7 @@ test('publishMarket 发送 POST JSON（with_visit_code 仅按给定值）并返�
       return jsonResponse(200, { retcode: 0, data: { publish_id: 123, batch_id: '456' } })
     }
     if (index === 1) {
-      assert.equal(url, `${MARKET_BASE}/event/hyg_wet_market/market/publish`)
+      assert.equal(url, `${MARKET_BASE}/event/hyg_wet_market/market/publish?game_biz=hyg_cn&lang=zh-cn`)
       assert.deepEqual(JSON.parse(init.body), { type: 'Seed' })
       return jsonResponse(200, { retcode: 0, data: {} })
     }
@@ -732,7 +862,7 @@ test('publishMarket 发送 POST JSON（with_visit_code 仅按给定值）并返�
 
 test('publishGoods 发送 POST JSON 到 goods/publish，with_visit_code 可选，返回 remoteIds', async () => {
   const { source, fetchImpl } = createSource(({ url, init, index }) => {
-    assert.equal(url, `${MARKET_BASE}/event/hyg_wet_market/goods/publish`)
+    assert.equal(url, `${MARKET_BASE}/event/hyg_wet_market/goods/publish?game_biz=hyg_cn&lang=zh-cn`)
     assert.equal(init.method, 'POST')
     assert.equal(headerValue(init, 'cookie'), `e_hyg_token=${FAKE_TOKEN}`)
     if (index === 0) {

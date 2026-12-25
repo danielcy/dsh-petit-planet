@@ -1,12 +1,13 @@
 // Anonymous xbgdtool market writer.
 //
-// Only POSTs to `${baseUrl}/v1/guest/publish` with credentials:'omit'.
+// Only POSTs to `${baseUrl}/9QOGpLQP5SxypD4W/v1/guest/publish` with credentials:'omit'.
 // Never sends Cookie/Authorization, never includes a `consign` field.
 // Logs only counts/status/duration/classification, never code/body/cookie.
 
 import { log as hostLog } from './log.js'
 
 const DEFAULT_BASE_URL = 'https://xbgdtool.com'
+const API_BASE_PATH = '/9QOGpLQP5SxypD4W'
 const PUBLISH_PATH = '/v1/guest/publish'
 const DEFAULT_TIMEOUT_MS = 10000
 const MAX_MESSAGE_LENGTH = 200
@@ -190,7 +191,7 @@ export function createXbgdtoolWriter({
   async function publish(input) {
     const { code, day, shareSanha, prices, seeds, shop } = normalizeInput(input)
     const counts = { prices: prices.length, seeds: seeds.length, shop: shop.length }
-    const url = `${normalizedBaseUrl}${PUBLISH_PATH}`
+    const url = `${normalizedBaseUrl}${API_BASE_PATH}${PUBLISH_PATH}`
     const controller = new AbortController()
     let timer
     const timeoutPromise = new Promise((_, reject) => {

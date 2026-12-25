@@ -30,7 +30,11 @@ const MARKET_PATHS = Object.freeze({
   filterOptions: '/event/hyg_wet_market/market/filter_options',
   publishMarket: '/event/hyg_wet_market/market/publish',
   publishGoods: '/event/hyg_wet_market/goods/publish',
+  goodsList: '/event/hyg_wet_market/goods/list',
 })
+
+const GOODS_L1 = Object.freeze([4, 5])
+const GOODS_DICT_TYPES = Object.freeze(['furniture', 'clothing'])
 
 const DICT_TYPES = Object.freeze({ Crop: 'crop', Seed: 'seed', Goods: 'goods' })
 const MARKET_TYPES = new Set(['Crop', 'Seed', 'Goods'])
@@ -198,6 +202,10 @@ function normalizeVisitCode(raw) {
   if (raw === undefined || raw === null) {
     return { available: false, code: null, remainSeconds: 0 }
   }
+  if (typeof raw === 'string') {
+    const code = raw.trim()
+    return { available: code !== '', code: code !== '' ? code : null, remainSeconds: 0 }
+  }
   if (!isPlainObject(raw)) throw malformed()
   const available =
     raw.available === true || raw.available === 1 || raw.available === '1'
@@ -210,6 +218,9 @@ function normalizeVisitCode(raw) {
 
 function normalizeStalePeriod(raw) {
   if (raw === undefined || raw === null) {
+    return { remainSeconds: 0, expireAt: null }
+  }
+  if (typeof raw === 'boolean') {
     return { remainSeconds: 0, expireAt: null }
   }
   if (!isPlainObject(raw)) throw malformed()
@@ -270,6 +281,55 @@ function normalizeHome({ json }) {
       cropPriceFromMarketPool: Boolean(data.crop_price_from_market_pool),
     },
     lastSaveTime: toIso(data.last_save_time ?? null),
+  }
+}
+
+function comparePublishIdsDesc(left, right) {
+  if (left === right) return 0
+  if (left === '') return 1
+  if (right === '') return -1
+  if (/^\d+$/.test(left) && /^\d+$/.test(right)) {
+    const a = BigInt(left)
+    const b = BigInt(right)
+    return a === b ? 0 : a > b ? -1 : 1
+  }
+  return left.localeCompare(right)
+}
+
+function mergeGoodsLists(left, right) {
+  const seen = new Map()
+  for (const entry of [...left.entries, ...right.entries]) {
+    const key =
+      entry.publishId !== ''
+        ? `publish:${entry.publishId}`
+        : `item:${entry.batchId}:${entry.item.itemId}:${entry.item.price}`
+    if (!seen.has(key)) seen.set(key, entry)
+  }
+  return {
+    type: 'Goods',
+    entries: [...seen.values()].sort((a, b) =>
+      comparePublishIdsDesc(a.publishId, b.publishId),
+    ),
+    pageSize: Math.max(left.pageSize, right.pageSize),
+    curBatchId: left.curBatchId || right.curBatchId,
+    prevBatchId: left.prevBatchId ?? right.prevBatchId,
+    curRefreshEndTime: left.curRefreshEndTime ?? right.curRefreshEndTime,
+  }
+}
+
+function mergeGoodsOptions(left, right) {
+  const seen = new Set()
+  const items = []
+  for (const item of [...left.items, ...right.items]) {
+    if (seen.has(item.itemId)) continue
+    seen.add(item.itemId)
+    items.push(item)
+  }
+  return {
+    type: 'Goods',
+    items,
+    offset: Math.max(left.offset, right.offset),
+    hasMore: left.hasMore || right.hasMore,
   }
 }
 
@@ -704,6 +764,27 @@ export function createMarketSource({
         throw makeError('invalid', '无效的市集类型', {})
       }
       const filterId = validateNonNegativeInt(filterItemId, 0, 'filterItemId')
+      if (type === 'Goods') {
+        const pages = await Promise.all(
+          GOODS_L1.map((categoryL1) =>
+            execute('list', {
+              url:
+                `${marketOrigin}${MARKET_PATHS.goodsList}` +
+                buildQuery([
+                  ['category_l1', String(categoryL1)],
+                  ['category_l2', '0'],
+                  ['filter_item_id', String(filterId)],
+                  ['game_biz', GAME_BIZ],
+                  ['lang', LANG],
+                ]),
+              method: 'GET',
+              headers: { ...MARKET_HEADERS, Cookie: `e_hyg_token=${value}` },
+              normalize: (context) => normalizeList(context, type),
+            }),
+          ),
+        )
+        return mergeGoodsLists(pages[0], pages[1])
+      }
       return execute('list', {
         url:
           `${marketOrigin}${MARKET_PATHS.list}` +
@@ -727,21 +808,27 @@ export function createMarketSource({
       const safeOffset = validateNonNegativeInt(offset, 0, 'offset')
       const safeLimit = validateNonNegativeInt(limit, 10, 'limit')
       const safeQuery = typeof query === 'string' ? query : ''
-      return execute('filterOptions', {
-        url:
-          `${marketOrigin}${MARKET_PATHS.filterOptions}` +
-          buildQuery([
-            ['dict_type', DICT_TYPES[type]],
-            ['offset', String(safeOffset)],
-            ['limit', String(safeLimit)],
-            ...(safeQuery !== '' ? [['value', safeQuery]] : []),
-            ['game_biz', GAME_BIZ],
-            ['lang', LANG],
-          ]),
-        method: 'GET',
-        headers: { ...MARKET_HEADERS, Cookie: `e_hyg_token=${value}` },
-        normalize: (context) => normalizeOptions(context, type),
-      })
+      const dictTypes = type === 'Goods' ? GOODS_DICT_TYPES : [DICT_TYPES[type]]
+      const pages = await Promise.all(
+        dictTypes.map((dictType) =>
+          execute('filterOptions', {
+            url:
+              `${marketOrigin}${MARKET_PATHS.filterOptions}` +
+              buildQuery([
+                ['dict_type', dictType],
+                ['offset', String(safeOffset)],
+                ['limit', String(safeLimit)],
+                ...(safeQuery !== '' ? [['value', safeQuery]] : []),
+                ['game_biz', GAME_BIZ],
+                ['lang', LANG],
+              ]),
+            method: 'GET',
+            headers: { ...MARKET_HEADERS, Cookie: `e_hyg_token=${value}` },
+            normalize: (context) => normalizeOptions(context, type),
+          }),
+        ),
+      )
+      return type === 'Goods' ? mergeGoodsOptions(pages[0], pages[1]) : pages[0]
     },
 
     async publishMarket(token, { type, withVisitCode } = {}) {
@@ -754,7 +841,7 @@ export function createMarketSource({
         payload.with_visit_code = Boolean(withVisitCode)
       }
       return execute('publishMarket', {
-        url: `${marketOrigin}${MARKET_PATHS.publishMarket}`,
+        url: `${marketOrigin}${MARKET_PATHS.publishMarket}?game_biz=${GAME_BIZ}&lang=${LANG}`,
         method: 'POST',
         headers: {
           ...MARKET_HEADERS,
@@ -774,7 +861,7 @@ export function createMarketSource({
         payload.with_visit_code = Boolean(withVisitCode)
       }
       return execute('publishGoods', {
-        url: `${marketOrigin}${MARKET_PATHS.publishGoods}`,
+        url: `${marketOrigin}${MARKET_PATHS.publishGoods}?game_biz=${GAME_BIZ}&lang=${LANG}`,
         method: 'POST',
         headers: {
           ...MARKET_HEADERS,
