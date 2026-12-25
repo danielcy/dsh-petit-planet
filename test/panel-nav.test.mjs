@@ -35,25 +35,33 @@ const moneySnapshot = JSON.parse(readFileSync(new URL('../data/money.json', impo
 // 星海旅行同理，直接读仓库里的真快照验证查询区与分区骨架。
 const starseaSnapshot = JSON.parse(readFileSync(new URL('../data/starsea.json', import.meta.url), 'utf8'))
 
-test('渲染五个 tab，默认选中档案，顺序为档案/图鉴/攻略/联机/工坊', () => {
+test('渲染五个顶层 tab，默认选中档案，顺序为档案/图鉴/攻略/市集/工坊', () => {
   const html = renderToStaticMarkup(createElement(Panel, {}))
-  assert.equal((html.match(/role="tab"/g) ?? []).length, 5)
+  const topTabs = html.match(/<button[^>]*class="pp-tab"[^>]*>/g) ?? []
+  assert.equal(topTabs.length, 5)
   assert.match(html, /role="tab"[^>]*aria-selected="true"[^>]*>档案/)
   assert.match(html, /role="tab"[^>]*aria-selected="false"[^>]*>图鉴/)
   assert.match(html, /role="tab"[^>]*aria-selected="false"[^>]*>攻略/)
-  assert.match(html, /role="tab"[^>]*aria-selected="false"[^>]*>联机/)
+  assert.match(html, /role="tab"[^>]*aria-selected="false"[^>]*>市集/)
   assert.match(html, /role="tab"[^>]*aria-selected="false"[^>]*>工坊/)
   assert.match(html, /role="tab"[^>]*aria-controls="pp-pane-workshop"[^>]*aria-selected="false"[^>]*>工坊/)
-  const order = ['>档案<', '>图鉴<', '>攻略<', '>联机<', '>工坊<'].map((label) => html.indexOf(label))
+  assert.doesNotMatch(html, />联机</)
+  const order = ['>档案<', '>图鉴<', '>攻略<', '>市集<', '>工坊<'].map((label) => html.indexOf(label))
   assert.deepEqual(order, [...order].sort((left, right) => left - right))
-  assert.equal(html.match(/aria-selected="true"/g)?.length, 1)
+  assert.equal(topTabs.filter((tag) => tag.includes('aria-selected="true"')).length, 1)
+  assert.ok(topTabs.some((tag) => tag.includes('pp-tab-online') || tag.includes('id="pp-tab-online"')))
 })
 
-test('五个面板同时挂载，图鉴、攻略、联机与工坊初始隐藏', () => {
+test('五个面板同时挂载，图鉴、攻略、市集与工坊初始隐藏；市集内默认好星友市集', () => {
   const html = renderToStaticMarkup(createElement(Panel, {}))
   assert.equal((html.match(/class="pp-pane"/g) ?? []).length, 5)
   assert.equal((html.match(/class="pp-pane" hidden=""/g) ?? []).length, 4)
-  assert.match(html, /class="pp-pane" hidden=""><div class="pp-online-root"/)
+  assert.match(html, /class="pp-pane" hidden=""><div class="pp-mkt-root"/)
+  assert.match(html, /data-market-nav="true"/)
+  assert.match(html, /role="tab"[^>]*data-market-tab="haoxingyou"[^>]*aria-selected="true"[^>]*>好星友市集/)
+  assert.match(html, /data-market-panel="haoxingyou"/)
+  assert.match(html, /data-market-panel="online"/)
+  assert.match(html, /data-online-root="true"/)
   assert.match(html, /id="pp-pane-workshop"[^>]*class="pp-pane" hidden=""/)
 })
 
