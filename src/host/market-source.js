@@ -79,12 +79,12 @@ function authExpired(status, retcode) {
 
 function errorForRetcode(retcode, status) {
   if (retcode === -100 || retcode === 10001) return authExpired(status, retcode)
-  return makeError('unavailable', `好星友市集返回错误（retcode ${retcode}）`, { status, retcode })
+  return makeError('unavailable', '好星友市集返回异常，请稍后重试', { status, retcode })
 }
 
 function errorForStatus(status, retcode) {
   if (status === 401 || status === 403) return authExpired(status, retcode)
-  return makeError('unavailable', `好星友市集服务异常（HTTP ${status}）`, { status, retcode })
+  return makeError('unavailable', '好星友市集服务暂时不可用，请稍后重试', { status, retcode })
 }
 
 function isPlainObject(value) {
@@ -139,17 +139,19 @@ function toIso(value) {
   return null
 }
 
+function firstString(...values) {
+  for (const value of values) {
+    if (typeof value === 'string') return value
+  }
+  return ''
+}
+
 function normalizePlayer(raw) {
   if (!isPlainObject(raw)) throw malformed()
   return {
     uid: raw.uid === undefined || raw.uid === null ? '' : String(raw.uid),
     nickname: typeof raw.nickname === 'string' ? raw.nickname : '',
-    avatar:
-      typeof raw.avatar_url === 'string'
-        ? raw.avatar_url
-        : typeof raw.avatar === 'string'
-          ? raw.avatar
-          : '',
+    avatar: firstString(raw.avatar_url, raw.avatar),
   }
 }
 
@@ -621,13 +623,14 @@ export function createMarketSource({
         } else if (typeof rawRetcode === 'string' && /^-?\d+$/.test(rawRetcode.trim())) {
           retcode = Number(rawRetcode)
         }
-        if (retcode !== undefined && retcode !== 0) {
-          throw errorForRetcode(retcode, status)
-        }
       }
 
       if (!ok) {
         throw errorForStatus(status, retcode)
+      }
+
+      if (retcode !== undefined && retcode !== 0) {
+        throw errorForRetcode(retcode, status)
       }
 
       if (!jsonParsed && !exchange) {
@@ -688,7 +691,7 @@ export function createMarketSource({
     async home(token) {
       const value = requireToken(token)
       return execute('home', {
-        url: `${marketOrigin}${MARKET_PATHS.home}`,
+        url: `${marketOrigin}${MARKET_PATHS.home}?game_biz=${GAME_BIZ}&lang=${LANG}`,
         method: 'GET',
         headers: { ...MARKET_HEADERS, Cookie: `e_hyg_token=${value}` },
         normalize: normalizeHome,

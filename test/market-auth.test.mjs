@@ -81,6 +81,7 @@ function createScenario({
   exchangeResult = { token: TOKEN_A, maxAgeSeconds: 172800 },
   exchangeImpl,
   refreshMarginMs,
+  readBinding: customReadBinding,
 } = {}) {
   const log = makeLog()
   const clock = makeClock()
@@ -97,7 +98,7 @@ function createScenario({
   }
   const auth = createMarketAuth({
     source,
-    readBinding: () => state.binding,
+    readBinding: customReadBinding ?? (() => state.binding),
     now: clock.now,
     log,
     ...(refreshMarginMs !== undefined ? { refreshMarginMs } : {}),
@@ -275,7 +276,11 @@ test('invalidate 清除缓存，下次使用 fresh exchange 且 refresh 原因�
   assert.deepEqual(tokens, [TOKEN_A, TOKEN_B])
   assert.equal(exchangeCalls.length, 2)
   const refresh = log.events('market.auth.refresh')
-  assert.deepEqual(refresh.map((entry) => entry.fields.reason), ['missing', 'invalidated'])
+  assert.deepEqual(refresh.map((entry) => entry.fields.reason), [
+    'missing',
+    'invalidated',
+    'invalidated',
+  ])
 })
 
 test('绑定身份变化（accountId / uid / region）会重新换票', async () => {
@@ -329,7 +334,11 @@ test('runRead 首次 auth 失败（-100）失效缓存并仅重试一次，第�
   assert.equal(retry.length, 1)
   assert.deepEqual(retry[0].fields, { op: 'read', attempt: 1, reason: '-100' })
   const refresh = log.events('market.auth.refresh')
-  assert.deepEqual(refresh.map((entry) => entry.fields.reason), ['missing', 'invalidated'])
+  assert.deepEqual(refresh.map((entry) => entry.fields.reason), [
+    'missing',
+    'invalidated',
+    'invalidated',
+  ])
   assert.equal(refresh[0].fields.outcome, 'ok')
 })
 
@@ -579,15 +588,17 @@ test('status 返回绑定与令牌快照，不泄露 token/cookie', async () => 
   const { auth, clock, state } = createScenario({
     exchangeImpl: () => ({ token: TOKEN_A, maxAgeSeconds: 3600 }),
   })
+  const expectedKey = `${ACCOUNT_ID}\u0000${UID}\u0000${REGION}`
 
-  const unbound = createScenario({ bindingValue: null }).auth.status()
+  const unbound = await createScenario({ bindingValue: null }).auth.status()
   assert.equal(unbound.bound, false)
   assert.equal(unbound.complete, false)
   assert.equal(unbound.ready, false)
   assert.equal(unbound.reason, 'unbound')
   assert.equal(unbound.hasToken, false)
+  assert.equal('accountKey' in unbound, false)
 
-  const incomplete = createScenario({
+  const incomplete = await createScenario({
     bindingValue: binding({ cookieToken: '' }),
   }).auth.status()
   assert.equal(incomplete.bound, true)
@@ -595,27 +606,299 @@ test('status 返回绑定与令牌快照，不泄露 token/cookie', async () => 
   assert.equal(incomplete.ready, false)
   assert.equal(incomplete.reason, 'incomplete')
   assert.equal(incomplete.hasToken, false)
+  assert.equal('accountKey' in incomplete, false)
 
-  const before = auth.status()
+  const before = await auth.status()
   assert.equal(before.bound, true)
   assert.equal(before.complete, true)
   assert.equal(before.ready, true)
   assert.equal(before.hasToken, false)
+  assert.equal(before.expiresAt, null)
   assert.deepEqual(before.identity, { accountId: ACCOUNT_ID, uid: UID, region: REGION })
+  assert.equal(before.accountKey, expectedKey)
 
   await auth.runRead(async () => 'ok')
-  const after = auth.status()
+  const after = await auth.status()
   assert.equal(after.ready, true)
   assert.equal(after.hasToken, true)
+  assert.equal(after.accountKey, expectedKey)
   assert.equal(after.expiresAt, new Date(clock.now() + 3600 * 1000).toISOString())
   assertNoSecrets(after)
   assertNoSecrets(JSON.stringify(after))
 
   auth.invalidate()
-  assert.equal(auth.status().hasToken, false)
+  assert.equal((await auth.status()).hasToken, false)
 
   state.binding = null
-  assert.equal(auth.status().reason, 'unbound')
+  assert.equal((await auth.status()).reason, 'unbound')
+})
+
+test('status 会 await 异步 readBinding，完成绑定时返回稳定 accountKey（与 token 缓存 key 相同）', async () => {
+  const clock = makeClock()
+  const log = makeLog()
+  const exchangeCalls = []
+  const source = {
+    async exchangeToken(args) {
+      exchangeCalls.push(args)
+      return { token: TOKEN_A, maxAgeSeconds: 3600 }
+    },
+  }
+  let hold = true
+  let releaseHold
+  let holdPromise = new Promise((resolve) => {
+    releaseHold = resolve
+  })
+  let current = binding()
+  const auth = createMarketAuth({
+    source,
+    readBinding: async () => {
+      if (hold) await holdPromise
+      return current
+    },
+    now: clock.now,
+    log,
+  })
+
+  const pending = auth.status()
+  assert.equal(typeof pending.then, 'function')
+  let settled = false
+  pending.then(() => {
+    settled = true
+  })
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.equal(settled, false, 'status() 不能在 readBinding 完成前解析')
+  hold = false
+  releaseHold()
+  const before = await pending
+  assert.deepEqual(before, {
+    bound: true,
+    complete: true,
+    ready: true,
+    identity: { accountId: ACCOUNT_ID, uid: UID, region: REGION },
+    accountKey: `${ACCOUNT_ID}\u0000${UID}\u0000${REGION}`,
+    hasToken: false,
+    expiresAt: null,
+  })
+  assertNoSecrets(before)
+  assertNoSecrets(JSON.stringify(before))
+
+  await auth.runRead(async (token) => {
+    assert.equal(token, TOKEN_A)
+    return 'ok'
+  })
+  const after = await auth.status()
+  assert.deepEqual(after, {
+    bound: true,
+    complete: true,
+    ready: true,
+    identity: { accountId: ACCOUNT_ID, uid: UID, region: REGION },
+    accountKey: `${ACCOUNT_ID}\u0000${UID}\u0000${REGION}`,
+    hasToken: true,
+    expiresAt: new Date(clock.now() + 3600 * 1000).toISOString(),
+  })
+  assertNoSecrets(after)
+
+  // 换绑为不完整绑定：accountKey 必须消失，不能复用旧 identity。
+  current = binding({ cookieToken: '' })
+  hold = true
+  holdPromise = new Promise((resolve) => {
+    releaseHold = resolve
+  })
+  const incompletePending = auth.status()
+  await new Promise((resolve) => setImmediate(resolve))
+  let incompleteSettled = false
+  incompletePending.then(() => {
+    incompleteSettled = true
+  })
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.equal(incompleteSettled, false)
+  hold = false
+  releaseHold()
+  const incomplete = await incompletePending
+  assert.deepEqual(incomplete, {
+    bound: true,
+    complete: false,
+    ready: false,
+    reason: 'incomplete',
+    identity: null,
+    hasToken: false,
+    expiresAt: null,
+  })
+  assert.equal('accountKey' in incomplete, false)
+
+  current = null
+  const unbound = await auth.status()
+  assert.deepEqual(unbound, {
+    bound: false,
+    complete: false,
+    ready: false,
+    reason: 'unbound',
+    identity: null,
+    hasToken: false,
+    expiresAt: null,
+  })
+  assert.equal('accountKey' in unbound, false)
+})
+
+test('readBinding 拒绝或同步抛错：status/runRead 不伪造绑定、不产生未处理拒绝，并记录绑定错误日志', async () => {
+  const secret = 'BINDING_READ_FAIL_SECRET_XYZ'
+  const rejections = [
+    async () => {
+      throw new Error(secret)
+    },
+    () => {
+      throw new Error(secret)
+    },
+    () => Promise.reject(new Error(secret)),
+  ]
+  for (const readBinding of rejections) {
+    const scenario = createScenario({ readBinding })
+    const result = await scenario.auth.status()
+    assert.deepEqual(result, {
+      bound: false,
+      complete: false,
+      ready: false,
+      identity: null,
+      hasToken: false,
+      expiresAt: null,
+    })
+    assert.equal('accountKey' in result, false)
+    assert.equal('reason' in result, false)
+    assertNoSecrets(result)
+    assertNoSecrets(JSON.stringify(result))
+    let check = scenario.log.events('market.auth.check')[0]
+    assert.deepEqual(check.fields, { outcome: 'error', reason: 'binding-error' })
+
+    await assert.rejects(scenario.auth.runRead(async () => 'never'), (error) => {
+      assert.equal(error.name, 'MarketError')
+      assert.equal(error.kind, 'server')
+      assert.equal(error.needsBinding, undefined)
+      assert.equal(error.reason, undefined)
+      assert.match(error.message, /绑定/)
+      assertNoSecrets(error)
+      assertNoSecrets(error.message)
+      return true
+    })
+    await assert.rejects(scenario.auth.runPublish(async () => 'never'), (error) => {
+      assert.equal(error.name, 'MarketError')
+      assert.equal(error.kind, 'server')
+      assertNoSecrets(error)
+      return true
+    })
+    assert.equal(scenario.exchangeCalls.length, 0)
+    const checks = scenario.log.events('market.auth.check')
+    assert.equal(checks.length, 3)
+    for (const entry of checks) {
+      assert.deepEqual(entry.fields, { outcome: 'error', reason: 'binding-error' })
+    }
+    assertNoSecrets(scenario.log.entries)
+  }
+})
+
+test('runRead 重试日志记录实际失败原因/retcode，而不是硬编码 -100', async () => {
+  const cases = [
+    [marketError('auth', { reason: 'expired', retcode: 10001 }), '10001'],
+    [marketError('auth', { reason: 'expired' }), 'expired'],
+    [marketError('unavailable', { retcode: -100 }), '-100'],
+  ]
+  for (const [failure, expectedReason] of cases) {
+    const { auth, log } = createScenario()
+    let calls = 0
+    const value = await auth.runRead(async (token) => {
+      calls += 1
+      if (calls === 1) throw failure
+      return token
+    })
+    assert.equal(value, TOKEN_A)
+    assert.equal(calls, 2)
+    const retry = log.events('market.auth.retry')
+    assert.equal(retry.length, 1)
+    assert.deepEqual(retry[0].fields, { op: 'read', attempt: 1, reason: expectedReason })
+  }
+})
+
+test('invalidate 在清空缓存前记录 invalidated 原因，无缓存时不记录', async () => {
+  const empty = createScenario()
+  empty.auth.invalidate()
+  assert.equal(empty.log.events('market.auth.refresh').length, 0)
+
+  const { auth, log } = createScenario({
+    exchangeImpl: () => ({ token: TOKEN_A, maxAgeSeconds: 3600 }),
+  })
+  await auth.runRead(async () => 'ok')
+  auth.invalidate()
+  let refresh = log.events('market.auth.refresh')
+  assert.deepEqual(
+    refresh.map((entry) => entry.fields),
+    [
+      { reason: 'missing', outcome: 'ok' },
+      { reason: 'invalidated', outcome: 'cleared' },
+    ],
+  )
+  assert.equal((await auth.status()).hasToken, false)
+  await auth.runRead(async () => 'ok')
+  refresh = log.events('market.auth.refresh')
+  assert.deepEqual(
+    refresh.map((entry) => entry.fields),
+    [
+      { reason: 'missing', outcome: 'ok' },
+      { reason: 'invalidated', outcome: 'cleared' },
+      { reason: 'invalidated', outcome: 'ok' },
+    ],
+  )
+})
+
+test('并发读取在冷缓存时合并为一次 exchange；换票期间的 invalidate 不会回填旧 token', async () => {
+  {
+    let release
+    const gate = new Promise((resolve) => {
+      release = resolve
+    })
+    const { auth, exchangeCalls, log } = createScenario({
+      exchangeImpl: async () => {
+        await gate
+        return { token: TOKEN_A, maxAgeSeconds: 3600 }
+      },
+    })
+    const seen = []
+    const first = auth.runRead(async (token) => {
+      seen.push(token)
+      return 'a'
+    })
+    const second = auth.runRead(async (token) => {
+      seen.push(token)
+      return 'b'
+    })
+    await new Promise((resolve) => setImmediate(resolve))
+    release()
+    assert.deepEqual(await Promise.all([first, second]), ['a', 'b'])
+    assert.deepEqual(seen, [TOKEN_A, TOKEN_A])
+    assert.equal(exchangeCalls.length, 1)
+    assert.equal(log.events('market.auth.exchange').length, 1)
+  }
+  {
+    let release
+    const gate = new Promise((resolve) => {
+      release = resolve
+    })
+    let count = 0
+    const { auth, exchangeCalls } = createScenario({
+      exchangeImpl: async () => {
+        count += 1
+        if (count === 1) await gate
+        return { token: count === 1 ? TOKEN_A : TOKEN_B, maxAgeSeconds: 3600 }
+      },
+    })
+    const first = auth.runRead(async (token) => token)
+    await new Promise((resolve) => setImmediate(resolve))
+    assert.equal(exchangeCalls.length, 1)
+    auth.invalidate()
+    release()
+    assert.equal(await first, TOKEN_A)
+    assert.equal((await auth.status()).hasToken, false)
+    assert.equal(await auth.runRead(async (token) => token), TOKEN_B)
+    assert.equal(exchangeCalls.length, 2)
+  }
 })
 
 test('所有 auth 日志字段仅含允许的枚举/时长，绝不含 token、cookie 或 ltoken', async () => {

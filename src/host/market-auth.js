@@ -28,17 +28,27 @@ function makeMarketError(kind, message, detail = {}) {
   return error
 }
 
+function authMessage(reason) {
+  if (reason === 'unbound') return '尚未绑定米游社账号，请先完成绑定'
+  if (reason === 'incomplete') return '当前绑定信息不完整，请重新扫码绑定'
+  return '好星友市集登录态已过期，请重新扫码'
+}
+
 function authFailure(reason, cause) {
-  const message =
-    reason === 'unbound'
-      ? '尚未绑定米游社账号，请先完成绑定'
-      : reason === 'incomplete'
-        ? '当前绑定信息不完整，请重新扫码绑定'
-        : '好星友市集登录态已过期，请重新扫码'
   const detail = { needsBinding: true, reason }
   if (typeof cause?.retcode === 'number') detail.retcode = cause.retcode
   if (typeof cause?.status === 'number') detail.status = cause.status
-  return makeMarketError('auth', message, detail)
+  return makeMarketError('auth', authMessage(reason), detail)
+}
+
+function bindingError() {
+  return makeMarketError('server', '无法读取当前绑定信息，请稍后重试', {})
+}
+
+function failureReason(error) {
+  if (typeof error?.retcode === 'number') return String(error.retcode)
+  if (typeof error?.reason === 'string' && error.reason !== '') return error.reason
+  return 'auth'
 }
 
 function isAuthFailure(error) {
@@ -129,6 +139,8 @@ export function createMarketAuth({
 
   let cache = null // { key, identity, token, expiresAt }
   let invalidated = false
+  let generation = 0
+  let inFlight = null // { key, generation, promise }
 
   function readNowMs() {
     const current = now()
@@ -141,13 +153,11 @@ export function createMarketAuth({
   }
 
   async function resolveBinding() {
-    let raw = null
     try {
-      raw = await readBinding()
+      return validateBinding(await readBinding())
     } catch {
-      raw = null
+      return { ok: false, bindingError: true }
     }
-    return validateBinding(raw)
   }
 
   function normalizeExchangeError(error) {
@@ -164,7 +174,7 @@ export function createMarketAuth({
     return makeMarketError('server', '好星友市集登录态换票失败，请稍后重试', {})
   }
 
-  async function issueToken(validation, reason) {
+  async function issueToken(validation, reason, startGeneration) {
     const started = readNowMs()
     try {
       const exchanged = await source.exchangeToken({
@@ -180,13 +190,16 @@ export function createMarketAuth({
         throw makeMarketError('server', '好星友市集登录态换票失败，请稍后重试', {})
       }
       const maxAgeSeconds = normalizeMaxAge(exchanged.maxAgeSeconds)
-      cache = {
-        key: validation.key,
-        identity: { ...validation.identity },
-        token,
-        expiresAt: readNowMs() + maxAgeSeconds * 1000,
+      const expiresAt = readNowMs() + maxAgeSeconds * 1000
+      if (generation === startGeneration) {
+        cache = {
+          key: validation.key,
+          identity: { ...validation.identity },
+          token,
+          expiresAt,
+        }
+        invalidated = false
       }
-      invalidated = false
       log?.info?.('market.auth.refresh', { reason, outcome: 'ok' })
       log?.info?.('market.auth.exchange', {
         outcome: 'ok',
@@ -206,8 +219,33 @@ export function createMarketAuth({
     }
   }
 
+  function startIssue(validation, reason) {
+    if (
+      inFlight &&
+      inFlight.key === validation.key &&
+      inFlight.generation === generation
+    ) {
+      return inFlight.promise
+    }
+    const startGeneration = generation
+    let promise
+    promise = (async () => {
+      try {
+        return await issueToken(validation, reason, startGeneration)
+      } finally {
+        if (inFlight?.promise === promise) inFlight = null
+      }
+    })()
+    inFlight = { key: validation.key, generation: startGeneration, promise }
+    return promise
+  }
+
   async function getToken() {
     const validation = await resolveBinding()
+    if (validation.bindingError) {
+      log?.warn?.('market.auth.check', { outcome: 'error', reason: 'binding-error' })
+      throw bindingError()
+    }
     if (!validation.ok) {
       log?.info?.('market.auth.check', {
         outcome: validation.reason,
@@ -222,39 +260,37 @@ export function createMarketAuth({
       if (cache.expiresAt - nowMs > margin) {
         return cache.token
       }
-      return issueToken(validation, 'expiring')
+      return startIssue(validation, 'expiring')
     }
 
     const hadOtherIdentity = cache !== null && cache.key !== validation.key
     if (hadOtherIdentity) cache = null
     const reason = !hadOtherIdentity && invalidated ? 'invalidated' : 'missing'
-    return issueToken(validation, reason)
+    return startIssue(validation, reason)
   }
 
   function invalidate() {
+    generation += 1
+    if (cache !== null) {
+      log?.info?.('market.auth.refresh', { reason: 'invalidated', outcome: 'cleared' })
+    }
     cache = null
     invalidated = true
   }
 
-  function status() {
-    let raw = null
-    try {
-      raw = readBinding()
-    } catch {
-      raw = null
-    }
-    if (raw && typeof raw.then === 'function') {
+  async function status() {
+    const validation = await resolveBinding()
+    if (validation.bindingError) {
+      log?.warn?.('market.auth.check', { outcome: 'error', reason: 'binding-error' })
       return {
         bound: false,
         complete: false,
         ready: false,
-        reason: 'unbound',
         identity: null,
         hasToken: false,
         expiresAt: null,
       }
     }
-    const validation = validateBinding(raw)
     if (!validation.ok) {
       return {
         bound: validation.bound,
@@ -274,6 +310,7 @@ export function createMarketAuth({
       complete: true,
       ready: true,
       identity: { ...validation.identity },
+      accountKey: validation.key,
       hasToken: tokenCached,
       expiresAt: tokenCached ? new Date(cache.expiresAt).toISOString() : null,
     }
@@ -288,14 +325,16 @@ export function createMarketAuth({
   async function runRead(fn) {
     assertRunner(fn)
     const token = await getToken()
+    let failure
     try {
       return await fn(token)
     } catch (error) {
       if (!isAuthFailure(error)) throw error
+      failure = error
     }
 
     invalidate()
-    log?.warn?.('market.auth.retry', { op: 'read', attempt: 1, reason: '-100' })
+    log?.warn?.('market.auth.retry', { op: 'read', attempt: 1, reason: failureReason(failure) })
     const freshToken = await getToken()
     try {
       return await fn(freshToken)

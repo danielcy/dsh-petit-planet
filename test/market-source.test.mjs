@@ -384,7 +384,7 @@ const emptyCountdown = {
 
 test('home 请求 URL/头正确（Cookie 仅 e_hyg_token），并归一化全部字段', async () => {
   const { source, fetchImpl, log } = createSource(({ url, init }) => {
-    assert.equal(url, `${MARKET_BASE}/event/hyg_wet_market/shop/home`)
+    assert.equal(url, `${MARKET_BASE}/event/hyg_wet_market/shop/home?game_biz=hyg_cn&lang=zh-cn`)
     assert.equal(init.method, 'GET')
     assert.equal(init.body, undefined)
     assert.equal(headerValue(init, 'accept'), 'application/json')
@@ -751,22 +751,46 @@ test('publishGoods 发送 POST JSON 到 goods/publish，with_visit_code 可选�
 })
 
 test('共享信号量：exchange 与 market 调用合计最多 4 个并发', async () => {
+  const gates = []
   const { source, fetchImpl } = createSource(async ({ url }) => {
-    await new Promise((resolve) => setTimeout(resolve, 12))
+    await new Promise((resolve) => {
+      gates.push(resolve)
+    })
     if (url.includes('/common/badge/v1/login/account')) {
       return jsonResponse(200, { retcode: 0 }, ['e_hyg_token=T; Max-Age=172800'])
     }
     return jsonResponse(200, homeRaw)
   }, { maxConcurrent: 4 })
 
-  const results = await Promise.all([
+  const pending = [
     source.exchangeToken({
       cookieToken: FAKE_COOKIE_TOKEN,
       accountId: FAKE_ACCOUNT_ID,
       role: { uid: '10001', region: 'prod_gf_cn' },
     }),
     ...Array.from({ length: 8 }, () => source.home(FAKE_TOKEN)),
-  ])
+  ]
+  const tick = () => new Promise((resolve) => setImmediate(resolve))
+  async function waitUntil(predicate) {
+    for (let turn = 0; turn < 200 && !predicate(); turn += 1) await tick()
+    assert.equal(predicate(), true)
+  }
+
+  let released = 0
+  while (released < 9) {
+    await waitUntil(
+      () =>
+        gates.length === Math.min(4, 9 - released) &&
+        fetchImpl.calls.length === Math.min(9, released + 4),
+    )
+    assert.ok(fetchImpl.getMaxInFlight() <= 4)
+    const batch = gates.splice(0)
+    released += batch.length
+    for (const release of batch) release()
+    await tick()
+    assert.ok(fetchImpl.getMaxInFlight() <= 4)
+  }
+  const results = await Promise.all(pending)
   assert.equal(results.length, 9)
   assert.equal(fetchImpl.calls.length, 9)
   assert.equal(fetchImpl.getMaxInFlight(), 4)
@@ -951,6 +975,105 @@ test('non-JSON 与畸形结构分类为 server，invalid 参数不发请求', as
       (error) => expectMarketError(error, { kind: 'invalid' }),
     )
     assert.equal(fetchImpl.calls.length, 0)
+  }
+})
+
+test('错误消息不暴露 retcode/HTTP 状态码，诊断信息只保留在字段与日志', async () => {
+  {
+    const { source, log } = createSource(() => jsonResponse(500, { message: 'RAW_BODY_500' }))
+    await assert.rejects(source.home(FAKE_TOKEN), (error) => {
+      expectMarketError(error, { kind: 'unavailable', status: 500 })
+      assert.equal(error.message.includes('好星友市集'), true)
+      assert.equal(error.message.includes('请稍后重试'), true)
+      for (const token of ['500', 'HTTP', 'status', 'retcode', 'RAW_BODY_500']) {
+        assert.equal(error.message.includes(token), false, `message leaked ${token}`)
+      }
+      return true
+    })
+    const errorLog = log.entries.find((entry) => entry.event === 'market.source.error')
+    assert.equal(errorLog.fields.kind, 'unavailable')
+    assert.equal(errorLog.fields.status, 500)
+  }
+  {
+    const { source, log } = createSource(() => jsonResponse(200, { retcode: 1234, message: 'RAW_BODY_1234' }))
+    await assert.rejects(source.list(FAKE_TOKEN, { type: 'Crop' }), (error) => {
+      expectMarketError(error, { kind: 'unavailable', retcode: 1234, status: 200 })
+      assert.equal(error.message.includes('好星友市集'), true)
+      assert.equal(error.message.includes('请稍后重试'), true)
+      for (const token of ['1234', 'HTTP', 'status', 'retcode', 'RAW_BODY_1234']) {
+        assert.equal(error.message.includes(token), false, `message leaked ${token}`)
+      }
+      return true
+    })
+    const errorLog = log.entries.find((entry) => entry.event === 'market.source.error')
+    assert.equal(errorLog.fields.kind, 'unavailable')
+    assert.equal(errorLog.fields.status, 200)
+    assert.equal(errorLog.fields.retcode, 1234)
+  }
+  {
+    const { source } = createSource(() => jsonResponse(401, { retcode: 10001, message: 'RAW_BODY_401' }))
+    await assert.rejects(source.home(FAKE_TOKEN), (error) => {
+      expectMarketError(error, {
+        kind: 'auth', reason: 'expired', needsBinding: true, status: 401, retcode: 10001,
+      })
+      assert.equal(error.message.includes('请重新扫码'), true)
+      for (const token of ['401', '10001', 'HTTP', 'status', 'retcode', 'RAW_BODY_401']) {
+        assert.equal(error.message.includes(token), false, `message leaked ${token}`)
+      }
+      return true
+    })
+  }
+})
+
+test('非 2xx 优先按 HTTP 分类，不被响应体中的 retcode 改写', async () => {
+  {
+    const { source } = createSource(() => jsonResponse(500, { retcode: -100, message: 'busy' }))
+    await assert.rejects(source.home(FAKE_TOKEN), (error) => {
+      expectMarketError(error, { kind: 'unavailable', status: 500, retcode: -100 })
+      assert.equal(error.needsBinding, undefined)
+      assert.equal(error.reason, undefined)
+      return true
+    })
+  }
+  {
+    const { source } = createSource(() => jsonResponse(401, { retcode: 1234, message: 'unauthorized' }))
+    await assert.rejects(source.home(FAKE_TOKEN), (error) => {
+      expectMarketError(error, {
+        kind: 'auth', reason: 'expired', needsBinding: true, status: 401, retcode: 1234,
+      })
+      return true
+    })
+  }
+  {
+    const { source } = createSource(() => jsonResponse(500, { retcode: 0, data: {} }))
+    await assert.rejects(source.home(FAKE_TOKEN), (error) => {
+      expectMarketError(error, { kind: 'unavailable', status: 500 })
+      return true
+    })
+  }
+})
+
+test('redirect: manual 下的 3xx/0 状态按不可用处理，不泄露状态码', async () => {
+  for (const status of [302, 0]) {
+    const { source, fetchImpl } = createSource(() => emptyResponse(status))
+    await assert.rejects(source.home(FAKE_TOKEN), (error) => {
+      expectMarketError(error, { kind: 'unavailable', status })
+      assert.equal(error.uncertain, undefined)
+      assert.equal(error.message.includes('请稍后重试'), true)
+      assert.equal(error.message.includes(String(status)), false)
+      return true
+    })
+    assert.equal(fetchImpl.calls.length, 1)
+    assert.equal(fetchImpl.calls[0].init.redirect, 'manual')
+  }
+  {
+    const { source } = createSource(() => emptyResponse(302))
+    await assert.rejects(source.publishGoods(FAKE_TOKEN, {}), (error) => {
+      expectMarketError(error, { kind: 'unavailable', status: 302 })
+      assert.equal(error.uncertain, undefined)
+      assert.equal(error.message.includes('302'), false)
+      return true
+    })
   }
 })
 
