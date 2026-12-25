@@ -826,6 +826,16 @@ test('publish：已有成功目标重试不重复写入；xbgdtool 不可用时�
   assert.equal(source.calls.goods.length, 1)
   assert.equal(writer.calls.length, 0)
   assert.equal(service.calls.length, 2)
+  assert.deepEqual(log.events('market.publish.result').at(-1).fields, {
+    planId: preview.planId,
+    selected: 3,
+    success: 3,
+    failed: 0,
+    unknown: 0,
+    executed: 3,
+    reused: 0,
+    planKept: true,
+  })
 
   const second = await publisher.publish({ planId: preview.planId })
   assert.deepEqual(
@@ -836,8 +846,39 @@ test('publish：已有成功目标重试不重复写入；xbgdtool 不可用时�
   assert.equal(source.calls.goods.length, 1)
   assert.equal(writer.calls.length, 0)
   assert.equal(service.calls.length, 3)
-  assert.equal(log.events('market.publish.target').length, 3, 'reused results emit no new target log')
-  assert.equal(log.events('market.publish.result').at(-1).fields.planKept, true)
+  const targetLogs = log.events('market.publish.target')
+  assert.equal(targetLogs.length, 6, 'executed and reused targets each emit one target log')
+  assert.deepEqual(
+    targetLogs.slice(0, 3).map((entry) => [entry.fields.target, entry.fields.reused]),
+    [
+      ['official-crops', false],
+      ['official-seeds', false],
+      ['official-goods', false],
+    ],
+  )
+  assert.deepEqual(
+    targetLogs.slice(3).map((entry) => [entry.fields.target, entry.fields.reused]),
+    [
+      ['official-crops', true],
+      ['official-seeds', true],
+      ['official-goods', true],
+    ],
+  )
+  for (const entry of targetLogs.slice(3)) {
+    assert.equal(entry.fields.status, 'success')
+    assert.equal(entry.fields.durationMs, 0)
+    assert.equal(entry.fields.hasUncertain, false)
+  }
+  assert.deepEqual(log.events('market.publish.result').at(-1).fields, {
+    planId: preview.planId,
+    selected: 3,
+    success: 3,
+    failed: 0,
+    unknown: 0,
+    executed: 0,
+    reused: 3,
+    planKept: true,
+  })
 })
 
 test('publish：部分失败后默认或子集重试只执行未成功目标，已成功官方写入不重复', async () => {
@@ -873,6 +914,16 @@ test('publish：部分失败后默认或子集重试只执行未成功目标，�
   assert.equal(source.calls.market.length, 2)
   assert.equal(source.calls.goods.length, 1)
   assert.equal(writer.calls.length, 1)
+  assert.deepEqual(
+    log.events('market.publish.target').slice(-2).map((entry) => [entry.fields.target, entry.fields.reused]),
+    [
+      ['official-crops', true],
+      ['official-goods', true],
+    ],
+  )
+  assert.equal(log.events('market.publish.result').at(-1).fields.executed, 0)
+  assert.equal(log.events('market.publish.result').at(-1).fields.reused, 2)
+  assert.equal(log.events('market.publish.result').at(-1).fields.planKept, true)
 
   // Default retry after fixing xbgdtool executes only xbgdtool.
   writerFail = false
@@ -886,7 +937,25 @@ test('publish：部分失败后默认或子集重试只执行未成功目标，�
   assert.equal(source.calls.market.length, 2, 'crops/seeds must not be re-run')
   assert.equal(source.calls.goods.length, 1, 'goods must not be re-run')
   assert.equal(writer.calls.length, 2, 'only xbgdtool is retried')
-  assert.equal(log.events('market.publish.result').at(-1).fields.planKept, false)
+  assert.deepEqual(
+    log.events('market.publish.target').slice(-4).map((entry) => [entry.fields.target, entry.fields.reused]),
+    [
+      ['official-crops', true],
+      ['official-seeds', true],
+      ['official-goods', true],
+      ['xbgdtool', false],
+    ],
+  )
+  assert.deepEqual(log.events('market.publish.result').at(-1).fields, {
+    planId: preview.planId,
+    selected: 4,
+    success: 4,
+    failed: 0,
+    unknown: 0,
+    executed: 1,
+    reused: 3,
+    planKept: false,
+  })
   await assert.rejects(
     () => publisher.publish({ planId: preview.planId }),
     (error) => error.kind === 'not-found',
@@ -942,6 +1011,8 @@ test('publish：非法 targets 全部 invalid，不刷新 home；空数组/省�
     success: 3,
     failed: 0,
     unknown: 0,
+    executed: 3,
+    reused: 0,
     planKept: true,
   })
   assert.equal(log.events('market.publish.plan').filter((entry) => entry.fields.outcome === 'not-found').length, 0)
@@ -1056,6 +1127,7 @@ test('publish：成功路径顺序执行四个目标、注入 source、writer �
     assert.equal(typeof entry.fields.durationMs, 'number')
     assert.ok(entry.fields.durationMs >= 0)
     assert.equal(entry.fields.hasUncertain, false)
+    assert.equal(entry.fields.reused, false)
     assert.equal('retcode' in entry.fields, false)
   }
   assert.deepEqual(log.events('market.publish.result').at(-1).fields, {
@@ -1064,6 +1136,8 @@ test('publish：成功路径顺序执行四个目标、注入 source、writer �
     success: 4,
     failed: 0,
     unknown: 0,
+    executed: 4,
+    reused: 0,
     planKept: false,
   })
 
@@ -1126,6 +1200,8 @@ test('publish：部分失败与未知结果正常返回、计划保留、子集�
     success: 2,
     failed: 1,
     unknown: 1,
+    executed: 4,
+    reused: 0,
     planKept: true,
   })
   const targetLogs = log.events('market.publish.target')
@@ -1149,6 +1225,8 @@ test('publish：部分失败与未知结果正常返回、计划保留、子集�
     success: 1,
     failed: 0,
     unknown: 0,
+    executed: 1,
+    reused: 0,
     planKept: true,
   })
 
@@ -1167,6 +1245,8 @@ test('publish：部分失败与未知结果正常返回、计划保留、子集�
     success: 1,
     failed: 0,
     unknown: 0,
+    executed: 1,
+    reused: 0,
     planKept: false,
   })
   await assert.rejects(
@@ -1217,6 +1297,8 @@ test('publish：auth -100 / auth 失败按 failed 不重试，且不影响其他
     success: 2,
     failed: 2,
     unknown: 0,
+    executed: 4,
+    reused: 0,
     planKept: true,
   })
 })

@@ -660,6 +660,8 @@ export function createMarketPublisher({
 
     const previewTargets = new Map(plan.preview.targets.map((target) => [target.id, target]))
     const results = []
+    let executed = 0
+    let reused = 0
     for (const id of selected) {
       const meta = previewTargets.get(id)
       // A target already recorded as successful on this plan is never
@@ -669,8 +671,19 @@ export function createMarketPublisher({
       const previous = plan.results[id]
       if (previous?.status === 'success') {
         results.push({ ...previous })
+        reused += 1
+        const count = typeof meta?.count === 'number' ? meta.count : 0
+        logger.info('market.publish.target', {
+          target: id,
+          status: previous.status,
+          durationMs: 0,
+          count,
+          hasUncertain: false,
+          reused: true,
+        })
         continue
       }
+      executed += 1
       const started = getNow()
       let result
       let hasUncertain = false
@@ -692,6 +705,7 @@ export function createMarketPublisher({
         durationMs,
         count,
         hasUncertain,
+        reused: false,
         ...(retcode === undefined ? {} : { retcode }),
       })
       plan.results[id] = result
@@ -708,6 +722,8 @@ export function createMarketPublisher({
       success: summary.success,
       failed: summary.failed,
       unknown: summary.unknown,
+      executed,
+      reused,
       planKept: !allSuccess,
     })
     return { results }

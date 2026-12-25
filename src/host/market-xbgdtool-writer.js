@@ -113,19 +113,6 @@ function extractUpstreamError(body, status, secrets = []) {
   return { message: message || defaultHttpMessage(status) }
 }
 
-function hasSuccessSignal(body) {
-  if (body.ok === true || body.success === true) return true
-  if (body.status === 'ok' || body.status === 'success' || numeric(body.status) === 200) return true
-  if (numeric(body.retcode) === 0 || numeric(body.retcode) === 200) return true
-  if (numeric(body.code) === 0 || numeric(body.code) === 200) return true
-  if (body.data !== undefined && body.data !== null) return true
-  if (Array.isArray(body.remoteIds) || Array.isArray(body.remote_ids)) return true
-  for (const key of ['publish_id', 'batch_id', 'publishId', 'batchId', 'id']) {
-    if (body[key] !== undefined && body[key] !== null) return true
-  }
-  return false
-}
-
 function pushRemoteId(target, seen, value) {
   if (typeof value !== 'string' && typeof value !== 'number') return
   if (typeof value === 'number' && !Number.isFinite(value)) return
@@ -313,15 +300,6 @@ export function createXbgdtoolWriter({
           'unavailable',
           upstream.message,
           status === undefined ? {} : { status },
-        )
-      }
-      if (!hasSuccessSignal(body)) {
-        // A 2xx JSON object without any recognized success marker (empty or
-        // unrelated body) is treated as an incomplete response, not success.
-        throw marketError(
-          'unavailable',
-          '星布终端返回不完整，发布结果未知',
-          status === undefined ? { uncertain: true } : { uncertain: true, status },
         )
       }
 

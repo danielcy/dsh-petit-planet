@@ -263,6 +263,9 @@ test('响应不完整 / 非法 JSON / body 读取失败 → unavailable + uncert
   const cases = [
     async () => ({ ok: true, status: 200, text: async () => '' }),
     async () => ({ ok: true, status: 200, text: async () => '{"ok":true' }),
+    async () => ({ ok: true, status: 200, text: async () => '[]' }),
+    async () => ({ ok: true, status: 200, text: async () => 'null' }),
+    async () => ({ ok: true, status: 200, text: async () => '"ok"' }),
     async () => ({
       ok: true,
       status: 200,
@@ -333,37 +336,66 @@ test('不向日志记录 code、请求体或 cookie', async () => {
   assert.equal(log.events('market.xbgdtool.request')[0].fields.shareSanha, true)
 })
 
-test('2xx 成功响应必须有可识别的成功信号；空对象/未知 body 视为不完整 → uncertain', async () => {
-  for (const body of [{}, { unexpected: true }, { message: 'ok' }, { data: null }]) {
+test('2xx 任意解析后的 JSON 对象视为成功（无需成功标记；空对象与 planet 响应也成功）', async () => {
+  const bodies = [
+    {},
+    { planet: { prices: 1, seeds: 1, shop: 1 } },
+    { message: 'ok' },
+    { unexpected: true },
+    { data: null },
+    { ok: true },
+    { success: true },
+    { code: 0 },
+    { code: 200 },
+    { retcode: 0 },
+    { retcode: 200 },
+    { status: 200 },
+    { data: { done: true } },
+    { remote_ids: ['r1'] },
+  ]
+  for (const body of bodies) {
+    const { writer, log } = setup({ fetchImpl: async () => jsonResponse(200, body) })
+    const result = await writer.publish(PAYLOAD)
+    assert.deepEqual(result.counts, { prices: 1, seeds: 1, shop: 1 }, `body=${JSON.stringify(body)}`)
+    const request = log.events('market.xbgdtool.request')
+    assert.equal(request.length, 1, `body=${JSON.stringify(body)}`)
+    assert.equal(request[0].fields.outcome, 'ok', `body=${JSON.stringify(body)}`)
+    assert.equal(log.events('market.xbgdtool.error').length, 0, `body=${JSON.stringify(body)}`)
+  }
+})
+
+test('2xx 显式错误标记仍失败（error/ok:false/success:false/retcode/code 非 0/200）且不标 uncertain', async () => {
+  const cases = [
+    [{ error: '星空码已过期' }, '星空码已过期'],
+    [{ error: { message: '请求参数不正确' } }, '请求参数不正确'],
+    [{ error: true, message: '游客发布被拒绝' }, '游客发布被拒绝'],
+    [{ ok: false, message: '登录态失效' }, '登录态失效'],
+    [{ success: false, message: '发布被拒绝' }, '发布被拒绝'],
+    [{ retcode: 1001, message: '游客发布被拒绝' }, '游客发布被拒绝'],
+    [{ code: 500, message: '服务错误' }, '服务错误'],
+  ]
+  for (const [body, expectedMessage] of cases) {
     const { writer, log } = setup({ fetchImpl: async () => jsonResponse(200, body) })
     await assert.rejects(
       () => writer.publish(PAYLOAD),
       (error) => {
         assert.equal(error.name, 'MarketError', JSON.stringify(body))
         assert.equal(error.kind, 'unavailable', JSON.stringify(body))
-        assert.equal(error.uncertain, true, JSON.stringify(body))
-        assert.ok(error.message.includes('未知') || error.message.includes('不完整'))
+        assert.equal(error.message, expectedMessage, JSON.stringify(body))
+        assert.notEqual(error.uncertain, true, JSON.stringify(body))
+        assert.equal('retcode' in error, false, JSON.stringify(body))
+        assert.equal('body' in error, false, JSON.stringify(body))
         return true
       },
       `body=${JSON.stringify(body)}`,
     )
-    assert.equal(log.events('market.xbgdtool.error')[0].fields.uncertain, true)
-  }
-
-  const successBodies = [
-    { ok: true },
-    { success: true },
-    { code: 0 },
-    { code: 200 },
-    { retcode: 0 },
-    { status: 200 },
-    { data: { done: true } },
-    { remote_ids: ['r1'] },
-  ]
-  for (const body of successBodies) {
-    const { writer } = setup({ fetchImpl: async () => jsonResponse(200, body) })
-    const result = await writer.publish(PAYLOAD)
-    assert.deepEqual(result.counts, { prices: 1, seeds: 1, shop: 1 }, JSON.stringify(body))
+    assert.deepEqual(
+      log.events('market.xbgdtool.error')[0].fields,
+      { kind: 'unavailable', status: 200, uncertain: false },
+      `body=${JSON.stringify(body)}`,
+    )
+    assert.equal(log.events('market.xbgdtool.request')[0].level, 'warn', `body=${JSON.stringify(body)}`)
+    assert.ok(!JSON.stringify(log.entries).includes('ABCD1234'), `body=${JSON.stringify(body)}`)
   }
 })
 
