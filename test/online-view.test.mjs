@@ -11,6 +11,7 @@ import test, { after } from 'node:test'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 import { buildSync } from 'esbuild'
+import { Window } from 'happy-dom'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
@@ -52,12 +53,18 @@ const {
   onlineRefreshTargets,
   logOnlineSectionChange,
   logOnlineSearch,
+  logOnlineSearchSubmit,
+  logOnlineSearchClear,
+  logOnlineSearchCodeFallback,
+  logOnlineLoadPending,
+  logOnlineDetailChangeCode,
   logOnlineItemOpen,
   logOnlineWishlistStart,
   logOnlineWishlistDone,
   logOnlineCopy,
   logOnlinePlanetNotFound,
   logOnlineThumbnailFallback,
+  applyItemSelectTransition,
 } = onlineView
 
 // ---------------------------------------------------------------------------
@@ -311,14 +318,14 @@ async function captureLogs(fn) {
 // Pure helpers
 // ---------------------------------------------------------------------------
 
-test('parseOnlineSearch: 8 位字母数字→大写星空码；其余→物品搜索与格式提示', () => {
+test('parseOnlineSearch: 8 位字母数字→大写星空码；空白→neutral；其余→物品搜索且无格式提示', () => {
   assert.deepEqual(parseOnlineSearch('  abcd1234 '), { mode: 'code', code: 'ABCD1234', formatHint: false })
   assert.deepEqual(parseOnlineSearch('ABCD1234'), { mode: 'code', code: 'ABCD1234', formatHint: false })
   assert.deepEqual(parseOnlineSearch('粉月季'), { mode: 'item', query: '粉月季', formatHint: false })
-  assert.deepEqual(parseOnlineSearch('  abc  '), { mode: 'item', query: 'abc', formatHint: true })
-  assert.deepEqual(parseOnlineSearch('abc1234'), { mode: 'item', query: 'abc1234', formatHint: true })
-  assert.deepEqual(parseOnlineSearch('  '), { mode: 'item', query: '', formatHint: false })
-  assert.deepEqual(parseOnlineSearch(''), { mode: 'item', query: '', formatHint: false })
+  assert.deepEqual(parseOnlineSearch('  abc  '), { mode: 'item', query: 'abc', formatHint: false })
+  assert.deepEqual(parseOnlineSearch('abc1234'), { mode: 'item', query: 'abc1234', formatHint: false })
+  assert.deepEqual(parseOnlineSearch('  '), { mode: 'empty', formatHint: false })
+  assert.deepEqual(parseOnlineSearch(''), { mode: 'empty', formatHint: false })
   // 8 位但含非字母数字/空格：不是星空码，也不是纯字母数字提示。
   assert.deepEqual(parseOnlineSearch('abcd 1234'), { mode: 'item', query: 'abcd 1234', formatHint: false })
   assert.deepEqual(parseOnlineSearch('粉月季粉月季粉月季'), {
@@ -355,7 +362,10 @@ test('初始状态默认星海菜市，所有远程数据为 idle 且不自动�
   assert.equal(state.blueprints.load.status, 'idle')
   assert.equal(state.planet.open, false)
   assert.equal(state.blueprintDetail.open, false)
-  assert.equal(state.search.status, 'idle')
+  assert.equal(state.marketSearch.status, 'idle')
+  assert.equal(state.marketSearch.formatHint, false)
+  assert.equal(state.shopsSearch.status, 'idle')
+  assert.equal(state.shopsSearch.formatHint, false)
   assert.deepEqual(state.wishlist, [])
   assert.equal(state.wishlistCheck.running, false)
   assert.deepEqual(state.thumbnailFailed, {})
@@ -487,11 +497,11 @@ test('菜市：作物切换、成功/空态/过期/错误，多作物数据互�
   assert.equal(fresh.market['月见草'].error.kind, 'invalid')
 })
 
-test('搜索提交：8 位码打开星球详情；物品进入结果列表；无匹配保留格式提示', () => {
+test('搜索提交：8 位码打开星球详情；物品进入结果列表；无匹配保持中性空态且无格式提示', () => {
   let state = initialOnlineState()
   state = reduceOnlineView(state, { type: 'search/submit', raw: '  abcd1234 ' })
-  assert.equal(state.search.mode, 'code')
-  assert.equal(state.search.query, 'ABCD1234')
+  assert.equal(state.marketSearch.mode, 'code')
+  assert.equal(state.marketSearch.query, 'ABCD1234')
   assert.equal(state.planet.open, true)
   assert.equal(state.planet.code, 'ABCD1234')
   assert.equal(state.planet.load.status, 'idle')
@@ -508,29 +518,30 @@ test('搜索提交：8 位码打开星球详情；物品进入结果列表；无
   assert.equal(state.planet.load.data.found, false)
 
   state = reduceOnlineView(state, { type: 'search/submit', raw: '粉月季' })
-  assert.equal(state.search.mode, 'item')
-  assert.equal(state.search.query, '粉月季')
-  assert.equal(state.search.formatHint, false)
-  assert.equal(state.search.status, 'loading')
+  assert.equal(state.marketSearch.mode, 'item')
+  assert.equal(state.marketSearch.query, '粉月季')
+  assert.equal(state.marketSearch.formatHint, false)
+  assert.equal(state.marketSearch.status, 'loading')
   // 物品搜索收起星球详情，结果列表可见。
   assert.equal(state.planet.open, false)
 
   state = reduceOnlineView(state, { type: 'search/success', query: '粉月季', results: [itemCrop] })
-  assert.equal(state.search.status, 'ready')
-  assert.deepEqual(state.search.results.map((item) => item.catalogId), ['xinggu:50201'])
+  assert.equal(state.marketSearch.status, 'ready')
+  assert.deepEqual(state.marketSearch.results.map((item) => item.catalogId), ['xinggu:50201'])
 
-  // 非 8 位纯字母数字，无匹配时保留 formatHint。
+  // 任意文本都是物品搜索；无匹配时没有格式提示，而是中性空态。
   state = reduceOnlineView(state, { type: 'search/submit', raw: 'abc' })
   state = reduceOnlineView(state, { type: 'search/success', query: 'abc', results: [] })
-  assert.equal(state.search.mode, 'item')
-  assert.equal(state.search.formatHint, true)
-  assert.deepEqual(state.search.results, [])
+  assert.equal(state.marketSearch.mode, 'item')
+  assert.equal(state.marketSearch.formatHint, false)
+  assert.deepEqual(state.marketSearch.results, [])
 
   // 空输入不进入加载态。
   state = reduceOnlineView(state, { type: 'search/submit', raw: '   ' })
-  assert.equal(state.search.query, '')
-  assert.equal(state.search.status, 'idle')
-  assert.equal(state.search.formatHint, false)
+  assert.equal(state.marketSearch.query, '')
+  assert.equal(state.marketSearch.status, 'idle')
+  assert.equal(state.marketSearch.mode, null)
+  assert.equal(state.marketSearch.formatHint, false)
 
   // 物品搜索失败。
   state = reduceOnlineView(state, { type: 'search/submit', raw: '粉月季' })
@@ -539,15 +550,16 @@ test('搜索提交：8 位码打开星球详情；物品进入结果列表；无
     query: '粉月季',
     error: { kind: 'network', message: '无法连接到插件服务' },
   })
-  assert.equal(state.search.status, 'error')
-  assert.equal(state.search.error.kind, 'network')
-  assert.deepEqual(state.search.results, [])
+  assert.equal(state.marketSearch.status, 'error')
+  assert.equal(state.marketSearch.error.kind, 'network')
+  assert.deepEqual(state.marketSearch.results, [])
 })
 
 test('选中物品：可用条目打开 shops+consign，作物另开菜市；不可用不可点', () => {
   let state = initialOnlineState()
   state = reduceOnlineView(state, { type: 'search/submit', raw: '马桶' })
   state = reduceOnlineView(state, { type: 'search/success', query: '马桶', results: [itemFurniture, itemUnmapped, itemCrop] })
+  assert.equal(state.marketSearch.status, 'ready')
 
   const before = state
   state = reduceOnlineView(state, { type: 'item/select', item: itemUnmapped })
@@ -560,6 +572,11 @@ test('选中物品：可用条目打开 shops+consign，作物另开菜市；不
   assert.equal(state.shops.status, 'idle')
   assert.equal(state.consign.status, 'idle')
   assert.equal(state.marketCrop, '')
+  // 选中物品后清空当前（菜市）页签的搜索输入与结果。
+  assert.equal(state.marketSearch.mode, null)
+  assert.equal(state.marketSearch.query, '')
+  assert.equal(state.marketSearch.status, 'idle')
+  assert.deepEqual(state.marketSearch.results, [])
 
   state = reduceOnlineView(state, {
     type: 'shops/start',
@@ -588,6 +605,77 @@ test('选中物品：可用条目打开 shops+consign，作物另开菜市；不
     error: { kind: 'network', message: '失败' },
   })
   assert.equal(lateFail, state)
+})
+
+test('每页签搜索隔离：菜市与商店各自保留；清空只影响当前页签并关闭详情', () => {
+  let state = initialOnlineState()
+  state = reduceOnlineView(state, { type: 'search/submit', section: 'market', raw: '粉月季' })
+  state = reduceOnlineView(state, {
+    type: 'search/success',
+    section: 'market',
+    query: '粉月季',
+    results: [itemCrop],
+  })
+  state = reduceOnlineView(state, { type: 'section/change', section: 'shops' })
+  state = reduceOnlineView(state, { type: 'search/submit', section: 'shops', raw: '马桶' })
+  state = reduceOnlineView(state, {
+    type: 'search/success',
+    section: 'shops',
+    query: '马桶',
+    results: [itemFurniture],
+  })
+  assert.equal(state.marketSearch.query, '粉月季')
+  assert.equal(state.shopsSearch.query, '马桶')
+
+  // 过期响应（页签内查询已变化）不会改写该页签。
+  state = reduceOnlineView(state, { type: 'search/submit', section: 'market', raw: '月见草' })
+  const staleMarket = reduceOnlineView(state, {
+    type: 'search/success',
+    section: 'market',
+    query: '粉月季',
+    results: [itemCrop],
+  })
+  assert.equal(staleMarket, state)
+  state = reduceOnlineView(state, { type: 'section/change', section: 'shops' })
+  state = reduceOnlineView(state, { type: 'search/submit', section: 'shops', raw: '圆凳' })
+  const staleShops = reduceOnlineView(state, {
+    type: 'search/success',
+    section: 'shops',
+    query: '马桶',
+    results: [itemFurniture],
+  })
+  assert.equal(staleShops, state)
+  state = reduceOnlineView(state, { type: 'search/success', section: 'shops', query: '圆凳', results: [] })
+
+  // × 清空只清当前页签，并关闭已打开的星球/蓝图详情。
+  state = reduceOnlineView(state, { type: 'planet/open', code: 'ABCD1234' })
+  state = reduceOnlineView(state, { type: 'search/clear', section: 'market' })
+  assert.equal(state.marketSearch.mode, null)
+  assert.equal(state.marketSearch.query, '')
+  assert.equal(state.planet.open, false)
+  assert.equal(state.blueprintDetail.open, false)
+  assert.equal(state.shopsSearch.query, '圆凳')
+  assert.equal(state.shopsSearch.status, 'ready')
+
+  // 物品清空同时清当前页签搜索。
+  state = reduceOnlineView(state, { type: 'section/change', section: 'shops' })
+  state = reduceOnlineView(state, { type: 'item/select', item: itemFurniture })
+  state = reduceOnlineView(state, { type: 'search/submit', section: 'shops', raw: '圆凳' })
+  state = reduceOnlineView(state, { type: 'search/success', section: 'shops', query: '圆凳', results: [] })
+  state = reduceOnlineView(state, { type: 'item/clear' })
+  assert.equal(state.selectedItem, null)
+  assert.equal(state.shopsSearch.query, '')
+  assert.equal(state.shopsSearch.status, 'idle')
+
+  // 蓝图 × 关闭蓝图详情并清空查询/分页。
+  let blueprintState = initialOnlineState({ section: 'blueprints' })
+  blueprintState = reduceOnlineView(blueprintState, { type: 'blueprints/start', query: '海边', page: 2 })
+  blueprintState = reduceOnlineView(blueprintState, { type: 'blueprint/open', id: 'bp-1' })
+  blueprintState = reduceOnlineView(blueprintState, { type: 'blueprints/clear' })
+  assert.equal(blueprintState.blueprints.query, '')
+  assert.equal(blueprintState.blueprints.page, 1)
+  assert.equal(blueprintState.blueprints.load.status, 'idle')
+  assert.equal(blueprintState.blueprintDetail.open, false)
 })
 
 test('商店/寄售：成功、空态、未映射、参数错误与过期保留旧数据', () => {
@@ -854,7 +942,13 @@ test('onlinePendingLoads：inactive 不加载；首次 active 仅概况+默认�
   const selected = reduceOnlineView(onShops, { type: 'item/select', item: itemFurniture })
   const pendingSelected = onlinePendingLoads(true, selected)
   assert.equal(pendingSelected.shops.catalogId, 'xinggu:1166')
-  assert.equal(pendingSelected.consign.catalogId, 'xinggu:1166')
+  assert.equal(pendingSelected.consign, null)
+
+  // 只有当前板块的详情按需加载：切到寄售时才请求寄售，不再预取商店。
+  const onConsign = reduceOnlineView(selected, { type: 'section/change', section: 'consign' })
+  const pendingConsign = onlinePendingLoads(true, onConsign)
+  assert.equal(pendingConsign.shops, null)
+  assert.equal(pendingConsign.consign.catalogId, 'xinggu:1166')
 
   // 全部为 idle 的 SSR 状态在 active=false 时仍不加载。
   const pendingOff = onlinePendingLoads(false, onBlueprints)
@@ -952,7 +1046,7 @@ test('SSR 安全：inactive 时渲染骨架且不触网、不访问 localStorage
   assert.doesNotThrow(() => render({ active: true }))
 })
 
-test('SSR 骨架顺序：概况条→搜索→五板块导航→来源说明→板块内容；只读且不暴露区服', () => {
+test('SSR 骨架顺序：五板块导航→来源说明→菜市面板（顶部市集概况→分栏搜索）；无全局搜索；只读且不暴露区服', () => {
   const state = initialOnlineState({
     section: 'market',
     marketCrop: '粉月季',
@@ -961,12 +1055,22 @@ test('SSR 骨架顺序：概况条→搜索→五板块导航→来源说明→�
   })
   const markup = markupOnly(render({ active: true, initialState: state }))
 
-  const overviewAt = markup.indexOf('data-online-overview="true"')
-  const searchAt = markup.indexOf('data-online-search="true"')
   const navAt = markup.indexOf('data-online-nav="true"')
   const disclaimerAt = markup.indexOf('data-online-disclaimer="true"')
-  const contentAt = markup.indexOf('data-online-panel="market"')
-  assert.ok(overviewAt > -1 && searchAt > overviewAt && navAt > searchAt && disclaimerAt > navAt && contentAt > disclaimerAt)
+  const contentAt = markup.indexOf('data-online-content="true"')
+  const marketAt = markup.indexOf('data-online-panel="market"')
+  const overviewAt = markup.indexOf('data-online-overview="true"')
+  const searchAt = markup.indexOf('data-online-market-search="true"')
+  assert.ok(
+    navAt > -1 &&
+      disclaimerAt > navAt &&
+      contentAt > disclaimerAt &&
+      marketAt > contentAt &&
+      overviewAt > marketAt &&
+      searchAt > overviewAt,
+  )
+  // 旧的顶部全局搜索已移除，只在当前板块内搜索。
+  assert.equal(markup.includes('data-online-search="true"'), false)
 
   const navButtons = [...markup.matchAll(/<button[^>]*data-online-section="([a-z]+)"[^>]*>([^<]*)<\/button>/g)]
   assert.deepEqual(
@@ -1004,7 +1108,7 @@ test('SSR 概况条：游戏日、收购作物与说明、活跃星球数、获�
       }),
     }),
   )
-  const overview = sliceBetween(markup, 'data-online-overview="true"', 'data-online-search="true"')
+  const overview = sliceBetween(markup, 'data-online-overview="true"', 'data-online-market-search="true"')
   assert.ok(overview.includes('游戏日 42'))
   assert.ok(overview.includes('粉月季'))
   assert.ok(overview.includes('月见草'))
@@ -1083,7 +1187,7 @@ test('SSR 菜市：作物切换、报价行保留空值、前几个热门码与�
     },
   })
   const notMappedMarkup = markupOnly(render({ active: true, initialState: notMapped }))
-  assert.ok(notMappedMarkup.includes('暂无联机数据'))
+    assert.ok(notMappedMarkup.includes('暂无市集数据'))
 
   const invalid = initialOnlineState({
     section: 'shops',
@@ -1259,7 +1363,7 @@ test('SSR 寄售：最新码/目标价/更新时间/来源/同店其它寄售名
       error: { kind: 'not-mapped', message: '物品未映射' },
     },
   })
-  assert.ok(markupOnly(render({ active: true, initialState: notMapped })).includes('暂无联机数据'))
+  assert.ok(markupOnly(render({ active: true, initialState: notMapped })).includes('暂无市集数据'))
 })
 
 test('SSR 寄售：重复映射的在线编号不会把目标物品再次列为同店其它寄售', () => {
@@ -1355,7 +1459,7 @@ test('SSR 格连商店/寄售：映射物品显示心愿单入口，未映射不
       `data-online-panel="${section}"`,
       '</section>',
     )
-    assert.ok(panel.includes('暂无联机数据'))
+    assert.ok(panel.includes('暂无市集数据'))
     assert.equal(panel.includes('data-online-wish-add'), false)
     assert.equal(panel.includes('加入心愿单'), false)
 
@@ -1478,7 +1582,7 @@ test('SSR 蓝图详情：完整说明、作者、关联星空码入口与未公�
   assert.ok(markupOnly(render({ active: true, initialState: noThumb })).includes('data-online-thumb-placeholder="bp-1"'))
 })
 
-test('SSR 物品搜索：可用项可点入并加心愿，无映射项显示暂无联机数据且不可点/不可加', () => {
+test('SSR 物品搜索：菜市作物设为筛选、其它物品引导去格连商店，无映射项显示暂无市集数据且不可点/不可加', () => {
   let state = initialOnlineState({ section: 'market' })
   state = reduceOnlineView(state, { type: 'search/submit', raw: '粉月季' })
   state = reduceOnlineView(state, {
@@ -1487,19 +1591,21 @@ test('SSR 物品搜索：可用项可点入并加心愿，无映射项显示暂�
     results: [itemCrop, itemFurniture, itemUnmapped],
   })
   const markup = markupOnly(render({ active: true, initialState: state }))
-  const results = sliceBetween(markup, 'data-online-search-results="true"', 'data-online-panel="market"')
+  const results = sliceBetween(markup, 'data-online-search-results="true"', 'data-online-content-end="true"')
   assert.ok(results.includes('data-online-item="xinggu:50201"'))
-  assert.ok(results.includes('data-online-item-open="xinggu:50201"'))
+  assert.ok(results.includes('data-online-item-filter="xinggu:50201"'))
   assert.ok(results.includes('data-online-wish-add="xinggu:50201"'))
-  assert.ok(results.includes('data-online-item-open="xinggu:1166"'))
+  assert.ok(results.includes('data-online-item-shops="xinggu:1166"'))
+  assert.ok(results.includes('在格连商店查看'))
   assert.ok(results.includes('data-online-wish-add="xinggu:1166"'))
-  // 无映射项：没有打开/加心愿按钮，显示「暂无联机数据」。
+  assert.equal(results.includes('data-online-item-open="xinggu:50201"'), false)
+  // 无映射项：没有打开/加心愿按钮，显示「暂无市集数据」。
   const unmappedSection = sliceBetween(
     results,
     'data-online-item="xinggu:9999"',
     '</li>',
   )
-  assert.ok(unmappedSection.includes('暂无联机数据'))
+  assert.ok(unmappedSection.includes('暂无市集数据'))
   assert.equal(unmappedSection.includes('data-online-item-open'), false)
   assert.equal(unmappedSection.includes('data-online-wish-add'), false)
   assert.ok(unmappedSection.includes('data-online-item-unavailable="xinggu:9999"'))
@@ -1513,13 +1619,15 @@ test('SSR 物品搜索：可用项可点入并加心愿，无映射项显示暂�
   assert.equal(wishMarkup.includes('data-online-wish-add="xinggu:50201"'), false)
   assert.ok(wishMarkup.includes('data-online-wish-add="xinggu:1166"'))
 
-  // 7 位纯字母数字且无匹配 → 格式提示。
+  // 任意文本无匹配 → 中性空态，不显示星空码格式提示。
   let hintState = initialOnlineState()
   hintState = reduceOnlineView(hintState, { type: 'search/submit', raw: 'abc1234' })
   hintState = reduceOnlineView(hintState, { type: 'search/success', query: 'abc1234', results: [] })
   const hintMarkup = markupOnly(render({ active: true, initialState: hintState }))
-  assert.ok(hintMarkup.includes('data-online-format-hint="true"'))
-  assert.ok(hintMarkup.includes('星空码应为 8 位字母或数字'))
+  assert.equal(hintMarkup.includes('data-online-format-hint="true"'), false)
+  assert.equal(hintMarkup.includes('星空码应为 8 位字母或数字'), false)
+  assert.ok(hintMarkup.includes('data-online-search-empty="true"'))
+  assert.ok(hintMarkup.includes('没有找到匹配的物品'))
 
   // 搜索加载中。
   let loading = initialOnlineState()
@@ -1671,6 +1779,8 @@ test('SSR 星球详情：找到时展示完整字段与复制反馈；未找到�
   assert.ok(notFoundMarkup.includes('未找到星球'))
   assert.ok(notFoundMarkup.includes('data-online-planet-retry="true"'))
   assert.ok(notFoundMarkup.includes('data-online-planet-change="true"'))
+  assert.ok(notFoundMarkup.includes('data-online-planet-fallback="true"'))
+  assert.ok(notFoundMarkup.includes('按物品名搜索'))
 
   const stalePlanet = initialOnlineState({
     planet: {
@@ -1688,6 +1798,560 @@ test('SSR 星球详情：找到时展示完整字段与复制反馈；未找到�
   assert.ok(staleMarkup.includes('data-online-stale="true"'))
   assert.ok(staleMarkup.includes('datainline') === false)
   assert.ok(staleMarkup.includes('G-77'))
+})
+
+test('SSR 受控 section/hideNav：按 prop 展示板块；hideNav 只隐藏旧五板块导航', () => {
+  const base = initialOnlineState({ section: 'market' })
+  const hidden = markupOnly(
+    render({ active: true, section: 'shops', hideNav: true, initialState: base }),
+  )
+  assert.ok(hidden.includes('data-online-panel="shops"'))
+  assert.equal(hidden.includes('data-online-panel="market"'), false)
+  assert.equal(hidden.includes('data-online-nav="true"'), false)
+  assert.ok(hidden.includes('data-online-disclaimer="true"'))
+
+  const controlled = markupOnly(
+    render({ active: true, section: 'consign', initialState: base }),
+  )
+  assert.ok(controlled.includes('data-online-panel="consign"'))
+  assert.equal(controlled.includes('data-online-panel="market"'), false)
+  assert.ok(controlled.includes('data-online-nav="true"'))
+  assert.ok(controlled.includes('data-online-section="consign" data-active="true"'))
+})
+
+test('SSR 每页签搜索隔离：菜市只显示菜市结果，商店只显示商店结果', () => {
+  const state = initialOnlineState({
+    section: 'market',
+    marketSearch: { mode: 'item', query: '粉月季', status: 'ready', results: [itemCrop] },
+    shopsSearch: { mode: 'item', query: '马桶', status: 'ready', results: [itemFurniture] },
+  })
+  const marketMarkup = markupOnly(render({ active: true, initialState: state }))
+  const marketResults = sliceBetween(
+    marketMarkup,
+    'data-online-search-section="market"',
+    'data-online-content-end',
+  )
+  assert.ok(marketResults.includes('data-online-item-filter="xinggu:50201"'))
+  assert.equal(marketResults.includes('data-online-item-open="xinggu:1166"'), false)
+  assert.equal(marketMarkup.includes('data-online-shops-search="true"'), false)
+
+  const shopsState = { ...state, section: 'shops' }
+  const shopsMarkup = markupOnly(render({ active: true, initialState: shopsState }))
+  const shopsResults = sliceBetween(
+    shopsMarkup,
+    'data-online-search-section="shops"',
+    'data-online-content-end',
+  )
+  assert.ok(shopsResults.includes('data-online-item-open="xinggu:1166"'))
+  assert.equal(shopsResults.includes('data-online-item-filter="xinggu:50201"'), false)
+  assert.equal(shopsMarkup.includes('data-online-market-search="true"'), false)
+})
+
+test('用户可见文案统一为市集：各板块不残留「联机」，心愿空态说明可从物品搜索添加', () => {
+  const shopsState = initialOnlineState({
+    section: 'shops',
+    selectedItem: itemFurniture,
+    shops: load(shopsData),
+    marketSearch: { mode: 'item', query: '粉月季', status: 'ready', results: [itemCrop] },
+    shopsSearch: { mode: 'item', query: '马桶', status: 'ready', results: [itemUnmapped] },
+  })
+  const consignState = initialOnlineState({
+    section: 'consign',
+    selectedItem: itemFurniture,
+    consign: load(consignData),
+  })
+  const blueprintState = initialOnlineState({
+    section: 'blueprints',
+    blueprints: { query: '海边', page: 1, load: load(blueprintsData) },
+    blueprintDetail: { open: true, id: 'bp-1', load: load(blueprintDetail) },
+  })
+  const planetState = initialOnlineState({
+    section: 'market',
+    planet: {
+      open: true,
+      code: 'ZZZZ9999',
+      load: {
+        status: 'empty',
+        data: { ...planetFound, found: false, code: 'ZZZZ9999' },
+        meta: META,
+        error: null,
+      },
+    },
+  })
+  const wishlistState = initialOnlineState({ section: 'wishlist' })
+  const markups = [
+    render({ active: true }),
+    render({ active: true, initialState: shopsState }),
+    render({ active: true, initialState: consignState }),
+    render({ active: true, initialState: blueprintState }),
+    render({ active: true, initialState: planetState }),
+    render({ active: true, initialState: wishlistState }),
+  ].map(markupOnly)
+  for (const markup of markups) {
+    assert.equal(markup.includes('联机'), false, markup.slice(0, 200))
+  }
+  assert.ok(markups[0].includes('市集概况'))
+  const wishlistMarkup = markups[5]
+  assert.ok(wishlistMarkup.includes('心愿单为空，可在星海菜市或格连商店的物品搜索结果中添加'))
+})
+
+test('选择物品板块切换：受控市场选择通知父级切到商店，非受控落到商店，寄售保持寄售', () => {
+  const runHarness = ({ controlled }) => {
+    let state = initialOnlineState({ section: 'market' })
+    state = reduceOnlineView(state, { type: 'search/submit', section: 'market', raw: '马桶' })
+    state = reduceOnlineView(state, { type: 'search/submit', section: 'shops', raw: '圆凳' })
+    let propSection = controlled ? 'market' : undefined
+    let effectiveSection = propSection ?? state.section
+    const requested = []
+    const changes = []
+    const dispatch = (action) => {
+      state = reduceOnlineView(state, action)
+      effectiveSection = propSection ?? state.section
+    }
+    const requestSection = (section, source) => {
+      if (section === effectiveSection) return
+      changes.push([section, source])
+      state = reduceOnlineView(state, { type: 'section/change', section })
+      requested.push(section)
+      if (controlled) propSection = section
+      effectiveSection = propSection ?? state.section
+    }
+    applyItemSelectTransition(effectiveSection, itemFurniture, requestSection, dispatch)
+    return { state, effectiveSection, requested, changes }
+  }
+
+  const controlled = runHarness({ controlled: true })
+  assert.deepEqual(controlled.requested, ['shops'])
+  assert.deepEqual(controlled.changes, [['shops', 'nav']])
+  assert.equal(controlled.effectiveSection, 'shops')
+  assert.equal(controlled.state.section, 'shops')
+  assert.equal(controlled.state.selectedItem?.catalogId, 'xinggu:1166')
+  assert.equal(controlled.state.marketSearch.query, '')
+  assert.equal(controlled.state.marketSearch.mode, null)
+  assert.equal(controlled.state.shopsSearch.query, '圆凳')
+
+  const uncontrolled = runHarness({ controlled: false })
+  assert.deepEqual(uncontrolled.requested, ['shops'])
+  assert.deepEqual(uncontrolled.changes, [['shops', 'nav']])
+  assert.equal(uncontrolled.effectiveSection, 'shops')
+  assert.equal(uncontrolled.state.section, 'shops')
+  assert.equal(uncontrolled.state.selectedItem?.catalogId, 'xinggu:1166')
+  assert.equal(uncontrolled.state.marketSearch.query, '')
+  assert.equal(uncontrolled.state.shopsSearch.query, '圆凳')
+
+  // 寄售分类内选择物品不发板块切换；不可用物品不通知也不选中。
+  const consignEvents = []
+  let consignState = initialOnlineState({ section: 'consign' })
+  applyItemSelectTransition(
+    'consign',
+    itemFurniture,
+    (section, source) => consignEvents.push([section, source]),
+    (action) => {
+      consignState = reduceOnlineView(consignState, action)
+    },
+  )
+  assert.deepEqual(consignEvents, [])
+  assert.equal(consignState.section, 'consign')
+  assert.equal(consignState.selectedItem?.catalogId, 'xinggu:1166')
+
+  const unavailableEvents = []
+  let unavailableState = initialOnlineState({ section: 'market' })
+  applyItemSelectTransition(
+    'market',
+    itemUnmapped,
+    (section, source) => unavailableEvents.push([section, source]),
+    (action) => {
+      unavailableState = reduceOnlineView(unavailableState, action)
+    },
+  )
+  assert.deepEqual(unavailableEvents, [])
+  assert.equal(unavailableState.section, 'market')
+  assert.equal(unavailableState.selectedItem, null)
+})
+
+test('交互：受控 section/onSectionChange/hideNav、× 清空关闭详情、换码聚焦菜市搜索、作物结果清空当前搜索', async () => {
+  const window = new Window({ url: 'http://localhost/' })
+  const globals = {
+    window,
+    document: window.document,
+    navigator: window.navigator,
+    HTMLElement: window.HTMLElement,
+    HTMLInputElement: window.HTMLInputElement,
+    Element: window.Element,
+    Node: window.Node,
+    Event: window.Event,
+    MouseEvent: window.MouseEvent,
+    localStorage: window.localStorage,
+    getComputedStyle: window.getComputedStyle.bind(window),
+    requestAnimationFrame: (callback) => setTimeout(() => callback(Date.now()), 0),
+    cancelAnimationFrame: (id) => clearTimeout(id),
+  }
+  const saved = new Map()
+  for (const [key, value] of Object.entries(globals)) {
+    saved.set(key, Object.getOwnPropertyDescriptor(globalThis, key))
+    Object.defineProperty(globalThis, key, { value, configurable: true, writable: true })
+  }
+  saved.set('IS_REACT_ACT_ENVIRONMENT', Object.getOwnPropertyDescriptor(globalThis, 'IS_REACT_ACT_ENVIRONMENT'))
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true
+
+  const { act } = React
+  const { createRoot } = await import('react-dom/client')
+  const mounted = []
+  const run = async (fn) => {
+    await act(async () => {
+      await fn()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+  }
+  const mount = async (props) => {
+    const container = window.document.createElement('div')
+    window.document.body.appendChild(container)
+    const root = createRoot(container)
+    mounted.push({ root, container })
+    await run(() => {
+      root.render(React.createElement(OnlineView, props))
+    })
+    return { root, container }
+  }
+  const click = async (container, selector) => {
+    const element = container.querySelector(selector)
+    assert.ok(element, `缺少可点击元素：${selector}`)
+    await run(() => {
+      element.dispatchEvent(new window.MouseEvent('click', { bubbles: true }))
+    })
+  }
+  const setValue = Object.getOwnPropertyDescriptor(
+    window.HTMLInputElement.prototype,
+    'value',
+  ).set
+
+  try {
+    // 受控 section 决定渲染板块；内部导航只通知父级，等待 prop 更新。
+    const requested = []
+    const controlled = await mount({
+      active: false,
+      section: 'shops',
+      initialState: initialOnlineState({ section: 'shops' }),
+      onSectionChange: (section) => requested.push(section),
+    })
+    assert.ok(controlled.container.querySelector('[data-online-panel="shops"]'))
+    await click(controlled.container, '[data-online-section="market"]')
+    assert.deepEqual(requested, ['market'])
+    assert.ok(controlled.container.querySelector('[data-online-panel="shops"]'))
+
+    await run(() => {
+      controlled.root.render(
+        React.createElement(OnlineView, {
+          active: false,
+          section: 'market',
+          initialState: initialOnlineState({ section: 'shops' }),
+          onSectionChange: (section) => requested.push(section),
+        }),
+      )
+    })
+    assert.ok(controlled.container.querySelector('[data-online-panel="market"]'))
+    assert.equal(controlled.container.querySelector('[data-online-panel="shops"]'), null)
+
+    await run(() => {
+      controlled.root.render(
+        React.createElement(OnlineView, {
+          active: false,
+          section: 'market',
+          hideNav: true,
+          initialState: initialOnlineState({ section: 'shops' }),
+          onSectionChange: (section) => requested.push(section),
+        }),
+      )
+    })
+    assert.equal(controlled.container.querySelector('[data-online-nav="true"]'), null)
+    assert.ok(controlled.container.querySelector('[data-online-panel="market"]'))
+
+    // × 清空当前页签输入/结果，并关闭星球详情。
+    const clearing = await mount({
+      active: false,
+      initialState: initialOnlineState({
+        section: 'market',
+        overview: load(overviewData),
+        marketSearch: { mode: 'item', query: '粉月季', status: 'ready', results: [itemCrop] },
+        planet: { open: true, code: 'ABCD1234', load: load(planetFound) },
+      }),
+    })
+    const clearingInput = clearing.container.querySelector(
+      '[data-online-market-search="true"] input',
+    )
+    assert.equal(clearingInput.value, '粉月季')
+    assert.ok(clearing.container.querySelector('[data-online-planet-detail="true"]'))
+    await click(clearing.container, '[data-online-search-clear="market"]')
+    assert.equal(
+      clearing.container.querySelector('[data-online-market-search="true"] input').value,
+      '',
+    )
+    assert.equal(clearing.container.querySelector('[data-online-planet-detail="true"]'), null)
+    assert.equal(clearing.container.querySelector('[data-online-item-filter]'), null)
+    assert.ok(clearing.container.querySelector('[data-online-crop="粉月季"]'))
+
+    // 受控父级忽略板块请求后，中间外部切换应清掉过期请求，之后外部切回同板块仍记 controlled。
+    const staleRequested = []
+    const staleControlled = await mount({
+      active: false,
+      section: 'market',
+      initialState: initialOnlineState({ section: 'market' }),
+      onSectionChange: (section) => staleRequested.push(section),
+    })
+    await click(staleControlled.container, '[data-online-section="shops"]')
+    assert.deepEqual(staleRequested, ['shops'])
+    const staleLogs = await captureLogs(async () => {
+      await run(() => {
+        staleControlled.root.render(
+          React.createElement(OnlineView, {
+            active: false,
+            section: 'wishlist',
+            initialState: initialOnlineState({ section: 'market' }),
+            onSectionChange: (section) => staleRequested.push(section),
+          }),
+        )
+      })
+      await run(() => {
+        staleControlled.root.render(
+          React.createElement(OnlineView, {
+            active: false,
+            section: 'shops',
+            initialState: initialOnlineState({ section: 'market' }),
+            onSectionChange: (section) => staleRequested.push(section),
+          }),
+        )
+      })
+    })
+    assert.ok(
+      staleLogs
+        .join('\n')
+        .includes('event=online.section.change from=wishlist to=shops source=controlled'),
+    )
+
+    // 空格提交清空本地输入并隐藏 ×（菜市 / 商店 / 蓝图）。
+    const blankMarket = await mount({
+      active: false,
+      initialState: initialOnlineState({ section: 'market' }),
+    })
+    const blankMarketInput = blankMarket.container.querySelector(
+      '[data-online-market-search="true"] input',
+    )
+    await run(() => {
+      setValue.call(blankMarketInput, '   ')
+      blankMarketInput.dispatchEvent(new window.Event('input', { bubbles: true }))
+    })
+    assert.ok(blankMarket.container.querySelector('[data-online-search-clear="market"]'))
+    await run(() => {
+      blankMarketInput
+        .closest('form')
+        .dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }))
+    })
+    assert.equal(
+      blankMarket.container.querySelector('[data-online-market-search="true"] input').value,
+      '',
+    )
+    assert.equal(blankMarket.container.querySelector('[data-online-search-clear="market"]'), null)
+
+    const blankShops = await mount({
+      active: false,
+      initialState: initialOnlineState({ section: 'shops' }),
+    })
+    const blankShopsInput = blankShops.container.querySelector(
+      '[data-online-shops-search="true"] input',
+    )
+    await run(() => {
+      setValue.call(blankShopsInput, '   ')
+      blankShopsInput.dispatchEvent(new window.Event('input', { bubbles: true }))
+    })
+    assert.ok(blankShops.container.querySelector('[data-online-search-clear="shops"]'))
+    await run(() => {
+      blankShopsInput
+        .closest('form')
+        .dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }))
+    })
+    assert.equal(
+      blankShops.container.querySelector('[data-online-shops-search="true"] input').value,
+      '',
+    )
+    assert.equal(blankShops.container.querySelector('[data-online-search-clear="shops"]'), null)
+
+    const blankBlueprintsApi = makeApi({
+      blueprints: async () => ({
+        ok: true,
+        items: [],
+        page: 1,
+        totalPages: 0,
+        total: 0,
+        meta: META,
+      }),
+    })
+    const blankBlueprints = await mount({
+      active: false,
+      api: blankBlueprintsApi,
+      initialState: initialOnlineState({ section: 'blueprints' }),
+    })
+    const blankBlueprintInput = blankBlueprints.container.querySelector(
+      '[data-online-blueprints-search="true"] input',
+    )
+    await run(() => {
+      setValue.call(blankBlueprintInput, '   ')
+      blankBlueprintInput.dispatchEvent(new window.Event('input', { bubbles: true }))
+    })
+    assert.ok(blankBlueprints.container.querySelector('[data-online-search-clear="blueprints"]'))
+    await run(() => {
+      blankBlueprintInput
+        .closest('form')
+        .dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }))
+    })
+    await run(() => {})
+    assert.equal(
+      blankBlueprints.container.querySelector('[data-online-blueprints-search="true"] input').value,
+      '',
+    )
+    assert.equal(
+      blankBlueprints.container.querySelector('[data-online-search-clear="blueprints"]'),
+      null,
+    )
+
+    // 「换个星空码」关闭详情并聚焦菜市页签搜索框，发出 detail.change_code 日志。
+    const planet = await mount({
+      active: false,
+      initialState: initialOnlineState({
+        section: 'market',
+        planet: {
+          open: true,
+          code: 'ZZZZ9999',
+          load: {
+            status: 'empty',
+            data: { ...planetFound, found: false, code: 'ZZZZ9999' },
+            meta: META,
+            error: null,
+          },
+        },
+      }),
+    })
+    const focusInput = planet.container.querySelector('[data-online-market-search="true"] input')
+    const logs = await captureLogs(async () => {
+      await click(planet.container, '[data-online-planet-change="true"]')
+    })
+    assert.equal(window.document.activeElement, focusInput)
+    assert.equal(planet.container.querySelector('[data-online-planet-detail="true"]'), null)
+    assert.ok(
+      logs
+        .join('\n')
+        .includes('event=online.detail.change_code closed=true section=market focusedSearch=true'),
+    )
+
+    // 聚焦失败时 detail.change_code 记录实际 focusedSearch=false。
+    const unfocusable = await mount({
+      active: false,
+      initialState: initialOnlineState({
+        section: 'market',
+        planet: {
+          open: true,
+          code: 'ZZZZ9999',
+          load: {
+            status: 'empty',
+            data: { ...planetFound, found: false, code: 'ZZZZ9999' },
+            meta: META,
+            error: null,
+          },
+        },
+      }),
+    })
+    const unfocusableInput = unfocusable.container.querySelector(
+      '[data-online-market-search="true"] input',
+    )
+    unfocusableInput.focus = () => {}
+    const unfocusLogs = await captureLogs(async () => {
+      await click(unfocusable.container, '[data-online-planet-change="true"]')
+    })
+    assert.notEqual(window.document.activeElement, unfocusableInput)
+    assert.ok(
+      unfocusLogs
+        .join('\n')
+        .includes(
+          'event=online.detail.change_code closed=true section=market focusedSearch=false',
+        ),
+    )
+
+    // 菜市作物结果「设为筛选」清空当前页签搜索并选中该作物。
+    const filtering = await mount({
+      active: false,
+      initialState: initialOnlineState({
+        section: 'market',
+        marketSearch: { mode: 'item', query: '粉月季', status: 'ready', results: [itemCrop] },
+      }),
+    })
+    await click(filtering.container, '[data-online-item-filter="xinggu:50201"]')
+    assert.equal(
+      filtering.container.querySelector('[data-online-market-search="true"] input').value,
+      '',
+    )
+    assert.equal(filtering.container.querySelector('[data-online-item-filter]'), null)
+    assert.ok(filtering.container.querySelector('[data-online-crop="粉月季"][data-active="true"]'))
+
+    // active 视图：懒加载待办日志、8 位码先查星球、未找到时物品搜索退路再清空。
+    const api = makeApi({
+      overview: async () => ({ ok: true, overview: overviewData, meta: META }),
+      market: async (crop) => ({
+        ok: true,
+        crop,
+        quotes: marketData.quotes,
+        tops: marketData.tops,
+        meta: META,
+      }),
+      planet: async (code) => ({
+        ok: true,
+        planet: { ...planetFound, found: false, code },
+        meta: META,
+      }),
+      items: async () => ({ ok: true, items: [], meta: META }),
+    })
+    const lines = await captureLogs(async () => {
+      const active = await mount({ active: true, api, initialState: initialOnlineState() })
+      for (let index = 0; index < 4; index += 1) await run(() => {})
+      const input = active.container.querySelector('[data-online-market-search="true"] input')
+      await run(() => {
+        setValue.call(input, 'ABC12345')
+        input.dispatchEvent(new window.Event('input', { bubbles: true }))
+      })
+      await run(() => {
+        input.closest('form').dispatchEvent(
+          new window.Event('submit', { bubbles: true, cancelable: true }),
+        )
+      })
+      await run(() => {})
+      assert.ok(active.container.querySelector('[data-online-planet-fallback="true"]'))
+      assert.equal(api.calls.some((call) => call[0] === 'items'), false)
+      await click(active.container, '[data-online-planet-fallback="true"]')
+      await run(() => {})
+      assert.ok(active.container.querySelector('[data-online-search-empty="true"]'))
+      await click(active.container, '[data-online-search-clear="market"]')
+    })
+    const joined = lines.join('\n')
+    assert.ok(joined.includes('event=online.load.pending section=market targets=overview'))
+    assert.ok(joined.includes('event=online.load.pending section=market targets=market'))
+    assert.ok(
+      joined.includes('event=online.search.submit section=market mode=code hasValue=true found=false'),
+    )
+    assert.ok(joined.includes('event=online.search.code_fallback section=market offered=true'))
+    assert.ok(joined.includes('event=online.search.submit section=market mode=item hasValue=true'))
+    assert.ok(joined.includes('event=online.search.clear section=market source=ex'))
+    assert.ok(api.calls.some((call) => call[0] === 'items'))
+  } finally {
+    for (const { root, container } of mounted) {
+      await act(async () => {
+        root.unmount()
+      })
+      container.remove()
+    }
+    for (const [key, descriptor] of saved) {
+      if (descriptor === undefined) delete globalThis[key]
+      else Object.defineProperty(globalThis, key, descriptor)
+    }
+    await window.close()
+  }
 })
 
 test('端到端契约：真实网关产出的星球详情按价格数组与对象条目渲染（不输出原始 JSON）', async () => {
@@ -1816,8 +2480,20 @@ test('SSR 纯文本转义：上游文本中的 HTML 不会作为标签渲染', (
 test('日志：每个 log_point 字段完整且不包含搜索原文、星空码或心愿单标题', async () => {
   const lines = await captureLogs(() => {
     logOnlineSectionChange('market', 'shops')
+    logOnlineSectionChange('shops', 'market', 'planet_code')
+    logOnlineSectionChange('market', 'wishlist', 'controlled')
     logOnlineSearch({ mode: 'code', formatHint: false }, 1)
     logOnlineSearch({ mode: 'item', formatHint: true }, 0)
+    logOnlineSearchSubmit('market', 'code', true, true)
+    logOnlineSearchSubmit('shops', 'item', true)
+    logOnlineSearchSubmit('market', 'empty', false)
+    logOnlineSearchClear('market', 'ex')
+    logOnlineSearchClear('shops', 'item/select')
+    logOnlineSearchClear('blueprints', 'empty')
+    logOnlineSearchCodeFallback('market')
+    logOnlineLoadPending('shops', 'shops')
+    logOnlineDetailChangeCode(true)
+    logOnlineDetailChangeCode(false)
     logOnlineItemOpen(true, true)
     logOnlineItemOpen(false, false)
     logOnlineWishlistStart(3)
@@ -1829,8 +2505,21 @@ test('日志：每个 log_point 字段完整且不包含搜索原文、星空码
   })
   const joined = lines.join('\n')
   assert.ok(joined.includes('event=online.view.section.change from=market to=shops'))
+  assert.ok(joined.includes('event=online.section.change from=market to=shops source=nav'))
+  assert.ok(joined.includes('event=online.section.change from=shops to=market source=planet_code'))
+  assert.ok(joined.includes('event=online.section.change from=market to=wishlist source=controlled'))
   assert.ok(joined.includes('event=online.view.search mode=code formatHint=false resultCount=1'))
   assert.ok(joined.includes('event=online.view.search mode=item formatHint=true resultCount=0'))
+  assert.ok(joined.includes('event=online.search.submit section=market mode=code hasValue=true found=true'))
+  assert.ok(joined.includes('event=online.search.submit section=shops mode=item hasValue=true'))
+  assert.ok(joined.includes('event=online.search.submit section=market mode=empty hasValue=false'))
+  assert.ok(joined.includes('event=online.search.clear section=market source=ex'))
+  assert.ok(joined.includes('event=online.search.clear section=shops source=item/select'))
+  assert.ok(joined.includes('event=online.search.clear section=blueprints source=empty'))
+  assert.ok(joined.includes('event=online.search.code_fallback section=market offered=true'))
+  assert.ok(joined.includes('event=online.load.pending section=shops targets=shops'))
+  assert.ok(joined.includes('event=online.detail.change_code closed=true section=market focusedSearch=true'))
+  assert.ok(joined.includes('event=online.detail.change_code closed=true section=market focusedSearch=false'))
   assert.ok(joined.includes('event=online.view.item.open available=true isCrop=true'))
   assert.ok(joined.includes('event=online.view.item.open available=false isCrop=false'))
   assert.ok(joined.includes('event=online.view.wishlist.check.start count=3'))
@@ -1863,8 +2552,8 @@ test('搜索竞态：旧 query 的成功/失败响应被忽略，当前 query �
   assert.equal(staleFailure, state)
 
   state = reduceOnlineView(state, { type: 'search/success', query: '粉月季', results: [itemCrop] })
-  assert.equal(state.search.status, 'ready')
-  assert.deepEqual(state.search.results.map((item) => item.catalogId), ['xinggu:50201'])
+  assert.equal(state.marketSearch.status, 'ready')
+  assert.deepEqual(state.marketSearch.results.map((item) => item.catalogId), ['xinggu:50201'])
 
   // 新搜索发出后，旧 query 的慢响应不能覆盖新的加载态。
   state = reduceOnlineView(state, { type: 'search/submit', raw: '马桶' })
@@ -1874,17 +2563,17 @@ test('搜索竞态：旧 query 的成功/失败响应被忽略，当前 query �
     results: [itemCrop],
   })
   assert.equal(ignored, state)
-  assert.equal(ignored.search.query, '马桶')
-  assert.equal(ignored.search.status, 'loading')
-  assert.deepEqual(ignored.search.results, [])
+  assert.equal(ignored.marketSearch.query, '马桶')
+  assert.equal(ignored.marketSearch.status, 'loading')
+  assert.deepEqual(ignored.marketSearch.results, [])
 
   const applied = reduceOnlineView(state, {
     type: 'search/success',
     query: '马桶',
     results: [itemFurniture],
   })
-  assert.equal(applied.search.status, 'ready')
-  assert.deepEqual(applied.search.results.map((item) => item.catalogId), ['xinggu:1166'])
+  assert.equal(applied.marketSearch.status, 'ready')
+  assert.deepEqual(applied.marketSearch.results.map((item) => item.catalogId), ['xinggu:1166'])
 })
 
 test('星蓝图竞态：query/page 不匹配的成功/失败响应被忽略，匹配的生效', () => {
@@ -2390,7 +3079,7 @@ test('SSR 寄售：初始物品目录、最低价摘要与未映射禁用', () =
   assert.match(panel, /data-online-consign-item="xinggu:1520"/)
   assert.match(panel, /data-online-consign-item="5847"[^>]*disabled/)
   assert.ok(panel.includes('价格未知'))
-  assert.ok(panel.includes('暂无联机数据'))
+    assert.ok(panel.includes('暂无市集数据'))
   assert.ok(panel.includes('data-online-consign-category="all"'))
   assert.ok(panel.includes('data-online-consign-category="卫浴"'))
   assert.ok(panel.includes('data-online-consign-category="花卉"'))
