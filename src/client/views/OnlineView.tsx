@@ -1,5 +1,5 @@
 /**
- * 「联机」: read-only view over the xbgdtool community data plus the device
+ * 「市集」: read-only view over the xbgdtool community data plus the device
  * local wishlist. Rendering is SSR-safe: `window`, `localStorage`, clipboard
  * and the default API/wishlist clients are only touched inside effects and
  * event handlers. Nothing here publishes, logs in, votes, copies blueprints,
@@ -36,6 +36,8 @@ import type {
   OnlineConsignData,
   OnlineLoad,
   OnlineMarketData,
+  OnlineSearchSection,
+  OnlineSearchState,
   OnlineSection,
   OnlineShopsData,
   OnlineViewState,
@@ -64,6 +66,7 @@ export type {
   OnlinePlanetState,
   OnlineRefreshTarget,
   OnlineSearchParsed,
+  OnlineSearchSection,
   OnlineSearchState,
   OnlineSection,
   OnlineShopsData,
@@ -78,18 +81,61 @@ export type {
 // Logging helpers (kept separate so tests can assert exact fields offline)
 // ---------------------------------------------------------------------------
 
-export function logOnlineSectionChange(from: OnlineSection, to: OnlineSection): void {
+export function logOnlineSectionChange(
+  from: OnlineSection,
+  to: OnlineSection,
+  source: 'nav' | 'planet_code' | 'controlled' = 'nav',
+): void {
   writeClientLog('info', 'online.view.section.change', { from, to })
+  writeClientLog('info', 'online.section.change', { from, to, source })
 }
 
 export function logOnlineSearch(
-  parsed: { mode: 'code' | 'item'; formatHint: boolean },
+  parsed: { mode: 'code' | 'item' | 'empty'; formatHint: boolean },
   resultCount: number,
 ): void {
   writeClientLog('info', 'online.view.search', {
     mode: parsed.mode,
     formatHint: parsed.formatHint,
     resultCount,
+  })
+}
+
+export function logOnlineSearchSubmit(
+  section: OnlineSearchSection,
+  mode: 'code' | 'item' | 'empty',
+  hasValue: boolean,
+  found?: boolean,
+): void {
+  const fields: { section: OnlineSearchSection; mode: string; hasValue: boolean; found?: boolean } = {
+    section,
+    mode,
+    hasValue,
+  }
+  if (found !== undefined) fields.found = found
+  writeClientLog('info', 'online.search.submit', fields)
+}
+
+export function logOnlineSearchClear(
+  section: OnlineSearchSection | 'blueprints',
+  source: 'ex' | 'item/select' | 'item/clear' | 'empty',
+): void {
+  writeClientLog('info', 'online.search.clear', { section, source })
+}
+
+export function logOnlineSearchCodeFallback(section: OnlineSearchSection): void {
+  writeClientLog('info', 'online.search.code_fallback', { section, offered: true })
+}
+
+export function logOnlineLoadPending(section: OnlineSection, targets: string): void {
+  writeClientLog('info', 'online.load.pending', { section, targets })
+}
+
+export function logOnlineDetailChangeCode(): void {
+  writeClientLog('info', 'online.detail.change_code', {
+    closed: true,
+    section: 'market',
+    focusedSearch: true,
   })
 }
 
@@ -150,6 +196,11 @@ export interface OnlineViewProps {
   initialSection?: OnlineSection
   /** Test/SSR seam: pre-seed the shop directory without running effects. */
   initialShopList?: OnlineShopListState
+  /** Controlled active section; when supplied it overrides reducer state. */
+  section?: OnlineSection
+  onSectionChange?: (section: OnlineSection) => void
+  /** Hide only the old five-section navigation. */
+  hideNav?: boolean
 }
 
 export interface OnlineShopListState {
@@ -171,7 +222,7 @@ function errorHeading(kind: OnlineApiError['kind']): string {
     case 'invalid':
       return '请求参数有误'
     case 'not-mapped':
-      return '暂无联机数据'
+      return '暂无市集数据'
     case 'not-found':
       return '未找到相关内容'
     default:
@@ -602,13 +653,20 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
         props.initialSection === undefined ? {} : { section: props.initialSection },
       ),
   )
+  const effectiveSection: OnlineSection = props.section ?? state.section
+  const { onSectionChange, hideNav } = props
   const apiRef = useRef<OnlineApiClient | null>(null)
   const wishlistRef = useRef<OnlineWishlist | null>(null)
   const wishlistCheckKey = useRef<string | null>(null)
-  const searchInputRef = useRef<HTMLInputElement | null>(null)
+  const marketSearchInputRef = useRef<HTMLInputElement | null>(null)
+  const shopsSearchInputRef = useRef<HTMLInputElement | null>(null)
+  const blueprintSearchInputRef = useRef<HTMLInputElement | null>(null)
+  const shouldFocusMarketSearch = useRef(false)
+  const lastRequestedSection = useRef<OnlineSection | null>(null)
+  const lastControlledSection = useRef<OnlineSection | undefined>(props.section)
 
-  const [searchInput, setSearchInput] = useState('')
-  const [shopsInput, setShopsInput] = useState('')
+  const [marketInput, setMarketInput] = useState(state.marketSearch.query)
+  const [shopsInput, setShopsInput] = useState(state.shopsSearch.query)
   const [blueprintInput, setBlueprintInput] = useState(state.blueprints.query)
   const [shopList, setShopList] = useState<OnlineShopListState>(
     () =>
@@ -925,7 +983,11 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
       dispatch({ type: 'planet/success', code, data: res.planet, meta: res.meta })
       const found = res.planet.found !== false
       if (!found) logOnlinePlanetNotFound()
-      if (logSearch) logOnlineSearch({ mode: 'code', formatHint: false }, found ? 1 : 0)
+      if (logSearch) {
+        logOnlineSearch({ mode: 'code', formatHint: false }, found ? 1 : 0)
+        logOnlineSearchSubmit('market', 'code', true, found)
+        if (!found) logOnlineSearchCodeFallback('market')
+      }
     } else {
       const cached = res.cached
       dispatch({
@@ -934,11 +996,14 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
         error: res.error,
         cached: cached === undefined ? undefined : { data: cached.planet, meta: cached.meta },
       })
-      if (logSearch) logOnlineSearch({ mode: 'code', formatHint: false }, 0)
+      if (logSearch) {
+        logOnlineSearch({ mode: 'code', formatHint: false }, 0)
+        logOnlineSearchSubmit('market', 'code', true, false)
+      }
     }
   }
 
-  const runItemSearch = async (query: string, formatHint: boolean): Promise<void> => {
+  const runItemSearch = async (section: OnlineSearchSection, query: string): Promise<void> => {
     let res: Awaited<ReturnType<OnlineApiClient['items']>>
     try {
       res = await getApi().items({ query })
@@ -946,17 +1011,39 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
       res = { ok: false, error: NETWORK_ERROR }
     }
     if (res.ok) {
-      dispatch({ type: 'search/success', query, results: res.items })
-      logOnlineSearch({ mode: 'item', formatHint }, res.items.length)
+      dispatch({ type: 'search/success', section, query, results: res.items })
+      logOnlineSearch({ mode: 'item', formatHint: false }, res.items.length)
     } else {
-      dispatch({ type: 'search/failure', query, error: res.error })
-      logOnlineSearch({ mode: 'item', formatHint }, 0)
+      dispatch({ type: 'search/failure', section, query, error: res.error })
+      logOnlineSearch({ mode: 'item', formatHint: false }, 0)
     }
   }
 
-  const submitSearch = (raw: string): void => {
-    const parsed = parseOnlineSearch(raw)
-    dispatch({ type: 'search/submit', raw })
+  const submitSearch = (
+    section: OnlineSearchSection,
+    raw: string,
+    options: { forceItem?: boolean } = {},
+  ): void => {
+    const trimmed = String(raw ?? '').trim()
+    const parsed = options.forceItem
+      ? {
+          mode: trimmed === '' ? ('empty' as const) : ('item' as const),
+          query: trimmed,
+          formatHint: false,
+        }
+      : parseOnlineSearch(raw)
+    dispatch({
+      type: 'search/submit',
+      raw,
+      section,
+      forceItem: options.forceItem === undefined ? undefined : options.forceItem,
+    })
+    if (parsed.mode === 'empty') {
+      logOnlineSearchSubmit(section, 'empty', false)
+      logOnlineSearchClear(section, 'empty')
+      logOnlineSearch({ mode: 'empty', formatHint: false }, 0)
+      return
+    }
     if (parsed.mode === 'code') {
       const code = parsed.code ?? ''
       if (code === '') return
@@ -965,10 +1052,13 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
     }
     const query = parsed.query ?? ''
     if (query === '') {
+      logOnlineSearchSubmit(section, 'empty', false)
+      logOnlineSearchClear(section, 'empty')
       logOnlineSearch({ mode: 'item', formatHint: false }, 0)
       return
     }
-    void runItemSearch(query, parsed.formatHint)
+    logOnlineSearchSubmit(section, 'item', true)
+    void runItemSearch(section, query)
   }
 
   const runWishlistCheck = async (refresh: boolean): Promise<void> => {
@@ -1057,8 +1147,47 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
   // ---- effects (all browser/network access lives here) ----
 
   useEffect(() => {
+    if (props.section === undefined) {
+      lastControlledSection.current = undefined
+      return
+    }
+    const previous = lastControlledSection.current
+    lastControlledSection.current = props.section
+    if (previous !== undefined && previous !== props.section) {
+      if (lastRequestedSection.current === props.section) {
+        lastRequestedSection.current = null
+      } else {
+        logOnlineSectionChange(previous, props.section, 'controlled')
+      }
+    }
+    if (state.section !== props.section) {
+      dispatch({ type: 'section/change', section: props.section })
+    }
+  }, [props.section, state.section])
+
+  useEffect(() => {
+    if (effectiveSection !== 'market') return
+    if (!shouldFocusMarketSearch.current) return
+    const input = marketSearchInputRef.current
+    if (input === null) return
+    shouldFocusMarketSearch.current = false
+    input.focus()
+  }, [effectiveSection, state.planet.open])
+
+  useEffect(() => {
     if (!active) return
-    const pending = onlinePendingLoads(active, state)
+    const scopedState =
+      state.section === effectiveSection ? state : { ...state, section: effectiveSection }
+    const pending = onlinePendingLoads(active, scopedState)
+    const targetNames: string[] = []
+    if (pending.overview) targetNames.push('overview')
+    if (pending.market !== null) targetNames.push('market')
+    if (pending.shops !== null) targetNames.push('shops')
+    if (pending.consign !== null) targetNames.push('consign')
+    if (pending.blueprints !== null) targetNames.push('blueprints')
+    if (pending.blueprint !== null) targetNames.push('blueprint')
+    if (pending.planet !== null) targetNames.push('planet')
+    if (targetNames.length > 0) logOnlineLoadPending(effectiveSection, targetNames.join(','))
     if (pending.overview) void loadOverview(false)
     if (pending.market !== null) void loadMarket(pending.market, false)
     if (pending.shops !== null) void loadShops(pending.shops, false)
@@ -1068,18 +1197,18 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
     }
     if (pending.blueprint !== null) void loadBlueprintDetail(pending.blueprint, false)
     if (pending.planet !== null) void loadPlanet(pending.planet, false)
-  }, [active, state])
+  }, [active, state, effectiveSection])
 
   useEffect(() => {
     if (!active) return
-    if (state.section !== 'shops' || state.selectedItem !== null) return
+    if (effectiveSection !== 'shops' || state.selectedItem !== null) return
     if (shopList.status === 'loading' || shopList.status === 'error') return
     if (shopList.status !== 'idle') {
       if (shopList.loadedAt === null) return
       if (clock() - shopList.loadedAt < 45000) return
     }
     void loadShopList(1, false, false)
-  }, [active, state.section, state.selectedItem])
+  }, [active, effectiveSection, state.selectedItem])
 
   useEffect(() => {
     if (!active) return
@@ -1097,21 +1226,32 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
       wishlistCheckKey.current = null
       return
     }
-    if (state.section !== 'wishlist') {
+    if (effectiveSection !== 'wishlist') {
       wishlistCheckKey.current = null
       return
     }
     if (wishlistCheckKey.current === 'wishlist') return
     wishlistCheckKey.current = 'wishlist'
     void runWishlistCheck(false)
-  }, [active, state.section])
+  }, [active, effectiveSection])
 
   // ---- handlers ----
 
-  const handleSectionChange = (section: OnlineSection): void => {
-    if (section === state.section) return
-    logOnlineSectionChange(state.section, section)
+  const requestSection = (
+    section: OnlineSection,
+    source: 'nav' | 'planet_code' = 'nav',
+    forceNotify = false,
+  ): void => {
+    const changed = section !== effectiveSection
+    if (!changed && !forceNotify) return
+    if (changed) logOnlineSectionChange(effectiveSection, section, source)
     dispatch({ type: 'section/change', section })
+    lastRequestedSection.current = section
+    onSectionChange?.(section)
+  }
+
+  const handleSectionChange = (section: OnlineSection): void => {
+    requestSection(section, 'nav')
   }
 
   const handleCropChange = (crop: string): void => {
@@ -1119,7 +1259,9 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
   }
 
   const handleRefresh = (): void => {
-    for (const target of onlineRefreshTargets(state)) {
+    const scopedState =
+      state.section === effectiveSection ? state : { ...state, section: effectiveSection }
+    for (const target of onlineRefreshTargets(scopedState)) {
       switch (target.kind) {
         case 'overview':
           void loadOverview(true)
@@ -1147,7 +1289,7 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
           break
       }
     }
-    if (state.section === 'shops' && state.selectedItem === null) {
+    if (effectiveSection === 'shops' && state.selectedItem === null) {
       void loadShopList(1, true, false)
     }
   }
@@ -1194,19 +1336,84 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
     if (state.planet.code !== '') void loadPlanet(state.planet.code, true)
   }
 
+  const isSearchActive = (search: OnlineSearchState): boolean =>
+    search.mode !== null ||
+    search.query !== '' ||
+    search.status !== 'idle' ||
+    search.results.length > 0 ||
+    search.error !== null
+
+  const clearSectionSearch = (
+    section: OnlineSearchSection | 'blueprints',
+    source: 'ex' | 'item/select' | 'item/clear' | 'empty',
+  ): void => {
+    if (section === 'market') {
+      setMarketInput('')
+      dispatch({ type: 'search/clear', section: 'market' })
+    } else if (section === 'shops') {
+      setShopsInput('')
+      dispatch({ type: 'search/clear', section: 'shops' })
+    } else {
+      setBlueprintInput('')
+      dispatch({ type: 'blueprints/clear' })
+    }
+    logOnlineSearchClear(section, source)
+  }
+
   const handleChangePlanetCode = (): void => {
     dispatch({ type: 'planet/close' })
-    searchInputRef.current?.focus()
+    dispatch({ type: 'blueprint/close' })
+    requestSection('market', 'planet_code', true)
+    shouldFocusMarketSearch.current = true
+    const input = marketSearchInputRef.current
+    if (input !== null) {
+      shouldFocusMarketSearch.current = false
+      input.focus()
+    }
+    logOnlineDetailChangeCode()
   }
 
   const handleSelectItem = (item: OnlineItem): void => {
     logOnlineItemOpen(item.available, item.isCrop)
     if (!item.available) return
+    if (effectiveSection === 'market' || effectiveSection === 'shops') {
+      const search = effectiveSection === 'market' ? state.marketSearch : state.shopsSearch
+      if (isSearchActive(search)) {
+        logOnlineSearchClear(effectiveSection, 'item/select')
+        if (effectiveSection === 'market') setMarketInput('')
+        else setShopsInput('')
+      }
+    }
     dispatch({ type: 'item/select', item })
   }
 
   const handleClearItem = (): void => {
+    if (effectiveSection === 'market' || effectiveSection === 'shops') {
+      const search = effectiveSection === 'market' ? state.marketSearch : state.shopsSearch
+      if (isSearchActive(search)) {
+        logOnlineSearchClear(effectiveSection, 'item/clear')
+        if (effectiveSection === 'market') setMarketInput('')
+        else setShopsInput('')
+      }
+    }
     dispatch({ type: 'item/clear' })
+  }
+
+  const handleFilterCrop = (item: OnlineItem): void => {
+    clearSectionSearch('market', 'item/select')
+    dispatch({ type: 'market/crop', crop: item.title })
+  }
+
+  const handleViewInShops = (item: OnlineItem): void => {
+    clearSectionSearch('market', 'item/select')
+    requestSection('shops', 'nav')
+    setShopsInput(item.title)
+    submitSearch('shops', item.title, { forceItem: true })
+  }
+
+  const handleFallbackToItems = (code: string): void => {
+    setMarketInput(code)
+    submitSearch('market', code, { forceItem: true })
   }
 
   const handleSelectRef = (entry: {
@@ -1252,7 +1459,14 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
 
   const handleBlueprintsSearch = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault()
-    void loadBlueprints(blueprintInput.trim(), 1, false)
+    const query = blueprintInput.trim()
+    if (query === '') {
+      if (state.blueprintDetail.open || state.blueprints.query !== '') {
+        logOnlineSearchClear('blueprints', 'empty')
+      }
+      dispatch({ type: 'blueprint/close' })
+    }
+    void loadBlueprints(query, 1, false)
   }
 
   const handleBlueprintsPage = (page: number): void => {
@@ -1261,14 +1475,47 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
     void loadBlueprints(state.blueprints.query, page, false)
   }
 
-  const handleShopsSearch = (event: FormEvent<HTMLFormElement>): void => {
-    event.preventDefault()
-    submitSearch(shopsInput)
+  const handleMarketInputChange = (value: string): void => {
+    setMarketInput(value)
+    if (value === '' && isSearchActive(state.marketSearch)) {
+      clearSectionSearch('market', 'empty')
+    }
   }
 
-  const handleTopSearch = (event: FormEvent<HTMLFormElement>): void => {
+  const handleShopsInputChange = (value: string): void => {
+    setShopsInput(value)
+    if (value === '' && isSearchActive(state.shopsSearch)) {
+      clearSectionSearch('shops', 'empty')
+    }
+  }
+
+  const handleBlueprintInputChange = (value: string): void => {
+    setBlueprintInput(value)
+    if (value === '' && (state.blueprintDetail.open || state.blueprints.query !== '')) {
+      clearSectionSearch('blueprints', 'empty')
+    }
+  }
+
+  const handleMarketSearch = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault()
-    submitSearch(searchInput)
+    submitSearch('market', marketInput)
+  }
+
+  const handleShopsSearch = (event: FormEvent<HTMLFormElement>): void => {
+    event.preventDefault()
+    submitSearch('shops', shopsInput, { forceItem: true })
+  }
+
+  const handleClearMarketSearch = (): void => {
+    clearSectionSearch('market', 'ex')
+  }
+
+  const handleClearShopsSearch = (): void => {
+    clearSectionSearch('shops', 'ex')
+  }
+
+  const handleClearBlueprintsSearch = (): void => {
+    clearSectionSearch('blueprints', 'ex')
   }
 
   const handleAddWish = (item: OnlineItem): void => {
@@ -1425,13 +1672,60 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
 
     return (
       <section className="pp-online-panel pp-online-market" data-online-panel="market">
-        <div className="pp-online-head-row">
-          <div>
-            <h3>星海菜市</h3>
-            <span className="pp-online-subtitle">今日星球收购报价 · 06:00 换日</span>
+        <div className="pp-online-overview" data-online-overview="true">
+          <div className="pp-online-overview-row">
+            <span className="pp-online-title">市集概况</span>
+            <button
+              type="button"
+              className="pp-online-btn small pp-online-refresh"
+              data-online-refresh="true"
+              onClick={handleRefresh}
+            >
+              刷新
+            </button>
           </div>
+          {renderOverviewBody()}
         </div>
-        <div className="pp-online-crop-grid">
+        <form
+          className="pp-online-search"
+          data-online-market-search="true"
+          onSubmit={handleMarketSearch}
+        >
+          <input
+            ref={marketSearchInputRef}
+            className="pp-online-input"
+            aria-label="搜索星空码或物品"
+            placeholder="输入 8 位星空码或物品名称"
+            value={marketInput}
+            onChange={(event) => handleMarketInputChange(event.target.value)}
+          />
+          <button type="submit" className="pp-online-btn">
+            搜索
+          </button>
+          {marketInput !== '' || isSearchActive(state.marketSearch) || state.planet.open ? (
+            <button
+              type="button"
+              className="pp-online-btn small"
+              data-online-search-clear="market"
+              aria-label="清空菜市搜索"
+              onClick={handleClearMarketSearch}
+            >
+              ×
+            </button>
+          ) : null}
+        </form>
+        {state.planet.open ? (
+          renderPlanetDetail()
+        ) : (
+          <>
+            {renderSearchResults('market')}
+            <div className="pp-online-head-row">
+              <div>
+                <h3>星海菜市</h3>
+                <span className="pp-online-subtitle">今日星球收购报价 · 06:00 换日</span>
+              </div>
+            </div>
+            <div className="pp-online-crop-grid">
           {list.map((crop) => {
             const detail = detailMap.get(crop)
             const active = crop === state.marketCrop
@@ -1540,6 +1834,8 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
                 ) : null}
               </>
             ) : null}
+          </>
+        )}
           </>
         )}
       </section>
@@ -1742,25 +2038,40 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
           onSubmit={handleShopsSearch}
         >
           <input
+            ref={shopsSearchInputRef}
             className="pp-online-input"
             aria-label="搜索物品名称或编号"
             placeholder="搜索物品名称或编号"
             value={shopsInput}
-            onChange={(event) => setShopsInput(event.target.value)}
+            onChange={(event) => handleShopsInputChange(event.target.value)}
           />
           <button type="submit" className="pp-online-btn">
             搜索物品
           </button>
+          {shopsInput !== '' || isSearchActive(state.shopsSearch) ? (
+            <button
+              type="button"
+              className="pp-online-btn small"
+              data-online-search-clear="shops"
+              aria-label="清空格连商店搜索"
+              onClick={handleClearShopsSearch}
+            >
+              ×
+            </button>
+          ) : null}
         </form>
+        {renderSearchResults('shops')}
         <div style={{ height: 10 }} />
         {item === null ? (
-          <div className="pp-online-shop-directory" data-online-shop-directory="true">
-            {renderHotItems()}
-            {renderShopDirectory()}
-          </div>
+          isSearchActive(state.shopsSearch) ? null : (
+            <div className="pp-online-shop-directory" data-online-shop-directory="true">
+              {renderHotItems()}
+              {renderShopDirectory()}
+            </div>
+          )
         ) : !item.available ? (
           <div className="pp-online-empty" data-online-unmapped="true">
-            暂无联机数据
+            暂无市集数据
           </div>
         ) : (
           <>
@@ -1948,7 +2259,7 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
                     </span>
                     <span className="pp-online-consign-count">{entry.count} 家</span>
                     {!available ? (
-                      <span className="pp-online-consign-unmapped">暂无联机数据</span>
+                      <span className="pp-online-consign-unmapped">暂无市集数据</span>
                     ) : null}
                   </button>
                 )
@@ -1987,7 +2298,7 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
           </div>
         ) : !item.available ? (
           <div className="pp-online-empty" data-online-unmapped="true">
-            暂无联机数据
+            暂无市集数据
           </div>
         ) : (
           <>
@@ -2079,32 +2390,48 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
           onSubmit={handleBlueprintsSearch}
         >
           <input
+            ref={blueprintSearchInputRef}
             className="pp-online-input"
             aria-label="搜索蓝图关键词"
             placeholder="搜索蓝图关键词"
             value={blueprintInput}
-            onChange={(event) => setBlueprintInput(event.target.value)}
+            onChange={(event) => handleBlueprintInputChange(event.target.value)}
           />
           <button type="submit" className="pp-online-btn">
             搜索蓝图
           </button>
+          {blueprintInput !== '' || state.blueprintDetail.open || state.blueprints.query !== '' ? (
+            <button
+              type="button"
+              className="pp-online-btn small"
+              data-online-search-clear="blueprints"
+              aria-label="清空蓝图搜索"
+              onClick={handleClearBlueprintsSearch}
+            >
+              ×
+            </button>
+          ) : null}
         </form>
         <div style={{ height: 10 }} />
-        {renderStale(load, handleRetryBlueprints)}
-        {load.status === 'error' && data === null
-          ? renderError(load.error ?? NETWORK_ERROR, handleRetryBlueprints)
-          : null}
-        {(load.status === 'loading' || load.status === 'idle') && data === null
-          ? renderLoading('正在加载星蓝图…')
-          : null}
-        {data !== null ? (
-          data.items.length === 0 ? (
-            <div className="pp-online-empty" data-online-empty="true">
-              暂无蓝图
-            </div>
-          ) : (
-            <>
-              <ul className="pp-online-blueprints">
+        {state.blueprintDetail.open ? (
+          renderBlueprintDetail()
+        ) : (
+          <>
+            {renderStale(load, handleRetryBlueprints)}
+            {load.status === 'error' && data === null
+              ? renderError(load.error ?? NETWORK_ERROR, handleRetryBlueprints)
+              : null}
+            {(load.status === 'loading' || load.status === 'idle') && data === null
+              ? renderLoading('正在加载星蓝图…')
+              : null}
+            {data !== null ? (
+              data.items.length === 0 ? (
+                <div className="pp-online-empty" data-online-empty="true">
+                  暂无蓝图
+                </div>
+              ) : (
+                <>
+                  <ul className="pp-online-blueprints">
                 {data.items.map((blueprint) => (
                   <li
                     className="pp-online-blueprint"
@@ -2140,8 +2467,8 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
                     </div>
                   </li>
                 ))}
-              </ul>
-              <div className="pp-online-pager">
+                  </ul>
+                  <div className="pp-online-pager">
                 <button
                   type="button"
                   className="pp-online-btn small"
@@ -2163,19 +2490,25 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
                 >
                   下一页
                 </button>
-              </div>
-            </>
-          )
-        ) : null}
+                  </div>
+                </>
+              )
+            ) : null}
+          </>
+        )}
       </section>
     )
   }
 
-  const renderSearchResults = (): ReactNode => {
-    const search = state.search
+  const renderSearchResults = (section: OnlineSearchSection): ReactNode => {
+    const search = section === 'market' ? state.marketSearch : state.shopsSearch
     if (search.mode !== 'item' || search.status === 'idle') return null
     return (
-      <div className="pp-online-search-results" data-online-search-results="true">
+      <div
+        className="pp-online-search-results"
+        data-online-search-results="true"
+        data-online-search-section={section}
+      >
         <div className="pp-online-head-row">
           <h3>物品搜索结果</h3>
         </div>
@@ -2185,19 +2518,13 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
           </div>
         ) : null}
         {search.status === 'error' && search.error !== null
-          ? renderError(search.error, () => submitSearch(search.query))
+          ? renderError(search.error, () => submitSearch(section, search.query, { forceItem: true }))
           : null}
         {search.status === 'ready' ? (
           search.results.length === 0 ? (
-            search.formatHint ? (
-              <div className="pp-online-empty" data-online-format-hint="true">
-                星空码应为 8 位字母或数字
-              </div>
-            ) : (
-              <div className="pp-online-empty" data-online-search-empty="true">
-                没有找到匹配的物品
-              </div>
-            )
+            <div className="pp-online-empty" data-online-search-empty="true">
+              没有找到匹配的物品
+            </div>
           ) : (
             <ul className="pp-online-results">
               {search.results.map((item) => (
@@ -2214,14 +2541,34 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
                   <div className="pp-online-row">
                     {item.available ? (
                       <>
-                        <button
-                          type="button"
-                          className="pp-online-btn small"
-                          data-online-item-open={item.catalogId}
-                          onClick={() => handleSelectItem(item)}
-                        >
-                          查看联机数据
-                        </button>
+                        {section === 'market' && item.isCrop ? (
+                          <button
+                            type="button"
+                            className="pp-online-btn small"
+                            data-online-item-filter={item.catalogId}
+                            onClick={() => handleFilterCrop(item)}
+                          >
+                            设为筛选
+                          </button>
+                        ) : section === 'market' ? (
+                          <button
+                            type="button"
+                            className="pp-online-btn small"
+                            data-online-item-shops={item.catalogId}
+                            onClick={() => handleViewInShops(item)}
+                          >
+                            在格连商店查看
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            className="pp-online-btn small"
+                            data-online-item-open={item.catalogId}
+                            onClick={() => handleSelectItem(item)}
+                          >
+                            查看市集数据
+                          </button>
+                        )}
                         {renderWishlistToggle(item)}
                       </>
                     ) : (
@@ -2229,7 +2576,7 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
                         className="pp-online-tabs-note"
                         data-online-item-unavailable={item.catalogId}
                       >
-                        暂无联机数据
+                        暂无市集数据
                       </span>
                     )}
                   </div>
@@ -2248,7 +2595,7 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
     return (
       <section
         className="pp-online-panel"
-        data-online-panel={state.section}
+        data-online-panel={effectiveSection}
         data-online-blueprint-detail="true"
       >
         <div className="pp-online-detail-head">
@@ -2331,7 +2678,7 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
     return (
       <section
         className="pp-online-panel"
-        data-online-panel={state.section}
+        data-online-panel={effectiveSection}
         data-online-planet-detail="true"
       >
         <div className="pp-online-detail-head">
@@ -2407,6 +2754,14 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
               onClick={handleChangePlanetCode}
             >
               换个星空码
+            </button>
+            <button
+              type="button"
+              className="pp-online-btn small"
+              data-online-planet-fallback="true"
+              onClick={() => handleFallbackToItems(code)}
+            >
+              按物品名搜索
             </button>
           </div>
         ) : null}
@@ -2607,7 +2962,7 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
         <div style={{ height: 10 }} />
         {state.wishlist.length === 0 ? (
           <div className="pp-online-empty" data-online-empty="true">
-            心愿单为空，可在物品搜索结果中添加。
+            心愿单为空，可在星海菜市或格连商店的物品搜索结果中添加。
           </div>
         ) : (
           <ul className="pp-online-wishes">
@@ -2650,7 +3005,7 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
           ? renderError(overview.error ?? NETWORK_ERROR, handleRetryOverview)
           : null}
         {(overview.status === 'loading' || overview.status === 'idle') && overviewData === null
-          ? renderLoading('正在加载联机概况…')
+          ? renderLoading('正在加载市集概况…')
           : null}
         {overviewData !== null ? (
           <>
@@ -2675,61 +3030,32 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
     )
   }
 
-  const currentSection = state.section
+  const currentSection = effectiveSection
 
   return (
     <div className="pp-online-root" data-online-root="true">
       <OnlineStyles />
 
-      <section className="pp-online-overview" data-online-overview="true">
-        <div className="pp-online-overview-row">
-          <span className="pp-online-title">联机概况</span>
-          <button
-            type="button"
-            className="pp-online-btn small pp-online-refresh"
-            data-online-refresh="true"
-            onClick={handleRefresh}
-          >
-            刷新
-          </button>
-        </div>
-        {renderOverviewBody()}
-      </section>
-
-      <div className="pp-online-search" data-online-search="true">
-        <form onSubmit={handleTopSearch}>
-          <input
-            ref={searchInputRef}
-            className="pp-online-input"
-            aria-label="搜索星空码或物品"
-            placeholder="输入 8 位星空码或物品名称"
-            value={searchInput}
-            onChange={(event) => setSearchInput(event.target.value)}
-          />
-          <button type="submit" className="pp-online-btn">
-            搜索
-          </button>
-        </form>
-      </div>
-
-      <nav className="pp-online-nav" data-online-nav="true" aria-label="联机板块">
-        {ONLINE_SECTIONS.map(({ id, label }) => {
-          const isActive = id === currentSection
-          return (
-            <button
-              type="button"
-              className="pp-online-nav-btn"
-              key={id}
-              data-online-section={id}
-              data-active={isActive ? 'true' : 'false'}
-              aria-current={isActive ? 'true' : undefined}
-              onClick={() => handleSectionChange(id)}
-            >
-              {label}
-            </button>
-          )
-        })}
-      </nav>
+      {hideNav === true ? null : (
+        <nav className="pp-online-nav" data-online-nav="true" aria-label="市集板块">
+          {ONLINE_SECTIONS.map(({ id, label }) => {
+            const isActive = id === currentSection
+            return (
+              <button
+                type="button"
+                className="pp-online-nav-btn"
+                key={id}
+                data-online-section={id}
+                data-active={isActive ? 'true' : 'false'}
+                aria-current={isActive ? 'true' : undefined}
+                onClick={() => handleSectionChange(id)}
+              >
+                {label}
+              </button>
+            )
+          })}
+        </nav>
+      )}
 
       <div className="pp-online-disclaimer" data-online-disclaimer="true">
         <span>{SOURCE_DISCLAIMER}</span>
@@ -2748,20 +3074,11 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
       ) : null}
 
       <div className="pp-online-content" data-online-content="true">
-        {state.planet.open ? (
-          renderPlanetDetail()
-        ) : state.blueprintDetail.open ? (
-          renderBlueprintDetail()
-        ) : (
-          <>
-            {renderSearchResults()}
-            {currentSection === 'market' ? renderMarket() : null}
-            {currentSection === 'shops' ? renderShops() : null}
-            {currentSection === 'consign' ? renderConsign() : null}
-            {currentSection === 'blueprints' ? renderBlueprints() : null}
-            {currentSection === 'wishlist' ? renderWishlist() : null}
-          </>
-        )}
+        {currentSection === 'market' ? renderMarket() : null}
+        {currentSection === 'shops' ? renderShops() : null}
+        {currentSection === 'consign' ? renderConsign() : null}
+        {currentSection === 'blueprints' ? renderBlueprints() : null}
+        {currentSection === 'wishlist' ? renderWishlist() : null}
         <div data-online-content-end="true" />
       </div>
     </div>

@@ -1,5 +1,5 @@
 /**
- * Pure helpers and the local state machine for the 联机 (online) view.
+ * Pure helpers and the local state machine for the 市集 (online) view.
  *
  * Everything here is deterministic and SSR-safe: no timers, no storage, no
  * network. The view owns asynchronous side effects; this module only models
@@ -23,8 +23,10 @@ import type { WishlistItem } from '../online-wishlist.js'
 
 export type OnlineSection = 'market' | 'shops' | 'consign' | 'blueprints' | 'wishlist'
 
+export type OnlineSearchSection = 'market' | 'shops'
+
 export interface OnlineSearchParsed {
-  mode: 'code' | 'item'
+  mode: 'code' | 'item' | 'empty'
   code?: string
   query?: string
   formatHint: boolean
@@ -32,18 +34,21 @@ export interface OnlineSearchParsed {
 
 /**
  * Trim the raw input and decide whether it is an 8-character planet code or
- * an item keyword. Non-empty alphanumeric input that is not exactly 8 chars
- * keeps a format hint so an empty item search can explain the code format.
+ * an item keyword. Empty input is a neutral state; arbitrary text is always
+ * an item keyword and never receives a planet-code format hint.
  */
 export function parseOnlineSearch(raw: string): OnlineSearchParsed {
   const trimmed = String(raw ?? '').trim()
+  if (trimmed === '') {
+    return { mode: 'empty', formatHint: false }
+  }
   if (/^[A-Za-z0-9]{8}$/.test(trimmed)) {
     return { mode: 'code', code: trimmed.toUpperCase(), formatHint: false }
   }
   return {
     mode: 'item',
     query: trimmed,
-    formatHint: /^[A-Za-z0-9]+$/.test(trimmed) && trimmed.length !== 8,
+    formatHint: false,
   }
 }
 
@@ -185,7 +190,8 @@ export interface OnlineViewState {
   blueprints: OnlineBlueprintsState
   blueprintDetail: OnlineBlueprintDetailState
   planet: OnlinePlanetState
-  search: OnlineSearchState
+  marketSearch: OnlineSearchState
+  shopsSearch: OnlineSearchState
   wishlist: WishlistItem[]
   wishlistCheck: OnlineWishlistCheckState
   thumbnailFailed: Record<string, boolean>
@@ -203,6 +209,9 @@ export interface InitialOnlineStateOptions {
   blueprints?: Partial<OnlineBlueprintsState>
   blueprintDetail?: Partial<OnlineBlueprintDetailState>
   planet?: Partial<OnlinePlanetState>
+  marketSearch?: Partial<OnlineSearchState>
+  shopsSearch?: Partial<OnlineSearchState>
+  /** Legacy alias for the market tab search state. */
   search?: Partial<OnlineSearchState>
   wishlist?: WishlistItem[]
   wishlistCheck?: Partial<OnlineWishlistCheckState>
@@ -243,6 +252,19 @@ function failureLoad<T>(
   return { status: 'error', data: null, meta: null, error }
 }
 
+function initialSearchState(
+  options: Partial<OnlineSearchState> | undefined,
+): OnlineSearchState {
+  return {
+    mode: options?.mode ?? null,
+    query: options?.query ?? '',
+    formatHint: options?.formatHint ?? false,
+    status: options?.status ?? 'idle',
+    results: options?.results ?? [],
+    error: options?.error ?? null,
+  }
+}
+
 export function initialOnlineState(options: InitialOnlineStateOptions = {}): OnlineViewState {
   return {
     section: options.section ?? 'market',
@@ -267,14 +289,8 @@ export function initialOnlineState(options: InitialOnlineStateOptions = {}): Onl
       code: options.planet?.code ?? '',
       load: options.planet?.load ?? idleLoad<PlanetDetail>(),
     },
-    search: {
-      mode: options.search?.mode ?? null,
-      query: options.search?.query ?? '',
-      formatHint: options.search?.formatHint ?? false,
-      status: options.search?.status ?? 'idle',
-      results: options.search?.results ?? [],
-      error: options.search?.error ?? null,
-    },
+    marketSearch: initialSearchState(options.marketSearch ?? options.search),
+    shopsSearch: initialSearchState(options.shopsSearch),
     wishlist: options.wishlist ?? [],
     wishlistCheck: {
       running: options.wishlistCheck?.running ?? false,
@@ -316,6 +332,7 @@ export type OnlineViewAction =
     }
   | { type: 'blueprints/start'; query: string; page: number }
   | { type: 'blueprints/success'; query: string; page: number; data: OnlineBlueprintsData }
+  | { type: 'blueprints/clear' }
   | {
       type: 'blueprints/failure'
       query: string
@@ -334,9 +351,10 @@ export type OnlineViewAction =
     }
   | { type: 'blueprint/close' }
   | { type: 'blueprint/thumbnail-fail'; blueprintId: string }
-  | { type: 'search/submit'; raw: string }
-  | { type: 'search/success'; query: string; results: OnlineItem[] }
-  | { type: 'search/failure'; query: string; error: OnlineApiError }
+  | { type: 'search/submit'; raw: string; section?: OnlineSearchSection; forceItem?: boolean }
+  | { type: 'search/success'; query: string; results: OnlineItem[]; section?: OnlineSearchSection }
+  | { type: 'search/failure'; query: string; error: OnlineApiError; section?: OnlineSearchSection }
+  | { type: 'search/clear'; section: OnlineSearchSection }
   | { type: 'item/select'; item: OnlineItem }
   | { type: 'item/clear' }
   | { type: 'planet/open'; code: string }
@@ -402,6 +420,32 @@ function applyPlanetOpen(state: OnlineViewState, rawCode: string): OnlineViewSta
     planet: openPlanetState(state.planet, rawCode),
     blueprintDetail: { ...state.blueprintDetail, open: false },
     copyFeedback: null,
+  }
+}
+
+function emptySearchState(): OnlineSearchState {
+  return { mode: null, query: '', formatHint: false, status: 'idle', results: [], error: null }
+}
+
+function searchFor(state: OnlineViewState, section: OnlineSearchSection): OnlineSearchState {
+  return section === 'market' ? state.marketSearch : state.shopsSearch
+}
+
+function withSearch(
+  state: OnlineViewState,
+  section: OnlineSearchSection,
+  search: OnlineSearchState,
+): OnlineViewState {
+  return section === 'market' ? { ...state, marketSearch: search } : { ...state, shopsSearch: search }
+}
+
+function closeDetails(state: OnlineViewState): OnlineViewState {
+  return {
+    ...state,
+    planet: state.planet.open ? { ...state.planet, open: false } : state.planet,
+    blueprintDetail: state.blueprintDetail.open
+      ? { ...state.blueprintDetail, open: false }
+      : state.blueprintDetail,
   }
 }
 
@@ -669,6 +713,19 @@ export function reduceOnlineView(state: OnlineViewState, action: OnlineViewActio
         ? { ...state, blueprintDetail: { ...state.blueprintDetail, open: false } }
         : state
 
+    case 'blueprints/clear':
+      return {
+        ...state,
+        blueprints: {
+          query: '',
+          page: 1,
+          load: idleLoad<OnlineBlueprintsData>(),
+        },
+        blueprintDetail: state.blueprintDetail.open
+          ? { ...state.blueprintDetail, open: false }
+          : state.blueprintDetail,
+      }
+
     case 'blueprint/thumbnail-fail': {
       if (state.thumbnailFailed[action.blueprintId] === true) return state
       return {
@@ -678,84 +735,93 @@ export function reduceOnlineView(state: OnlineViewState, action: OnlineViewActio
     }
 
     case 'search/submit': {
-      const parsed = parseOnlineSearch(action.raw)
+      const section = action.section ?? 'market'
+      const trimmed = String(action.raw ?? '').trim()
+      const parsed: OnlineSearchParsed = action.forceItem
+        ? {
+            mode: trimmed === '' ? 'empty' : 'item',
+            query: trimmed,
+            formatHint: false,
+          }
+        : parseOnlineSearch(action.raw)
       if (parsed.mode === 'code') {
         const code = parsed.code ?? ''
+        const closed = closeDetails(state)
         return applyPlanetOpen(
-          {
-            ...state,
-            search: {
-              mode: 'code',
-              query: code,
-              formatHint: false,
-              status: 'ready',
-              results: [],
-              error: null,
-            },
-          },
+          withSearch(closed, section, {
+            mode: 'code',
+            query: code,
+            formatHint: false,
+            status: 'ready',
+            results: [],
+            error: null,
+          }),
           code,
         )
       }
       const query = parsed.query ?? ''
-      if (query === '') {
-        return {
-          ...state,
-          search: {
-            mode: 'item',
-            query: '',
-            formatHint: false,
-            status: 'idle',
-            results: [],
-            error: null,
-          },
-        }
+      if (parsed.mode === 'empty' || query === '') {
+        return withSearch(closeDetails(state), section, emptySearchState())
       }
-      return {
-        ...state,
-        search: {
+      return withSearch(closeDetails(state), section, {
           mode: 'item',
           query,
-          formatHint: parsed.formatHint,
+          formatHint: false,
           status: 'loading',
           results: [],
           error: null,
-        },
-        planet: state.planet.open ? { ...state.planet, open: false } : state.planet,
-        blueprintDetail: state.blueprintDetail.open
-          ? { ...state.blueprintDetail, open: false }
-          : state.blueprintDetail,
-      }
+      })
     }
 
-    case 'search/success':
-      if (state.search.query !== action.query) return state
-      return {
-        ...state,
-        search: {
-          ...state.search,
+    case 'search/success': {
+      const section = action.section ?? 'market'
+      const search = searchFor(state, section)
+      if (search.query !== action.query) return state
+      return withSearch(state, section, {
+          ...search,
           status: 'ready',
           results: action.results,
           error: null,
-        },
-      }
+      })
+    }
 
-    case 'search/failure':
-      if (state.search.query !== action.query) return state
-      return {
-        ...state,
-        search: {
-          ...state.search,
+    case 'search/failure': {
+      const section = action.section ?? 'market'
+      const search = searchFor(state, section)
+      if (search.query !== action.query) return state
+      return withSearch(state, section, {
+          ...search,
           status: 'error',
           results: [],
           error: action.error,
-        },
-      }
+      })
+    }
+
+    case 'search/clear': {
+      const search = searchFor(state, action.section)
+      const alreadyNeutral =
+        search.mode === null &&
+        search.query === '' &&
+        search.status === 'idle' &&
+        search.results.length === 0 &&
+        search.error === null &&
+        !state.planet.open &&
+        !state.blueprintDetail.open
+      if (alreadyNeutral) return state
+      return withSearch(closeDetails(state), action.section, emptySearchState())
+    }
 
     case 'item/select': {
       const item = action.item
       if (!item.available) return state
       const same =
         state.selectedItem !== null && state.selectedItem.catalogId === item.catalogId
+      const currentSearch =
+        state.section === 'market'
+          ? 'market'
+          : state.section === 'shops'
+            ? 'shops'
+            : null
       let market = state.market
       let marketCrop = state.marketCrop
       if (item.isCrop) {
@@ -770,7 +836,7 @@ export function reduceOnlineView(state: OnlineViewState, action: OnlineViewActio
           market = { ...state.market, [item.title]: idleLoad<OnlineMarketData>() }
         }
       }
-      return {
+      let next: OnlineViewState = {
         ...state,
         selectedItem: item,
         section: state.section === 'consign' ? 'consign' : 'shops',
@@ -783,17 +849,44 @@ export function reduceOnlineView(state: OnlineViewState, action: OnlineViewActio
           ? { ...state.blueprintDetail, open: false }
           : state.blueprintDetail,
       }
+      if (currentSearch !== null) {
+        next = withSearch(next, currentSearch, emptySearchState())
+      }
+      return next
     }
 
     case 'item/clear': {
-      if (state.selectedItem === null) return state
-      return {
-        ...state,
-        selectedItem: null,
-        shops: idleLoad<OnlineShopsData>(),
-        consign: idleLoad<OnlineConsignData>(),
-        copyFeedback: null,
+      const hasItem = state.selectedItem !== null
+      const currentSearch =
+        state.section === 'market'
+          ? state.marketSearch
+          : state.section === 'shops'
+            ? state.shopsSearch
+            : null
+      const searchActive =
+        currentSearch !== null &&
+        (currentSearch.mode !== null ||
+          currentSearch.query !== '' ||
+          currentSearch.status !== 'idle' ||
+          currentSearch.results.length > 0 ||
+          currentSearch.error !== null)
+      if (!hasItem && !searchActive && !state.planet.open && !state.blueprintDetail.open) {
+        return state
       }
+      let next: OnlineViewState = {
+        ...state,
+        selectedItem: hasItem ? null : state.selectedItem,
+        shops: hasItem ? idleLoad<OnlineShopsData>() : state.shops,
+        consign: hasItem ? idleLoad<OnlineConsignData>() : state.consign,
+        copyFeedback: hasItem ? null : state.copyFeedback,
+      }
+      next = closeDetails(next)
+      if (state.section === 'market') {
+        next = withSearch(next, 'market', emptySearchState())
+      } else if (state.section === 'shops') {
+        next = withSearch(next, 'shops', emptySearchState())
+      }
+      return next
     }
 
     case 'planet/open':
@@ -966,14 +1059,14 @@ export function onlinePendingLoads(active: boolean, state: OnlineViewState): Onl
   }
   if (!active) return pending
   if (state.overview.status === 'idle') pending.overview = true
-  if (state.marketCrop !== '') {
+  if (state.section === 'market' && state.marketCrop !== '') {
     const load = state.market[state.marketCrop]
     if (load === undefined || load.status === 'idle') pending.market = state.marketCrop
   }
   const item = state.selectedItem
   if (item !== null && item.available) {
-    if (state.shops.status === 'idle') pending.shops = item
-    if (state.consign.status === 'idle') pending.consign = item
+    if (state.section === 'shops' && state.shops.status === 'idle') pending.shops = item
+    if (state.section === 'consign' && state.consign.status === 'idle') pending.consign = item
   }
   if (
     state.section === 'blueprints' &&
