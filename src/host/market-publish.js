@@ -220,9 +220,11 @@ export function createMarketPublisher({
   const nextPlanId = () =>
     typeof generateId === 'function' ? String(generateId()) : randomUUID()
 
-  function readAccountKey() {
+  async function readAccountKey() {
     try {
-      const status = typeof auth?.status === 'function' ? auth.status() : null
+      // auth.status() may be sync or async; `await` handles both and a
+      // rejecting status read never escapes as an unhandled rejection.
+      const status = typeof auth?.status === 'function' ? await auth.status() : null
       if (status && typeof status.accountKey === 'string' && status.accountKey.length > 0) {
         return status.accountKey
       }
@@ -248,7 +250,9 @@ export function createMarketPublisher({
     try {
       response = await service.home({ refresh: true })
     } catch (error) {
-      logger.warn('market.publish.conflict', { reason: 'stale-home' })
+      // Not stale-home: the service read failed outright. Let preview's error
+      // event or the publish failure carry the classification; do not
+      // mislabel it as a freshness conflict.
       throw normalizeError(error)
     }
     const meta = response?.meta ?? {}
@@ -257,7 +261,6 @@ export function createMarketPublisher({
       throw staleHomeError(meta)
     }
     if (!response || !response.data || typeof response.data !== 'object') {
-      logger.warn('market.publish.conflict', { reason: 'stale-home' })
       throw marketError('unavailable', STALE_MESSAGE)
     }
     return response.data
@@ -501,7 +504,7 @@ export function createMarketPublisher({
       }
       const availableTargets = built.targets.filter((target) => target.available).map((target) => target.id)
       const plan = {
-        accountKey: readAccountKey(),
+        accountKey: await readAccountKey(),
         expiresAt: expiresAtMs,
         fingerprint: buildFingerprint(home),
         preview,
@@ -637,7 +640,7 @@ export function createMarketPublisher({
       logger.warn('market.publish.conflict', { reason: 'expired' })
       throw marketError('conflict', '发布计划已过期，请重新预览')
     }
-    if (readAccountKey() !== plan.accountKey) {
+    if ((await readAccountKey()) !== plan.accountKey) {
       logger.warn('market.publish.plan', { outcome: 'account-mismatch', planId })
       throw marketError('conflict', ACCOUNT_MESSAGE)
     }
@@ -659,6 +662,15 @@ export function createMarketPublisher({
     const results = []
     for (const id of selected) {
       const meta = previewTargets.get(id)
+      // A target already recorded as successful on this plan is never
+      // re-executed for a manual retry: replay its result so retries cannot
+      // duplicate a public write (especially when another target, such as an
+      // unavailable xbgdtool, keeps the plan alive).
+      const previous = plan.results[id]
+      if (previous?.status === 'success') {
+        results.push({ ...previous })
+        continue
+      }
       const started = getNow()
       let result
       let hasUncertain = false

@@ -128,13 +128,16 @@ function createSource(impl = {}) {
   }
 }
 
-function createAuth({ accountKey = 'acc-1', runPublish } = {}) {
+function createAuth({ accountKey = 'acc-1', runPublish, asyncStatus = false, statusFn } = {}) {
   let key = accountKey
-  const counters = { publish: 0 }
+  const counters = { publish: 0, status: 0 }
   return {
     counters,
     status() {
-      return { accountKey: key, bound: key !== null }
+      counters.status += 1
+      if (statusFn) return statusFn(key)
+      const value = { accountKey: key, bound: key !== null }
+      return asyncStatus ? Promise.resolve(value) : value
     },
     setAccountKey(next) {
       key = next
@@ -594,13 +597,11 @@ test('preview：home 读取抛 auth 错误时透传 auth 并记录错误日志',
     },
   )
   assert.equal(log.events('market.publish.preview')[0].fields.outcome, 'error')
-  assert.deepEqual(log.events('market.publish.conflict').map((entry) => entry.fields), [
-    { reason: 'stale-home' },
-  ])
+  assert.equal(log.events('market.publish.conflict').length, 0, 'thrown home read is not a stale-home conflict')
   assert.equal(log.events('market.publish.plan').length, 0)
 })
 
-test('preview：getDayContext 错误记录 error 日志并抛出', async () => {
+test('preview：getDayContext 错误记录 preview 错误日志并抛出', async () => {
   const { publisher, log, service } = setup({
     getDayContext: async () => {
       throw marketError('server', '今日菜市数据不可用')
@@ -721,6 +722,175 @@ test('publish：绑定账号变化 conflict，计划保留', async () => {
   auth.setAccountKey('acc-1')
   const result = await publisher.publish({ planId: preview.planId, targets: ['official-crops'] })
   assert.equal(result.results[0].status, 'success')
+})
+
+test('auth.status 异步：preview 等待并保存 accountKey；publish 比较当前 await 后的状态', async () => {
+  const { publisher, auth, source, service, log } = setup({
+    authOptions: { accountKey: 'acc-async', asyncStatus: true },
+  })
+  const preview = await publisher.preview()
+  assert.equal(auth.counters.status, 1, 'preview must await status once')
+  // If preview stored the fallback key instead of the awaited accountKey this
+  // publish would fail with account-mismatch.
+  const ok = await publisher.publish({ planId: preview.planId, targets: ['official-crops'] })
+  assert.equal(ok.results[0].status, 'success')
+  assert.equal(source.calls.market.length, 1)
+  assert.equal(auth.counters.status, 2)
+
+  const preview2 = await publisher.preview()
+  assert.equal(auth.counters.status, 3)
+  const serviceCallsBeforeMismatch = service.calls.length
+  auth.setAccountKey('acc-other')
+  await assert.rejects(
+    () => publisher.publish({ planId: preview2.planId, targets: ['official-crops'] }),
+    (error) => {
+      assert.equal(error.name, 'MarketError')
+      assert.equal(error.kind, 'conflict')
+      assert.equal(error.message, '当前绑定已变化，请重新预览')
+      return true
+    },
+  )
+  assert.equal(auth.counters.status, 4, 'publish must await the current status')
+  assert.equal(service.calls.length, serviceCallsBeforeMismatch, 'account mismatch must precede fresh home read')
+  assert.equal(source.calls.market.length, 1, 'account mismatch must not write')
+  assert.equal(auth.counters.publish, 1)
+  assert.equal(log.events('market.publish.plan').at(-1).fields.outcome, 'account-mismatch')
+})
+
+test('auth.status 抛错/拒绝：稳定兜底键不产生未处理拒绝，也不绕过绑定校验', async () => {
+  let mode = 'throw'
+  const flaky = setup({
+    authOptions: {
+      statusFn: () => {
+        if (mode === 'throw') throw new Error('status boom')
+        if (mode === 'reject') return Promise.reject(new Error('status boom'))
+        return Promise.resolve({ accountKey: 'acc-1' })
+      },
+    },
+  })
+  const preview = await flaky.publisher.preview()
+  mode = 'reject'
+  const ok = await flaky.publisher.publish({ planId: preview.planId, targets: ['official-crops'] })
+  assert.equal(ok.results[0].status, 'success')
+
+  // preview saw the real key, publish status rejects -> fallback differs -> safe conflict, no read/write.
+  let phase = 'preview'
+  const guarded = setup({
+    authOptions: {
+      statusFn: () => {
+        if (phase === 'preview') return Promise.resolve({ accountKey: 'acc-1' })
+        return Promise.reject(new Error('status boom'))
+      },
+    },
+  })
+  const guardedPreview = await guarded.publisher.preview()
+  phase = 'publish'
+  await assert.rejects(
+    () => guarded.publisher.publish({ planId: guardedPreview.planId }),
+    (error) => {
+      assert.equal(error.name, 'MarketError')
+      assert.equal(error.kind, 'conflict')
+      assert.equal(error.message, '当前绑定已变化，请重新预览')
+      return true
+    },
+  )
+  assert.equal(guarded.service.calls.length, 1, 'failed status fails before fresh home read')
+  assert.equal(guarded.source.calls.market.length + guarded.source.calls.goods.length, 0)
+  assert.equal(guarded.writer.calls.length, 0)
+
+  // Synchronous throw at both preview and publish uses the same stable fallback.
+  const syncThrow = setup({
+    authOptions: {
+      statusFn: () => {
+        throw new Error('status boom')
+      },
+    },
+  })
+  const syncPreview = await syncThrow.publisher.preview()
+  const syncOk = await syncThrow.publisher.publish({ planId: syncPreview.planId, targets: ['official-crops'] })
+  assert.equal(syncOk.results[0].status, 'success')
+})
+
+test('publish：已有成功目标重试不重复写入；xbgdtool 不可用时计划保留但默认重试只回放结果', async () => {
+  const home = createHome({ visitCode: { available: false, code: null, remainSeconds: 0 } })
+  const { publisher, source, writer, service, log } = setup({ home })
+  const preview = await publisher.preview()
+  const first = await publisher.publish({ planId: preview.planId })
+  assert.deepEqual(first.results.map((result) => result.id), [
+    'official-crops',
+    'official-seeds',
+    'official-goods',
+  ])
+  assert.ok(first.results.every((result) => result.status === 'success'))
+  assert.equal(source.calls.market.length, 2)
+  assert.equal(source.calls.goods.length, 1)
+  assert.equal(writer.calls.length, 0)
+  assert.equal(service.calls.length, 2)
+
+  const second = await publisher.publish({ planId: preview.planId })
+  assert.deepEqual(
+    second.results.map((result) => [result.id, result.status]),
+    first.results.map((result) => [result.id, result.status]),
+  )
+  assert.equal(source.calls.market.length, 2, 'successful official targets must not be re-run')
+  assert.equal(source.calls.goods.length, 1)
+  assert.equal(writer.calls.length, 0)
+  assert.equal(service.calls.length, 3)
+  assert.equal(log.events('market.publish.target').length, 3, 'reused results emit no new target log')
+  assert.equal(log.events('market.publish.result').at(-1).fields.planKept, true)
+})
+
+test('publish：部分失败后默认或子集重试只执行未成功目标，已成功官方写入不重复', async () => {
+  let writerFail = true
+  const writerImpl = (payload) => {
+    if (writerFail) throw marketError('unavailable', '星布终端发布失败', { status: 500 })
+    return {
+      counts: { prices: payload.prices.length, seeds: payload.seeds.length, shop: payload.shop.length },
+    }
+  }
+  const { publisher, source, writer, log } = setup({ writerImpl })
+  const preview = await publisher.preview()
+  const first = await publisher.publish({ planId: preview.planId })
+  assert.deepEqual(first.results.map((result) => [result.id, result.status]), [
+    ['official-crops', 'success'],
+    ['official-seeds', 'success'],
+    ['official-goods', 'success'],
+    ['xbgdtool', 'failed'],
+  ])
+  assert.equal(source.calls.market.length, 2)
+  assert.equal(source.calls.goods.length, 1)
+  assert.equal(writer.calls.length, 1)
+
+  // Subset retry that includes already-successful targets replays them without writing.
+  const replaySubset = await publisher.publish({
+    planId: preview.planId,
+    targets: ['official-crops', 'official-goods'],
+  })
+  assert.deepEqual(replaySubset.results.map((result) => [result.id, result.status]), [
+    ['official-crops', 'success'],
+    ['official-goods', 'success'],
+  ])
+  assert.equal(source.calls.market.length, 2)
+  assert.equal(source.calls.goods.length, 1)
+  assert.equal(writer.calls.length, 1)
+
+  // Default retry after fixing xbgdtool executes only xbgdtool.
+  writerFail = false
+  const retry = await publisher.publish({ planId: preview.planId })
+  assert.deepEqual(retry.results.map((result) => [result.id, result.status]), [
+    ['official-crops', 'success'],
+    ['official-seeds', 'success'],
+    ['official-goods', 'success'],
+    ['xbgdtool', 'success'],
+  ])
+  assert.equal(source.calls.market.length, 2, 'crops/seeds must not be re-run')
+  assert.equal(source.calls.goods.length, 1, 'goods must not be re-run')
+  assert.equal(writer.calls.length, 2, 'only xbgdtool is retried')
+  assert.equal(log.events('market.publish.result').at(-1).fields.planKept, false)
+  await assert.rejects(
+    () => publisher.publish({ planId: preview.planId }),
+    (error) => error.kind === 'not-found',
+  )
 })
 
 test('publish：非法 targets 全部 invalid，不刷新 home；空数组/省略选择全部可用目标', async () => {
@@ -1185,9 +1355,7 @@ test('publish：写入前刷新时 stale/auth 失败 fail closed；写入前 hom
   )
   assert.equal(throwing.source.calls.market.length + throwing.source.calls.goods.length, 0)
   assert.equal(throwing.writer.calls.length, 0)
-  assert.deepEqual(throwing.log.events('market.publish.conflict').map((entry) => entry.fields), [
-    { reason: 'stale-home' },
-  ])
+  assert.equal(throwing.log.events('market.publish.conflict').length, 0, 'thrown home read is not stale-home')
 })
 
 test('publish：上次写入改变 home 后重试返回 fingerprint conflict，恢复后同计划可继续', async () => {

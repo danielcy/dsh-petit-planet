@@ -155,13 +155,14 @@ test('2xx 但上游可读错误标记 → unavailable，无 uncertain，message 
     { ...log.events('market.xbgdtool.error')[0].fields },
     { kind: 'unavailable', status: 200, uncertain: false },
   )
-  const request = log.events('market.xbgdtool.request')[0].fields
-  assert.equal(request.outcome, 'error')
-  assert.equal(request.status, 200)
-  assert.equal(request.prices, 1)
-  assert.equal(request.seeds, 1)
-  assert.equal(request.shop, 1)
-  assert.equal(request.shareSanha, true)
+  const request = log.events('market.xbgdtool.request')[0]
+  assert.equal(request.level, 'warn')
+  assert.equal(request.fields.outcome, 'error')
+  assert.equal(request.fields.status, 200)
+  assert.equal(request.fields.prices, 1)
+  assert.equal(request.fields.seeds, 1)
+  assert.equal(request.fields.shop, 1)
+  assert.equal(request.fields.shareSanha, true)
   assert.ok(!JSON.stringify(log.entries).includes('ABCD1234'))
 })
 
@@ -321,7 +322,7 @@ test('参数不合法 → MarketError invalid，不发请求', async () => {
   assert.equal(calls.length, 0)
 })
 
-test('不向日志记录 code、请求体或 cookie；日志默认关闭时不产生输出', async () => {
+test('不向日志记录 code、请求体或 cookie', async () => {
   const fetchImpl = async () => jsonResponse(200, { ok: true })
   const { writer, log } = setup({ fetchImpl })
   await writer.publish(PAYLOAD)
@@ -330,4 +331,69 @@ test('不向日志记录 code、请求体或 cookie；日志默认关闭时不�
     assert.ok(!raw.includes(forbidden))
   }
   assert.equal(log.events('market.xbgdtool.request')[0].fields.shareSanha, true)
+})
+
+test('2xx 成功响应必须有可识别的成功信号；空对象/未知 body 视为不完整 → uncertain', async () => {
+  for (const body of [{}, { unexpected: true }, { message: 'ok' }, { data: null }]) {
+    const { writer, log } = setup({ fetchImpl: async () => jsonResponse(200, body) })
+    await assert.rejects(
+      () => writer.publish(PAYLOAD),
+      (error) => {
+        assert.equal(error.name, 'MarketError', JSON.stringify(body))
+        assert.equal(error.kind, 'unavailable', JSON.stringify(body))
+        assert.equal(error.uncertain, true, JSON.stringify(body))
+        assert.ok(error.message.includes('未知') || error.message.includes('不完整'))
+        return true
+      },
+      `body=${JSON.stringify(body)}`,
+    )
+    assert.equal(log.events('market.xbgdtool.error')[0].fields.uncertain, true)
+  }
+
+  const successBodies = [
+    { ok: true },
+    { success: true },
+    { code: 0 },
+    { code: 200 },
+    { retcode: 0 },
+    { status: 200 },
+    { data: { done: true } },
+    { remote_ids: ['r1'] },
+  ]
+  for (const body of successBodies) {
+    const { writer } = setup({ fetchImpl: async () => jsonResponse(200, body) })
+    const result = await writer.publish(PAYLOAD)
+    assert.deepEqual(result.counts, { prices: 1, seeds: 1, shop: 1 }, JSON.stringify(body))
+  }
+})
+
+test('没有可用的 fetch 时不发请求：unavailable 且不标 uncertain', async () => {
+  const log = createLog()
+  const originalFetch = globalThis.fetch
+  try {
+    globalThis.fetch = undefined
+    const writer = createXbgdtoolWriter({ log: log.log, now: () => 1000 })
+    await assert.rejects(
+      () => writer.publish(PAYLOAD),
+      (error) => {
+        assert.equal(error.name, 'MarketError')
+        assert.equal(error.kind, 'unavailable')
+        assert.notEqual(error.uncertain, true)
+        assert.ok(typeof error.message === 'string' && error.message.length > 0)
+        return true
+      },
+    )
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+  assert.deepEqual(log.events('market.xbgdtool.error')[0].fields, {
+    kind: 'unavailable',
+    uncertain: false,
+  })
+  const request = log.events('market.xbgdtool.request')[0]
+  assert.equal(request.level, 'warn')
+  assert.equal(request.fields.outcome, 'error')
+  assert.equal(request.fields.prices, 1)
+  assert.equal(request.fields.seeds, 1)
+  assert.equal(request.fields.shop, 1)
 })

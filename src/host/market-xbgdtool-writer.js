@@ -87,8 +87,8 @@ function extractUpstreamError(body, status, secrets = []) {
     error === true
   const retcode = numeric(body.retcode)
   const code = numeric(body.code)
-  const retcodeError = retcode !== undefined && retcode !== 0
-  const codeError = code !== undefined && code !== 0
+  const retcodeError = retcode !== undefined && retcode !== 0 && retcode !== 200
+  const codeError = code !== undefined && code !== 0 && code !== 200
   if (!errorFlag && !errorPresence && !retcodeError && !codeError) return null
 
   const candidates = [
@@ -111,6 +111,19 @@ function extractUpstreamError(body, status, secrets = []) {
   }
   message = readableMessage(message)
   return { message: message || defaultHttpMessage(status) }
+}
+
+function hasSuccessSignal(body) {
+  if (body.ok === true || body.success === true) return true
+  if (body.status === 'ok' || body.status === 'success' || numeric(body.status) === 200) return true
+  if (numeric(body.retcode) === 0 || numeric(body.retcode) === 200) return true
+  if (numeric(body.code) === 0 || numeric(body.code) === 200) return true
+  if (body.data !== undefined && body.data !== null) return true
+  if (Array.isArray(body.remoteIds) || Array.isArray(body.remote_ids)) return true
+  for (const key of ['publish_id', 'batch_id', 'publishId', 'batchId', 'id']) {
+    if (body[key] !== undefined && body[key] !== null) return true
+  }
+  return false
 }
 
 function pushRemoteId(target, seen, value) {
@@ -205,7 +218,8 @@ export function createXbgdtoolWriter({
 
     try {
       if (!doFetch) {
-        throw marketError('unavailable', '无法连接星布终端，发布结果未知', { uncertain: true })
+        // No request was sent, so the write result is not uncertain.
+        throw marketError('unavailable', '无法连接星布终端，请稍后重试')
       }
       const init = {
         method: 'POST',
@@ -301,6 +315,15 @@ export function createXbgdtoolWriter({
           status === undefined ? {} : { status },
         )
       }
+      if (!hasSuccessSignal(body)) {
+        // A 2xx JSON object without any recognized success marker (empty or
+        // unrelated body) is treated as an incomplete response, not success.
+        throw marketError(
+          'unavailable',
+          '星布终端返回不完整，发布结果未知',
+          status === undefined ? { uncertain: true } : { uncertain: true, status },
+        )
+      }
 
       const remoteIds = extractRemoteIds(body)
       logger.info('market.xbgdtool.request', {
@@ -322,7 +345,7 @@ export function createXbgdtoolWriter({
             { uncertain: true },
           )
       const status = typeof failure.status === 'number' ? failure.status : undefined
-      logger.info('market.xbgdtool.request', {
+      logger.warn('market.xbgdtool.request', {
         outcome: 'error',
         ...(status === undefined ? {} : { status }),
         ms: elapsed(started),
