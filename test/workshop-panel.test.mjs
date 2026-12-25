@@ -136,7 +136,9 @@ async function unmountPanel() {
 }
 
 async function clickTab(label) {
-  const tab = [...container.querySelectorAll('[role="tab"]')].find((node) => node.textContent.trim() === label)
+  const tab = [...container.querySelectorAll('.pp-tabs [role="tab"]')].find(
+    (node) => node.textContent.trim() === label,
+  )
   assert.ok(tab, `tab ${label} exists`)
   await act(async () => {
     tab.click()
@@ -265,13 +267,18 @@ test('SSR renders five tabs with 工坊 last, default archive, and five mounted 
   resetWorkshopState()
   const html = renderToStaticMarkup(createElement(Panel, {}))
 
-  assert.equal((html.match(/role="tab"/g) ?? []).length, 5)
-  const labels = [...html.matchAll(/role="tab"[^>]*>([^<]+)<\/button>/g)].map((match) => match[1].trim())
-  assert.deepEqual(labels, ['档案', '图鉴', '攻略', '联机', '工坊'])
-  assert.match(html, /role="tab"[^>]*aria-selected="true"[^>]*>档案/)
-  assert.match(html, /role="tab"[^>]*aria-selected="false"[^>]*>工坊/)
-  assert.equal((html.match(/aria-selected="true"/g) ?? []).length, 1)
-  assert.match(html, /role="tab"[^>]*aria-controls="pp-pane-workshop"[^>]*aria-selected="false"[^>]*>工坊/)
+  const tabsStart = html.indexOf('class="pp-tabs"')
+  assert.ok(tabsStart > -1, 'SSR keeps the top-level .pp-tabs tablist')
+  const tabsEnd = html.indexOf('</div>', tabsStart)
+  assert.ok(tabsEnd > tabsStart, 'could not find the end of .pp-tabs')
+  const topTabs = html.slice(tabsStart, tabsEnd)
+  assert.equal((topTabs.match(/role="tab"/g) ?? []).length, 5)
+  const labels = [...topTabs.matchAll(/role="tab"[^>]*>([^<]+)<\/button>/g)].map((match) => match[1].trim())
+  assert.deepEqual(labels, ['档案', '图鉴', '攻略', '市集', '工坊'])
+  assert.match(topTabs, /role="tab"[^>]*aria-selected="true"[^>]*>档案/)
+  assert.match(topTabs, /role="tab"[^>]*aria-selected="false"[^>]*>工坊/)
+  assert.equal((topTabs.match(/aria-selected="true"/g) ?? []).length, 1)
+  assert.match(topTabs, /role="tab"[^>]*aria-controls="pp-pane-workshop"[^>]*aria-selected="false"[^>]*>工坊/)
 
   assert.equal((html.match(/class="pp-pane"/g) ?? []).length, 5)
   assert.equal((html.match(/class="pp-pane" hidden=""/g) ?? []).length, 4)
@@ -316,7 +323,7 @@ test('workshop pane is lazy, keeps the iframe mounted when hidden, and reloads o
     await clickTab('档案')
     assert.equal(iframe(), frame, 'switching away keeps the same iframe mounted')
     assert.equal(workshopPane().hidden, true)
-    await clickTab('联机')
+    await clickTab('市集')
     assert.equal(iframe(), frame)
     assert.equal(workshopPane().hidden, true)
 
@@ -353,7 +360,7 @@ test('tab selection is keyboard operable (Enter/Space) and logs source=keyboard'
   const fetchStub = installFetch()
   try {
     await renderPanel({ sessionId: 'sess-1' })
-    const tabs = [...container.querySelectorAll('[role="tab"]')]
+    const tabs = [...container.querySelectorAll('.pp-tabs [role="tab"]')]
     const workshopTab = tabs[4]
     await act(async () => {
       workshopTab.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))

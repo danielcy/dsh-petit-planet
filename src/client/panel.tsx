@@ -31,7 +31,7 @@ import type { FishingSnapshot } from './views/fishing-styles.js'
 import { GuideFlow } from './views/GuideFlow.js'
 import { writeClientLog } from './log.js'
 import type { MoneySnapshot } from './views/MoneyGuide.js'
-import { OnlineView } from './views/OnlineView.js'
+import { MarketView } from './views/MarketView.js'
 import type { StarseaSnapshot } from './views/starsea-styles.js'
 import { matchCodexProgress } from '../shared/codex-match.js'
 import { PanelStyles, Spinner } from './theme.js'
@@ -57,7 +57,7 @@ const TABS: ReadonlyArray<{ tab: Tab; label: string }> = [
   { tab: 'archive', label: '档案' },
   { tab: 'codex', label: '图鉴' },
   { tab: 'guide', label: '攻略' },
-  { tab: 'online', label: '联机' },
+  { tab: 'online', label: '市集' },
   { tab: 'workshop', label: '工坊' },
 ]
 
@@ -461,7 +461,10 @@ export function Panel({ sessionId }: PanelProps): ReactNode {
         </div>
 
         <div id="pp-pane-online" role="tabpanel" aria-labelledby="pp-tab-online" className="pp-pane" hidden={tab !== 'online'}>
-          <OnlineView active={tab === 'online'} />
+          <MarketView
+            active={tab === 'online'}
+            onOpenProfile={() => selectWorkshopTab('archive', 'click')}
+          />
         </div>
 
         <div id="pp-pane-workshop" role="tabpanel" aria-labelledby="pp-tab-workshop" className="pp-pane" hidden={tab !== 'workshop'}>
