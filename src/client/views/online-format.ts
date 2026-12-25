@@ -355,7 +355,7 @@ export type OnlineViewAction =
   | { type: 'search/success'; query: string; results: OnlineItem[]; section?: OnlineSearchSection }
   | { type: 'search/failure'; query: string; error: OnlineApiError; section?: OnlineSearchSection }
   | { type: 'search/clear'; section: OnlineSearchSection }
-  | { type: 'item/select'; item: OnlineItem }
+  | { type: 'item/select'; item: OnlineItem; fromSection?: OnlineSection }
   | { type: 'item/clear' }
   | { type: 'planet/open'; code: string }
   | { type: 'planet/start'; code: string }
@@ -447,6 +447,10 @@ function closeDetails(state: OnlineViewState): OnlineViewState {
       ? { ...state.blueprintDetail, open: false }
       : state.blueprintDetail,
   }
+}
+
+export function itemSelectSection(section: OnlineSection): OnlineSection {
+  return section === 'consign' ? 'consign' : 'shops'
 }
 
 export function reduceOnlineView(state: OnlineViewState, action: OnlineViewAction): OnlineViewState {
@@ -814,12 +818,13 @@ export function reduceOnlineView(state: OnlineViewState, action: OnlineViewActio
     case 'item/select': {
       const item = action.item
       if (!item.available) return state
+      const sourceSection = action.fromSection ?? state.section
       const same =
         state.selectedItem !== null && state.selectedItem.catalogId === item.catalogId
       const currentSearch =
-        state.section === 'market'
+        sourceSection === 'market'
           ? 'market'
-          : state.section === 'shops'
+          : sourceSection === 'shops'
             ? 'shops'
             : null
       let market = state.market
@@ -839,7 +844,7 @@ export function reduceOnlineView(state: OnlineViewState, action: OnlineViewActio
       let next: OnlineViewState = {
         ...state,
         selectedItem: item,
-        section: state.section === 'consign' ? 'consign' : 'shops',
+        section: itemSelectSection(sourceSection),
         shops: same ? state.shops : idleLoad<OnlineShopsData>(),
         consign: same ? state.consign : idleLoad<OnlineConsignData>(),
         market,

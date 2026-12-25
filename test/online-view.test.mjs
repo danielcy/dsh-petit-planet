@@ -64,6 +64,7 @@ const {
   logOnlineCopy,
   logOnlinePlanetNotFound,
   logOnlineThumbnailFallback,
+  applyItemSelectTransition,
 } = onlineView
 
 // ---------------------------------------------------------------------------
@@ -1894,6 +1895,80 @@ test('用户可见文案统一为市集：各板块不残留「联机」，心�
   assert.ok(wishlistMarkup.includes('心愿单为空，可在星海菜市或格连商店的物品搜索结果中添加'))
 })
 
+test('选择物品板块切换：受控市场选择通知父级切到商店，非受控落到商店，寄售保持寄售', () => {
+  const runHarness = ({ controlled }) => {
+    let state = initialOnlineState({ section: 'market' })
+    state = reduceOnlineView(state, { type: 'search/submit', section: 'market', raw: '马桶' })
+    state = reduceOnlineView(state, { type: 'search/submit', section: 'shops', raw: '圆凳' })
+    let propSection = controlled ? 'market' : undefined
+    let effectiveSection = propSection ?? state.section
+    const requested = []
+    const changes = []
+    const dispatch = (action) => {
+      state = reduceOnlineView(state, action)
+      effectiveSection = propSection ?? state.section
+    }
+    const requestSection = (section, source) => {
+      if (section === effectiveSection) return
+      changes.push([section, source])
+      state = reduceOnlineView(state, { type: 'section/change', section })
+      requested.push(section)
+      if (controlled) propSection = section
+      effectiveSection = propSection ?? state.section
+    }
+    applyItemSelectTransition(effectiveSection, itemFurniture, requestSection, dispatch)
+    return { state, effectiveSection, requested, changes }
+  }
+
+  const controlled = runHarness({ controlled: true })
+  assert.deepEqual(controlled.requested, ['shops'])
+  assert.deepEqual(controlled.changes, [['shops', 'nav']])
+  assert.equal(controlled.effectiveSection, 'shops')
+  assert.equal(controlled.state.section, 'shops')
+  assert.equal(controlled.state.selectedItem?.catalogId, 'xinggu:1166')
+  assert.equal(controlled.state.marketSearch.query, '')
+  assert.equal(controlled.state.marketSearch.mode, null)
+  assert.equal(controlled.state.shopsSearch.query, '圆凳')
+
+  const uncontrolled = runHarness({ controlled: false })
+  assert.deepEqual(uncontrolled.requested, ['shops'])
+  assert.deepEqual(uncontrolled.changes, [['shops', 'nav']])
+  assert.equal(uncontrolled.effectiveSection, 'shops')
+  assert.equal(uncontrolled.state.section, 'shops')
+  assert.equal(uncontrolled.state.selectedItem?.catalogId, 'xinggu:1166')
+  assert.equal(uncontrolled.state.marketSearch.query, '')
+  assert.equal(uncontrolled.state.shopsSearch.query, '圆凳')
+
+  // 寄售分类内选择物品不发板块切换；不可用物品不通知也不选中。
+  const consignEvents = []
+  let consignState = initialOnlineState({ section: 'consign' })
+  applyItemSelectTransition(
+    'consign',
+    itemFurniture,
+    (section, source) => consignEvents.push([section, source]),
+    (action) => {
+      consignState = reduceOnlineView(consignState, action)
+    },
+  )
+  assert.deepEqual(consignEvents, [])
+  assert.equal(consignState.section, 'consign')
+  assert.equal(consignState.selectedItem?.catalogId, 'xinggu:1166')
+
+  const unavailableEvents = []
+  let unavailableState = initialOnlineState({ section: 'market' })
+  applyItemSelectTransition(
+    'market',
+    itemUnmapped,
+    (section, source) => unavailableEvents.push([section, source]),
+    (action) => {
+      unavailableState = reduceOnlineView(unavailableState, action)
+    },
+  )
+  assert.deepEqual(unavailableEvents, [])
+  assert.equal(unavailableState.section, 'market')
+  assert.equal(unavailableState.selectedItem, null)
+})
+
 test('交互：受控 section/onSectionChange/hideNav、× 清空关闭详情、换码聚焦菜市搜索、作物结果清空当前搜索', async () => {
   const window = new Window({ url: 'http://localhost/' })
   const globals = {
@@ -1945,6 +2020,10 @@ test('交互：受控 section/onSectionChange/hideNav、× 清空关闭详情、
       element.dispatchEvent(new window.MouseEvent('click', { bubbles: true }))
     })
   }
+  const setValue = Object.getOwnPropertyDescriptor(
+    window.HTMLInputElement.prototype,
+    'value',
+  ).set
 
   try {
     // 受控 section 决定渲染板块；内部导航只通知父级，等待 prop 更新。
@@ -2011,6 +2090,129 @@ test('交互：受控 section/onSectionChange/hideNav、× 清空关闭详情、
     assert.equal(clearing.container.querySelector('[data-online-item-filter]'), null)
     assert.ok(clearing.container.querySelector('[data-online-crop="粉月季"]'))
 
+    // 受控父级忽略板块请求后，中间外部切换应清掉过期请求，之后外部切回同板块仍记 controlled。
+    const staleRequested = []
+    const staleControlled = await mount({
+      active: false,
+      section: 'market',
+      initialState: initialOnlineState({ section: 'market' }),
+      onSectionChange: (section) => staleRequested.push(section),
+    })
+    await click(staleControlled.container, '[data-online-section="shops"]')
+    assert.deepEqual(staleRequested, ['shops'])
+    const staleLogs = await captureLogs(async () => {
+      await run(() => {
+        staleControlled.root.render(
+          React.createElement(OnlineView, {
+            active: false,
+            section: 'wishlist',
+            initialState: initialOnlineState({ section: 'market' }),
+            onSectionChange: (section) => staleRequested.push(section),
+          }),
+        )
+      })
+      await run(() => {
+        staleControlled.root.render(
+          React.createElement(OnlineView, {
+            active: false,
+            section: 'shops',
+            initialState: initialOnlineState({ section: 'market' }),
+            onSectionChange: (section) => staleRequested.push(section),
+          }),
+        )
+      })
+    })
+    assert.ok(
+      staleLogs
+        .join('\n')
+        .includes('event=online.section.change from=wishlist to=shops source=controlled'),
+    )
+
+    // 空格提交清空本地输入并隐藏 ×（菜市 / 商店 / 蓝图）。
+    const blankMarket = await mount({
+      active: false,
+      initialState: initialOnlineState({ section: 'market' }),
+    })
+    const blankMarketInput = blankMarket.container.querySelector(
+      '[data-online-market-search="true"] input',
+    )
+    await run(() => {
+      setValue.call(blankMarketInput, '   ')
+      blankMarketInput.dispatchEvent(new window.Event('input', { bubbles: true }))
+    })
+    assert.ok(blankMarket.container.querySelector('[data-online-search-clear="market"]'))
+    await run(() => {
+      blankMarketInput
+        .closest('form')
+        .dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }))
+    })
+    assert.equal(
+      blankMarket.container.querySelector('[data-online-market-search="true"] input').value,
+      '',
+    )
+    assert.equal(blankMarket.container.querySelector('[data-online-search-clear="market"]'), null)
+
+    const blankShops = await mount({
+      active: false,
+      initialState: initialOnlineState({ section: 'shops' }),
+    })
+    const blankShopsInput = blankShops.container.querySelector(
+      '[data-online-shops-search="true"] input',
+    )
+    await run(() => {
+      setValue.call(blankShopsInput, '   ')
+      blankShopsInput.dispatchEvent(new window.Event('input', { bubbles: true }))
+    })
+    assert.ok(blankShops.container.querySelector('[data-online-search-clear="shops"]'))
+    await run(() => {
+      blankShopsInput
+        .closest('form')
+        .dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }))
+    })
+    assert.equal(
+      blankShops.container.querySelector('[data-online-shops-search="true"] input').value,
+      '',
+    )
+    assert.equal(blankShops.container.querySelector('[data-online-search-clear="shops"]'), null)
+
+    const blankBlueprintsApi = makeApi({
+      blueprints: async () => ({
+        ok: true,
+        items: [],
+        page: 1,
+        totalPages: 0,
+        total: 0,
+        meta: META,
+      }),
+    })
+    const blankBlueprints = await mount({
+      active: false,
+      api: blankBlueprintsApi,
+      initialState: initialOnlineState({ section: 'blueprints' }),
+    })
+    const blankBlueprintInput = blankBlueprints.container.querySelector(
+      '[data-online-blueprints-search="true"] input',
+    )
+    await run(() => {
+      setValue.call(blankBlueprintInput, '   ')
+      blankBlueprintInput.dispatchEvent(new window.Event('input', { bubbles: true }))
+    })
+    assert.ok(blankBlueprints.container.querySelector('[data-online-search-clear="blueprints"]'))
+    await run(() => {
+      blankBlueprintInput
+        .closest('form')
+        .dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }))
+    })
+    await run(() => {})
+    assert.equal(
+      blankBlueprints.container.querySelector('[data-online-blueprints-search="true"] input').value,
+      '',
+    )
+    assert.equal(
+      blankBlueprints.container.querySelector('[data-online-search-clear="blueprints"]'),
+      null,
+    )
+
     // 「换个星空码」关闭详情并聚焦菜市页签搜索框，发出 detail.change_code 日志。
     const planet = await mount({
       active: false,
@@ -2038,6 +2240,39 @@ test('交互：受控 section/onSectionChange/hideNav、× 清空关闭详情、
       logs
         .join('\n')
         .includes('event=online.detail.change_code closed=true section=market focusedSearch=true'),
+    )
+
+    // 聚焦失败时 detail.change_code 记录实际 focusedSearch=false。
+    const unfocusable = await mount({
+      active: false,
+      initialState: initialOnlineState({
+        section: 'market',
+        planet: {
+          open: true,
+          code: 'ZZZZ9999',
+          load: {
+            status: 'empty',
+            data: { ...planetFound, found: false, code: 'ZZZZ9999' },
+            meta: META,
+            error: null,
+          },
+        },
+      }),
+    })
+    const unfocusableInput = unfocusable.container.querySelector(
+      '[data-online-market-search="true"] input',
+    )
+    unfocusableInput.focus = () => {}
+    const unfocusLogs = await captureLogs(async () => {
+      await click(unfocusable.container, '[data-online-planet-change="true"]')
+    })
+    assert.notEqual(window.document.activeElement, unfocusableInput)
+    assert.ok(
+      unfocusLogs
+        .join('\n')
+        .includes(
+          'event=online.detail.change_code closed=true section=market focusedSearch=false',
+        ),
     )
 
     // 菜市作物结果「设为筛选」清空当前页签搜索并选中该作物。
@@ -2077,10 +2312,6 @@ test('交互：受控 section/onSectionChange/hideNav、× 清空关闭详情、
       const active = await mount({ active: true, api, initialState: initialOnlineState() })
       for (let index = 0; index < 4; index += 1) await run(() => {})
       const input = active.container.querySelector('[data-online-market-search="true"] input')
-      const setValue = Object.getOwnPropertyDescriptor(
-        window.HTMLInputElement.prototype,
-        'value',
-      ).set
       await run(() => {
         setValue.call(input, 'ABC12345')
         input.dispatchEvent(new window.Event('input', { bubbles: true }))
@@ -2261,7 +2492,8 @@ test('日志：每个 log_point 字段完整且不包含搜索原文、星空码
     logOnlineSearchClear('blueprints', 'empty')
     logOnlineSearchCodeFallback('market')
     logOnlineLoadPending('shops', 'shops')
-    logOnlineDetailChangeCode()
+    logOnlineDetailChangeCode(true)
+    logOnlineDetailChangeCode(false)
     logOnlineItemOpen(true, true)
     logOnlineItemOpen(false, false)
     logOnlineWishlistStart(3)
@@ -2287,6 +2519,7 @@ test('日志：每个 log_point 字段完整且不包含搜索原文、星空码
   assert.ok(joined.includes('event=online.search.code_fallback section=market offered=true'))
   assert.ok(joined.includes('event=online.load.pending section=shops targets=shops'))
   assert.ok(joined.includes('event=online.detail.change_code closed=true section=market focusedSearch=true'))
+  assert.ok(joined.includes('event=online.detail.change_code closed=true section=market focusedSearch=false'))
   assert.ok(joined.includes('event=online.view.item.open available=true isCrop=true'))
   assert.ok(joined.includes('event=online.view.item.open available=false isCrop=false'))
   assert.ok(joined.includes('event=online.view.wishlist.check.start count=3'))

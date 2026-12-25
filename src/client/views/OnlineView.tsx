@@ -30,6 +30,7 @@ import {
   onlineRefreshTargets,
   parseOnlineSearch,
   reduceOnlineView,
+  itemSelectSection,
 } from './online-format.js'
 import type {
   OnlineBlueprintsData,
@@ -40,6 +41,7 @@ import type {
   OnlineSearchState,
   OnlineSection,
   OnlineShopsData,
+  OnlineViewAction,
   OnlineViewState,
   OnlineWishlistCheckItem,
 } from './online-format.js'
@@ -76,6 +78,18 @@ export type {
   OnlineWishlistCheckState,
   OnlineWishlistSummary,
 } from './online-format.js'
+
+export function applyItemSelectTransition(
+  currentSection: OnlineSection,
+  item: OnlineItem,
+  requestSection: (section: OnlineSection, source: 'nav') => void,
+  dispatch: (action: OnlineViewAction) => void,
+): void {
+  if (!item.available) return
+  const target = itemSelectSection(currentSection)
+  if (target !== currentSection) requestSection(target, 'nav')
+  dispatch({ type: 'item/select', item, fromSection: currentSection })
+}
 
 // ---------------------------------------------------------------------------
 // Logging helpers (kept separate so tests can assert exact fields offline)
@@ -131,11 +145,11 @@ export function logOnlineLoadPending(section: OnlineSection, targets: string): v
   writeClientLog('info', 'online.load.pending', { section, targets })
 }
 
-export function logOnlineDetailChangeCode(): void {
+export function logOnlineDetailChangeCode(focusedSearch: boolean): void {
   writeClientLog('info', 'online.detail.change_code', {
     closed: true,
     section: 'market',
-    focusedSearch: true,
+    focusedSearch,
   })
 }
 
@@ -664,6 +678,7 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
   const shouldFocusMarketSearch = useRef(false)
   const lastRequestedSection = useRef<OnlineSection | null>(null)
   const lastControlledSection = useRef<OnlineSection | undefined>(props.section)
+  const detailChangeCodeLogPending = useRef(false)
 
   const [marketInput, setMarketInput] = useState(state.marketSearch.query)
   const [shopsInput, setShopsInput] = useState(state.shopsSearch.query)
@@ -1024,6 +1039,10 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
     raw: string,
     options: { forceItem?: boolean } = {},
   ): void => {
+    const clearLocalInput = (): void => {
+      if (section === 'market') setMarketInput('')
+      else setShopsInput('')
+    }
     const trimmed = String(raw ?? '').trim()
     const parsed = options.forceItem
       ? {
@@ -1039,6 +1058,7 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
       forceItem: options.forceItem === undefined ? undefined : options.forceItem,
     })
     if (parsed.mode === 'empty') {
+      clearLocalInput()
       logOnlineSearchSubmit(section, 'empty', false)
       logOnlineSearchClear(section, 'empty')
       logOnlineSearch({ mode: 'empty', formatHint: false }, 0)
@@ -1052,6 +1072,7 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
     }
     const query = parsed.query ?? ''
     if (query === '') {
+      clearLocalInput()
       logOnlineSearchSubmit(section, 'empty', false)
       logOnlineSearchClear(section, 'empty')
       logOnlineSearch({ mode: 'item', formatHint: false }, 0)
@@ -1149,14 +1170,15 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
   useEffect(() => {
     if (props.section === undefined) {
       lastControlledSection.current = undefined
+      lastRequestedSection.current = null
       return
     }
     const previous = lastControlledSection.current
     lastControlledSection.current = props.section
-    if (previous !== undefined && previous !== props.section) {
-      if (lastRequestedSection.current === props.section) {
-        lastRequestedSection.current = null
-      } else {
+    if (previous !== props.section) {
+      const requested = lastRequestedSection.current
+      lastRequestedSection.current = null
+      if (previous !== undefined && requested !== props.section) {
         logOnlineSectionChange(previous, props.section, 'controlled')
       }
     }
@@ -1166,13 +1188,30 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
   }, [props.section, state.section])
 
   useEffect(() => {
+    if (detailChangeCodeLogPending.current && effectiveSection !== 'market') {
+      detailChangeCodeLogPending.current = false
+      shouldFocusMarketSearch.current = false
+      logOnlineDetailChangeCode(false)
+      return
+    }
     if (effectiveSection !== 'market') return
     if (!shouldFocusMarketSearch.current) return
     const input = marketSearchInputRef.current
-    if (input === null) return
+    if (input === null) {
+      if (detailChangeCodeLogPending.current) {
+        detailChangeCodeLogPending.current = false
+        shouldFocusMarketSearch.current = false
+        logOnlineDetailChangeCode(false)
+      }
+      return
+    }
     shouldFocusMarketSearch.current = false
     input.focus()
-  }, [effectiveSection, state.planet.open])
+    if (detailChangeCodeLogPending.current) {
+      detailChangeCodeLogPending.current = false
+      logOnlineDetailChangeCode(input.ownerDocument?.activeElement === input)
+    }
+  }, [effectiveSection, state.planet.open, state.section])
 
   useEffect(() => {
     if (!active) return
@@ -1365,12 +1404,14 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
     dispatch({ type: 'blueprint/close' })
     requestSection('market', 'planet_code', true)
     shouldFocusMarketSearch.current = true
-    const input = marketSearchInputRef.current
+    const input = effectiveSection === 'market' ? marketSearchInputRef.current : null
     if (input !== null) {
       shouldFocusMarketSearch.current = false
       input.focus()
+      logOnlineDetailChangeCode(input.ownerDocument?.activeElement === input)
+      return
     }
-    logOnlineDetailChangeCode()
+    detailChangeCodeLogPending.current = true
   }
 
   const handleSelectItem = (item: OnlineItem): void => {
@@ -1384,7 +1425,7 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
         else setShopsInput('')
       }
     }
-    dispatch({ type: 'item/select', item })
+    applyItemSelectTransition(effectiveSection, item, requestSection, dispatch)
   }
 
   const handleClearItem = (): void => {
@@ -1461,6 +1502,7 @@ export function OnlineView(props: OnlineViewProps): ReactNode {
     event.preventDefault()
     const query = blueprintInput.trim()
     if (query === '') {
+      setBlueprintInput('')
       if (state.blueprintDetail.open || state.blueprints.query !== '') {
         logOnlineSearchClear('blueprints', 'empty')
       }
