@@ -267,6 +267,12 @@ test('SSR initialState：可指定旧板块作为初始内层页签', () => {
   assert.equal(online.hasAttribute('hidden'), false)
   assert.ok(online.querySelector('[data-online-panel="shops"]'))
   assert.equal(doc.querySelector('[data-online-nav="true"]'), null)
+  assert.equal(good.getAttribute('aria-labelledby'), 'pp-mkt-tab-haoxingyou')
+  assert.equal(online.getAttribute('aria-labelledby'), 'pp-mkt-tab-shops', '在线面板标签跟随当前旧板块')
+  for (const tab of tabs) {
+    const controls = tab.getAttribute('aria-controls')
+    assert.ok(controls && doc.getElementById(controls), `页签 ${tab.dataset.marketTab} 的 aria-controls 指向真实面板`)
+  }
 })
 
 test('导出状态助手与 MARKET_VIEW_TABS 顺序', () => {
@@ -414,6 +420,60 @@ test('交互：注入 API、激活加载、onOpenProfile 转发与日志，不�
     assert.equal(profileLogs.length, 1)
     assert.ok(profileLogs[0].includes('from=haoxingyou'))
     assert.ok(dom.intervals.some((entry) => entry.ms === 1000))
+  } finally {
+    await dom.unmountAll()
+    dom.restore()
+  }
+})
+
+test('交互：市场内层 tablist 键盘方向键/Home/End 移动焦点并切换页签', async () => {
+  const dom = await setupDom()
+  try {
+    const fake = fakeMarketApi()
+    const lines = await captureLogs(async () => {
+      const { container } = await dom.mount({ active: false, api: fake.api })
+      const tab = (id) => container.querySelector(`[data-market-tab="${id}"]`)
+      const key = async (id, name) => {
+        await dom.run(() => {
+          tab(id).dispatchEvent(
+            new dom.window.KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }),
+          )
+        })
+      }
+      tab('haoxingyou').focus()
+      assert.equal(dom.window.document.activeElement, tab('haoxingyou'))
+      await key('haoxingyou', 'ArrowRight')
+      assert.equal(tab('market').getAttribute('aria-selected'), 'true')
+      assert.equal(tab('market').tabIndex, 0)
+      assert.equal(tab('haoxingyou').tabIndex, -1)
+      assert.equal(dom.window.document.activeElement, tab('market'))
+
+      await key('market', 'ArrowLeft')
+      assert.equal(tab('haoxingyou').getAttribute('aria-selected'), 'true')
+      assert.equal(dom.window.document.activeElement, tab('haoxingyou'))
+
+      await key('haoxingyou', 'End')
+      assert.equal(tab('wishlist').getAttribute('aria-selected'), 'true')
+      assert.equal(tab('wishlist').tabIndex, 0)
+      assert.equal(dom.window.document.activeElement, tab('wishlist'))
+
+      await key('wishlist', 'ArrowRight')
+      assert.equal(tab('haoxingyou').getAttribute('aria-selected'), 'true')
+      assert.equal(dom.window.document.activeElement, tab('haoxingyou'))
+
+      await key('haoxingyou', 'ArrowLeft')
+      assert.equal(tab('wishlist').getAttribute('aria-selected'), 'true')
+      assert.equal(dom.window.document.activeElement, tab('wishlist'))
+
+      await key('wishlist', 'Home')
+      assert.equal(tab('haoxingyou').getAttribute('aria-selected'), 'true')
+      assert.equal(dom.window.document.activeElement, tab('haoxingyou'))
+      assert.equal(container.querySelector('[data-market-panel="haoxingyou"]').hasAttribute('hidden'), false)
+    })
+    assert.equal(fake.calls.length, 0)
+    const nav = logLines(lines, 'market.tab.select').filter((line) => line.includes('source=nav'))
+    assert.equal(nav.length, 6)
+    assert.ok(nav.every((line) => !line.includes('source=planet_code')))
   } finally {
     await dom.unmountAll()
     dom.restore()

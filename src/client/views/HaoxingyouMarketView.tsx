@@ -33,7 +33,9 @@ import {
   findAuthWarning,
   formatBeijingTime,
   formatRemainSeconds,
+  hasAnyData,
   initialHaoxingyouState,
+  boardOf,
   pageCount,
   pageEntries,
   publishResultOutcome,
@@ -75,24 +77,6 @@ function segmentTitle(segment: HaoxingyouBoardSegment): string {
   return '格连商店商品'
 }
 
-function boardOf(state: HaoxingyouViewState, segment: HaoxingyouBoardSegment): HaoxingyouBoardState {
-  if (segment === 'Crop') return state.boards.Crop
-  if (segment === 'Seed') return state.boards.Seed
-  return state.shop
-}
-
-function hasAnyData(state: HaoxingyouViewState): boolean {
-  return Boolean(
-    state.home.data ||
-      state.boards.Crop.list ||
-      state.boards.Crop.options ||
-      state.boards.Seed.list ||
-      state.boards.Seed.options ||
-      state.shop.list ||
-      state.shop.options,
-  )
-}
-
 function loadSection(target: HaoxingyouLoadTarget): 'home' | 'board' | 'shop' | 'options' {
   if (target === 'home') return 'home'
   const [kind, segment] = target.split(':') as ['list' | 'options', HaoxingyouBoardSegment]
@@ -106,14 +90,14 @@ function logLoadResult(section: 'home' | 'board' | 'shop' | 'options', result: M
   if (result.ok) {
     const meta = (result.data as StaleMeta).meta
     const stale = result.fromCache || meta?.stale === true
-    writeClientLog('info', 'market.view.load', { section, outcome: stale ? 'stale' : 'ok' })
+    writeClientLog(stale ? 'warn' : 'info', 'market.view.load', { section, outcome: stale ? 'stale' : 'ok' })
   } else {
     writeClientLog('warn', 'market.view.load', { section, outcome: 'error', kind: result.error.kind })
   }
 }
 
 function logRefresh(section: 'home' | 'board' | 'shop' | 'options', outcome: 'start' | 'ok' | 'error'): void {
-  writeClientLog('info', 'market.view.refresh', { section, outcome })
+  writeClientLog(outcome === 'error' ? 'warn' : 'info', 'market.view.refresh', { section, outcome })
 }
 
 function failureResult<T>(error: unknown): MarketClientResult<T> {
@@ -461,8 +445,9 @@ function EntryCode({
   visitCode: MarketVisitCode
   publishId: string
   active: boolean
-  onCopy: (code: string) => void
+  onCopy: (code: string) => Promise<boolean>
 }): ReactNode {
+  const [feedback, setFeedback] = useState<'ok' | 'error' | null>(null)
   if (!visitCode.available || !visitCode.code) {
     return (
       <span className="pp-hx-muted" data-hx-entry-code-unavailable={publishId}>
@@ -480,10 +465,20 @@ function EntryCode({
         className="pp-hx-btn"
         data-hx-copy-entry={publishId}
         disabled={!active}
-        onClick={() => onCopy(visitCode.code ?? '')}
+        onClick={() => {
+          void onCopy(visitCode.code ?? '').then((ok) => setFeedback(ok ? 'ok' : 'error'))
+        }}
       >
         复制星空码
       </button>
+      {feedback ? (
+        <span
+          className={feedback === 'ok' ? 'pp-hx-feedback' : 'pp-hx-error'}
+          data-hx-entry-copy-feedback={publishId}
+        >
+          {feedback === 'ok' ? '复制成功' : '复制失败'}
+        </span>
+      ) : null}
     </span>
   )
 }
@@ -498,7 +493,7 @@ function EntryCard({
   entry: MarketListEntry
   state: HaoxingyouViewState
   active: boolean
-  onCopy: (code: string) => void
+  onCopy: (code: string) => Promise<boolean>
   onImageError: (key: string) => void
 }): ReactNode {
   const publisher = entry.publisher
@@ -537,7 +532,7 @@ type BoardHandlers = {
   onOptionsPage: (segment: HaoxingyouBoardSegment, direction: 'next' | 'prev') => void
   onRetryList: (segment: HaoxingyouBoardSegment) => void
   onListPage: (segment: HaoxingyouBoardSegment, page: number) => void
-  onCopy: (code: string) => void
+  onCopy: (code: string) => Promise<boolean>
 }
 
 function BoardPanel({
@@ -562,7 +557,17 @@ function BoardPanel({
   const pages = list ? pageCount(list.entries.length) : 1
 
   return (
-    <section className="pp-hx-card pp-hx-col" data-hx-board={segment}>
+    <section
+      className="pp-hx-card pp-hx-col"
+      data-hx-board={segment}
+      {...(segment === 'Goods'
+        ? {}
+        : {
+            id: `pp-hx-board-${segment}`,
+            role: 'tabpanel' as const,
+            'aria-labelledby': `pp-hx-tab-${segment}`,
+          })}
+    >
       <div className="pp-hx-row">
         <h3>{title}看板</h3>
         {board.listStale || board.listStatus === 'stale' ? (
@@ -789,8 +794,8 @@ function PublishTargetRow({
 }): ReactNode {
   return (
     <div className="pp-hx-target" data-hx-target={target.id}>
-      <label className="pp-hx-row">
-        {target.available ? (
+      {target.available ? (
+        <label className="pp-hx-row">
           <input
             type="checkbox"
             data-hx-target-checkbox={target.id}
@@ -798,10 +803,15 @@ function PublishTargetRow({
             disabled={disabled}
             onChange={onToggle}
           />
-        ) : null}
-        <strong>{target.label}</strong>
-        <span className="pp-hx-muted">共 {target.count} 件</span>
-      </label>
+          <strong>{target.label}</strong>
+          <span className="pp-hx-muted">共 {target.count} 件</span>
+        </label>
+      ) : (
+        <div className="pp-hx-row">
+          <strong>{target.label}</strong>
+          <span className="pp-hx-muted">共 {target.count} 件</span>
+        </div>
+      )}
       {target.counts ? (
         <p className="pp-hx-muted" data-hx-target-counts={target.id}>
           菜价 {target.counts.prices} · 种子 {target.counts.seeds} · 商店 {target.counts.shop}
@@ -1079,7 +1089,8 @@ export function HaoxingyouMarketView(props: HaoxingyouMarketViewProps): ReactNod
   nowRef.current = now
   const apiRef = useRef<MarketClientApi | null>(injectedApi ?? null)
   if (injectedApi) apiRef.current = injectedApi
-  const pendingRef = useRef<Set<HaoxingyouRequestKey>>(new Set())
+  const pendingRef = useRef<Map<HaoxingyouRequestKey, number>>(new Map())
+  const publishPendingRef = useRef(false)
   const reqRef = useRef(0)
   const aliveRef = useRef(true)
 
@@ -1125,6 +1136,7 @@ export function HaoxingyouMarketView(props: HaoxingyouMarketViewProps): ReactNod
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') {
         event.preventDefault()
+        pendingRef.current.delete('preview')
         dispatch({ type: 'publish/close' })
       }
     }
@@ -1136,9 +1148,8 @@ export function HaoxingyouMarketView(props: HaoxingyouMarketViewProps): ReactNod
     const api = apiRef.current
     if (!api) return
     const key: HaoxingyouRequestKey = 'home'
-    if (pendingRef.current.has(key)) return
-    pendingRef.current.add(key)
     const reqId = ++reqRef.current
+    pendingRef.current.set(key, reqId)
     dispatch({ type: 'load/start', target: 'home', reqId, at: currentNow(), refresh })
     if (refresh) logRefresh('home', 'start')
     let result: MarketClientResult<MarketHome>
@@ -1147,8 +1158,9 @@ export function HaoxingyouMarketView(props: HaoxingyouMarketViewProps): ReactNod
     } catch (error) {
       result = failureResult<MarketHome>(error)
     }
-    pendingRef.current.delete(key)
     if (!aliveRef.current) return
+    if (pendingRef.current.get(key) !== reqId) return
+    pendingRef.current.delete(key)
     dispatch({ type: 'load/result', target: 'home', reqId, at: currentNow(), result })
     logLoadResult('home', result)
     if (refresh) logRefresh('home', result.ok ? 'ok' : 'error')
@@ -1161,9 +1173,8 @@ export function HaoxingyouMarketView(props: HaoxingyouMarketViewProps): ReactNod
     const api = apiRef.current
     if (!api) return
     const key: HaoxingyouRequestKey = `list:${segment}`
-    if (pendingRef.current.has(key)) return
-    pendingRef.current.add(key)
     const reqId = ++reqRef.current
+    pendingRef.current.set(key, reqId)
     const refresh = options.refresh === true
     dispatch({ type: 'load/start', target: key, reqId, at: currentNow(), refresh })
     const section = segment === 'Goods' ? 'shop' : 'board'
@@ -1179,8 +1190,9 @@ export function HaoxingyouMarketView(props: HaoxingyouMarketViewProps): ReactNod
     } catch (error) {
       result = failureResult<MarketList>(error)
     }
-    pendingRef.current.delete(key)
     if (!aliveRef.current) return
+    if (pendingRef.current.get(key) !== reqId) return
+    pendingRef.current.delete(key)
     dispatch({ type: 'load/result', target: key, reqId, at: currentNow(), result })
     logLoadResult(section, result)
     if (refresh) logRefresh(section, result.ok ? 'ok' : 'error')
@@ -1193,9 +1205,8 @@ export function HaoxingyouMarketView(props: HaoxingyouMarketViewProps): ReactNod
     const api = apiRef.current
     if (!api) return
     const key: HaoxingyouRequestKey = `options:${segment}`
-    if (pendingRef.current.has(key)) return
-    pendingRef.current.add(key)
     const reqId = ++reqRef.current
+    pendingRef.current.set(key, reqId)
     const refresh = options.refresh === true
     dispatch({ type: 'load/start', target: key, reqId, at: currentNow(), refresh })
     if (refresh) logRefresh('options', 'start')
@@ -1212,8 +1223,9 @@ export function HaoxingyouMarketView(props: HaoxingyouMarketViewProps): ReactNod
     } catch (error) {
       result = failureResult<MarketOptions>(error)
     }
-    pendingRef.current.delete(key)
     if (!aliveRef.current) return
+    if (pendingRef.current.get(key) !== reqId) return
+    pendingRef.current.delete(key)
     dispatch({ type: 'load/result', target: key, reqId, at: currentNow(), result })
     logLoadResult('options', result)
     if (refresh) logRefresh('options', result.ok ? 'ok' : 'error')
@@ -1277,13 +1289,14 @@ export function HaoxingyouMarketView(props: HaoxingyouMarketViewProps): ReactNod
     void fetchOptions('Goods', { refresh: true })
   }
 
-  async function handleCopy(text: string): Promise<void> {
-    if (!activeRef.current) return
+  async function handleCopy(text: string): Promise<boolean> {
+    if (!activeRef.current) return false
     const ok = await copyTextToClipboard(text)
-    if (!aliveRef.current) return
+    if (!aliveRef.current) return false
     const outcome = ok ? 'ok' : 'error'
     dispatch({ type: 'copy/result', outcome })
-    writeClientLog('info', 'market.view.copy_code', { outcome })
+    writeClientLog(ok ? 'info' : 'warn', 'market.view.copy_code', { outcome })
+    return ok
   }
 
   function handleOpenProfile(): void {
@@ -1357,7 +1370,7 @@ export function HaoxingyouMarketView(props: HaoxingyouMarketViewProps): ReactNod
       logFilter(segment, 'page', page > 0)
     },
     onCopy(text) {
-      void handleCopy(text)
+      return handleCopy(text)
     },
   }
 
@@ -1365,9 +1378,8 @@ export function HaoxingyouMarketView(props: HaoxingyouMarketViewProps): ReactNod
     const api = apiRef.current
     if (!api || !activeRef.current) return
     const key: HaoxingyouRequestKey = 'preview'
-    if (pendingRef.current.has(key)) return
-    pendingRef.current.add(key)
     const reqId = ++reqRef.current
+    pendingRef.current.set(key, reqId)
     dispatch({ type: 'preview/start', reqId, reset: true })
     let result: MarketClientResult<MarketPublishPreview>
     try {
@@ -1375,8 +1387,9 @@ export function HaoxingyouMarketView(props: HaoxingyouMarketViewProps): ReactNod
     } catch (error) {
       result = failureResult<MarketPublishPreview>(error)
     }
-    pendingRef.current.delete(key)
     if (!aliveRef.current) return
+    if (pendingRef.current.get(key) !== reqId) return
+    pendingRef.current.delete(key)
     dispatch({ type: 'preview/result', reqId, at: currentNow(), result })
     if (result.ok) {
       writeClientLog('info', 'market.view.preview', {
@@ -1398,14 +1411,14 @@ export function HaoxingyouMarketView(props: HaoxingyouMarketViewProps): ReactNod
     if (!api || !activeRef.current) return
     const publish = stateRef.current.publish
     if (!publish.preview || publish.publishing) return
-    if (pendingRef.current.has('publish')) return
+    if (publishPendingRef.current) return
     const available = new Set(availableTargetIds(publish.preview))
     const valid: MarketPublishTargetId[] = []
     for (const id of targets) {
       if (available.has(id) && !valid.includes(id)) valid.push(id)
     }
     if (valid.length === 0) return
-    pendingRef.current.add('publish')
+    publishPendingRef.current = true
     const reqId = ++reqRef.current
     const planId = publish.preview.planId
     const targetText = valid.join(',')
@@ -1422,7 +1435,7 @@ export function HaoxingyouMarketView(props: HaoxingyouMarketViewProps): ReactNod
     } catch (error) {
       result = failureResult<{ results: MarketPublishTargetResult[] }>(error)
     }
-    pendingRef.current.delete('publish')
+    publishPendingRef.current = false
     if (!aliveRef.current) return
     dispatch({ type: 'publish/result', reqId, at: currentNow(), result })
     if (result.ok) {
@@ -1470,14 +1483,18 @@ export function HaoxingyouMarketView(props: HaoxingyouMarketViewProps): ReactNod
     if (publish.results.some((item) => item.status === 'failed')) {
       writeClientLog('info', 'market.view.retry', { targets: targetText, reason: 'failed' })
     }
-    if (publish.results.some((item) => item.status === 'unknown')) {
-      writeClientLog('info', 'market.view.retry', { targets: targetText, reason: 'unknown' })
+    const unknownTargets = publish.results
+      .filter((item) => item.status === 'unknown')
+      .map((item) => item.id)
+    if (unknownTargets.length > 0) {
+      writeClientLog('info', 'market.view.retry', { targets: unknownTargets.join(','), reason: 'unknown' })
     }
     void runPublish(targets, 'retry')
   }
 
   function handleClosePublish(): void {
     if (stateRef.current.publish.publishing) return
+    pendingRef.current.delete('preview')
     dispatch({ type: 'publish/close' })
   }
 
@@ -1509,7 +1526,7 @@ export function HaoxingyouMarketView(props: HaoxingyouMarketViewProps): ReactNod
             星布终端数据由玩家社区整理，为非官方来源，星空码可能已被主人关闭。
           </p>
         </div>
-        <div className="pp-hx-tabs" role="tablist" aria-label="市集板块">
+        <div className="pp-hx-tabs" role="tablist" aria-label="好星友看板板块">
           {SEGMENTS.map((segment) => (
             <button
               key={segment.key}
@@ -1578,6 +1595,17 @@ export function HaoxingyouMarketView(props: HaoxingyouMarketViewProps): ReactNod
         handlers={boardHandlers}
         onImageError={(key) => dispatch({ type: 'image/error', key })}
       />
+      {(['Crop', 'Seed'] as const)
+        .filter((segment) => segment !== state.marketSegment)
+        .map((segment) => (
+          <section
+            key={segment}
+            id={`pp-hx-board-${segment}`}
+            role="tabpanel"
+            aria-labelledby={`pp-hx-tab-${segment}`}
+            hidden
+          />
+        ))}
       <BoardPanel
         segment="Goods"
         board={state.shop}

@@ -718,6 +718,106 @@ test('关闭发布弹窗复位为 closed，迟到的发布结果被忽略', () =
   assert.equal(late.publish.status, 'closed')
 })
 
+test('导出 hasAnyData 与 boardOf 供视图复用，避免重复实现', () => {
+  assert.equal(typeof fmt.hasAnyData, 'function')
+  assert.equal(typeof fmt.boardOf, 'function')
+  const empty = fmt.initialHaoxingyouState()
+  assert.equal(fmt.hasAnyData(empty), false)
+  assert.equal(fmt.boardOf(empty, 'Crop'), empty.boards.Crop)
+  assert.equal(fmt.boardOf(empty, 'Seed'), empty.boards.Seed)
+  assert.equal(fmt.boardOf(empty, 'Goods'), empty.shop)
+  assert.equal(fmt.hasAnyData(loadedCrop()), true)
+  const listOnly = {
+    ...empty,
+    boards: { ...empty.boards, Crop: { ...empty.boards.Crop, list: LIST } },
+  }
+  assert.equal(fmt.hasAnyData(listOnly), true)
+  const shopOptionsOnly = {
+    ...empty,
+    shop: { ...empty.shop, options: OPTIONS },
+  }
+  assert.equal(fmt.hasAnyData(shopOptionsOnly), true)
+})
+
+test('预览加载中关闭弹窗会清除 preview 请求，迟到的成功或失败预览都不会重开弹窗', () => {
+  let state = fmt.initialHaoxingyouState()
+  state = fmt.reduceHaoxingyou(state, { type: 'preview/start', reqId: 10, reset: true })
+  assert.equal(state.publish.open, true)
+  assert.equal(state.publish.status, 'loading')
+  assert.equal(state.requests.preview, 10)
+  state = fmt.reduceHaoxingyou(state, { type: 'publish/close' })
+  assert.equal(state.publish.open, false)
+  assert.equal(state.publish.status, 'closed')
+  assert.equal(state.requests.preview, undefined)
+
+  const lateSuccess = fmt.reduceHaoxingyou(state, {
+    type: 'preview/result',
+    reqId: 10,
+    at: 0,
+    result: ok(PREVIEW),
+  })
+  assert.equal(lateSuccess.publish.open, false)
+  assert.equal(lateSuccess.publish.status, 'closed')
+  assert.equal(lateSuccess.publish.preview, null)
+
+  const lateFailure = fmt.reduceHaoxingyou(state, {
+    type: 'preview/result',
+    reqId: 10,
+    at: 0,
+    result: fail('server'),
+  })
+  assert.equal(lateFailure.publish.open, false)
+  assert.equal(lateFailure.publish.status, 'closed')
+  assert.equal(lateFailure.publish.previewError, null)
+})
+
+test('关闭后立即重开预览：旧预览请求被忽略，只有当前请求生效', () => {
+  let state = fmt.initialHaoxingyouState()
+  state = fmt.reduceHaoxingyou(state, { type: 'preview/start', reqId: 10, reset: true })
+  state = fmt.reduceHaoxingyou(state, { type: 'publish/close' })
+  state = fmt.reduceHaoxingyou(state, { type: 'preview/start', reqId: 11, reset: true })
+  assert.equal(state.publish.open, true)
+  assert.equal(state.publish.status, 'loading')
+  assert.equal(state.requests.preview, 11)
+
+  const old = fmt.reduceHaoxingyou(state, {
+    type: 'preview/result',
+    reqId: 10,
+    at: 0,
+    result: ok(PREVIEW),
+  })
+  assert.equal(old.publish.open, true)
+  assert.equal(old.publish.status, 'loading')
+  assert.equal(old.publish.preview, null)
+  assert.equal(old.requests.preview, 11)
+
+  const fresh = { ...PREVIEW, planId: 'plan-new-11' }
+  const applied = fmt.reduceHaoxingyou(old, {
+    type: 'preview/result',
+    reqId: 11,
+    at: 0,
+    result: ok(fresh),
+  })
+  assert.equal(applied.publish.open, true)
+  assert.equal(applied.publish.status, 'preview')
+  assert.equal(applied.publish.preview?.planId, 'plan-new-11')
+})
+
+test('预览鉴权失败关闭弹窗并清除 preview 请求', () => {
+  let state = fmt.initialHaoxingyouState()
+  state = fmt.reduceHaoxingyou(state, { type: 'preview/start', reqId: 30, reset: true })
+  state = fmt.reduceHaoxingyou(state, {
+    type: 'preview/result',
+    reqId: 30,
+    at: 0,
+    result: fail('auth', { reason: 'unbound', message: '未绑定' }),
+  })
+  assert.equal(state.publish.open, false)
+  assert.equal(state.publish.status, 'closed')
+  assert.equal(state.auth.shown, true)
+  assert.equal(state.requests.preview, undefined)
+})
+
 test('日志可用的结果摘要只含状态与数量，不含 message/remoteIds/planId/code', () => {
   const summary = fmt.resultsStatusSummary([
     { id: 'official-crops', label: '官方菜市（作物）', status: 'success', message: 'secret message', remoteIds: ['remote-secret'] },

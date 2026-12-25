@@ -6,7 +6,7 @@
  */
 
 import { useEffect, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
+import type { KeyboardEvent, ReactNode } from 'react'
 
 import { createMarketApiClient } from '../market-api.js'
 import type { MarketClientApi } from '../market-api.js'
@@ -96,6 +96,21 @@ export function MarketView(props: MarketViewProps): ReactNode {
     selectTab(section, 'planet_code')
   }
 
+  const handleTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number): void => {
+    const key = event.key
+    let nextIndex: number | null = null
+    if (key === 'ArrowRight') nextIndex = (index + 1) % MARKET_VIEW_TABS.length
+    else if (key === 'ArrowLeft') nextIndex = (index - 1 + MARKET_VIEW_TABS.length) % MARKET_VIEW_TABS.length
+    else if (key === 'Home') nextIndex = 0
+    else if (key === 'End') nextIndex = MARKET_VIEW_TABS.length - 1
+    else if (key === 'Enter' || key === ' ') nextIndex = index
+    if (nextIndex === null) return
+    event.preventDefault()
+    const nextId = MARKET_VIEW_TABS[nextIndex].id
+    selectTab(nextId, 'nav')
+    document.getElementById(`pp-mkt-tab-${nextId}`)?.focus()
+  }
+
   const showGood = state.tab === 'haoxingyou'
 
   return (
@@ -107,7 +122,7 @@ export function MarketView(props: MarketViewProps): ReactNode {
         aria-label="市集板块"
         data-market-nav="true"
       >
-        {MARKET_VIEW_TABS.map(({ id, label }) => {
+        {MARKET_VIEW_TABS.map(({ id, label }, index) => {
           const selected = state.tab === id
           return (
             <button
@@ -119,6 +134,7 @@ export function MarketView(props: MarketViewProps): ReactNode {
               aria-selected={selected ? 'true' : 'false'}
               aria-controls={id === 'haoxingyou' ? 'pp-mkt-panel-good' : 'pp-mkt-panel-online'}
               tabIndex={selected ? 0 : -1}
+              onKeyDown={(event) => handleTabKeyDown(event, index)}
               onClick={() => selectTab(id, 'nav')}
             >
               {label}
@@ -146,7 +162,7 @@ export function MarketView(props: MarketViewProps): ReactNode {
         className="pp-mkt-panel"
         id="pp-mkt-panel-online"
         role="tabpanel"
-        aria-labelledby="pp-mkt-tab-market"
+        aria-labelledby={`pp-mkt-tab-${state.oldSection}`}
         data-market-panel="online"
         hidden={showGood}
       >

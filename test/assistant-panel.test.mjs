@@ -183,13 +183,19 @@ test('panel notice is outside every .pp-pane', () => {
 
 test('panel keeps five tabs and five panes', () => {
   const html = renderToStaticMarkup(React.createElement(panelModule.Panel, {}))
+  const tabsStart = html.indexOf('class="pp-tabs"')
+  assert.ok(tabsStart > -1, 'panel keeps its top-level .pp-tabs tablist')
+  const tabsEnd = html.indexOf('</div>', tabsStart)
+  assert.ok(tabsEnd > tabsStart, 'could not find the end of .pp-tabs')
+  const topTabs = html.slice(tabsStart, tabsEnd)
 
-  assert.equal(countOccurrences(html, 'role="tab"'), 5)
-  for (const label of ['档案', '图鉴', '攻略', '联机', '工坊']) {
-    assert.ok(html.includes(`>${label}</button>`), `tab ${label} stays mounted`)
+  assert.equal(countOccurrences(topTabs, 'role="tab"'), 5)
+  for (const label of ['档案', '图鉴', '攻略', '市集', '工坊']) {
+    assert.ok(topTabs.includes(`>${label}</button>`), `tab ${label} stays mounted`)
   }
+  assert.equal(topTabs.includes('>联机<'), false, '旧联机标签不再出现')
   assert.equal(countOccurrences(html, 'class="pp-pane"'), 5)
-  assert.equal(countOccurrences(html, 'aria-selected'), 5)
+  assert.equal(countOccurrences(topTabs, 'aria-selected'), 5)
 })
 
 test('panel source mounts <AssistantNotice /> unconditionally, once, between the top bar and the panes', () => {

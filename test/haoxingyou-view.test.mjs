@@ -257,6 +257,26 @@ async function captureLogs(fn) {
   return lines
 }
 
+async function captureLogEntries(fn) {
+  const entries = []
+  const prevFlag = globalThis.__PETIT_PLANET_LOG__
+  const orig = { info: console.info, warn: console.warn, error: console.error }
+  globalThis.__PETIT_PLANET_LOG__ = true
+  console.info = (line) => entries.push({ level: 'info', line: String(line) })
+  console.warn = (line) => entries.push({ level: 'warn', line: String(line) })
+  console.error = (line) => entries.push({ level: 'error', line: String(line) })
+  try {
+    await fn(entries)
+  } finally {
+    console.info = orig.info
+    console.warn = orig.warn
+    console.error = orig.error
+    if (prevFlag === undefined) delete globalThis.__PETIT_PLANET_LOG__
+    else globalThis.__PETIT_PLANET_LOG__ = prevFlag
+  }
+  return entries
+}
+
 function logLines(lines, event) {
   return lines.filter((line) => line.includes(`event=${event}`))
 }
@@ -380,7 +400,6 @@ test('SSR 默认状态：市集标题、来源说明、默认 Crop、未加载�
   assert.ok(html.includes('data-hx-board="Crop"'))
   assert.ok(html.includes('data-hx-board="Goods"'))
   assert.equal(html.includes('联机'), false)
-  assert.equal(api, api, 'api 未调用')
   assert.equal(calls.length, 0, 'SSR 不发起请求')
 })
 
@@ -861,6 +880,50 @@ test('交互：筛选查询/选中/清除、选项分页、列表客户端分页
   }
 })
 
+test('交互：条目复制按钮给出单条成功/失败反馈，且各条目互不影响', async () => {
+  const written = []
+  const dom = await setupDom({
+    navigatorOverride: {
+      clipboard: {
+        writeText: async (text) => {
+          written.push(text)
+        },
+      },
+    },
+  })
+  try {
+    const { api } = fakeApi()
+    const h = await dom.mount({ active: true, api, initialState: loadedState() })
+    await dom.click(h.container, '[data-hx-copy-entry="pub-0"]')
+    assert.equal(written.at(-1), 'CODE-0')
+    assert.ok(h.container.querySelector('[data-hx-entry-copy-feedback="pub-0"]').textContent.includes('复制成功'))
+    assert.equal(h.container.querySelectorAll('[data-hx-entry-copy-feedback]').length, 1)
+    assert.equal(h.container.querySelector('[data-hx-entry-copy-feedback="pub-2"]') === null, true)
+
+    globalThis.navigator = {
+      clipboard: {
+        writeText: async () => {
+          throw new Error('denied')
+        },
+      },
+    }
+    Object.defineProperty(globalThis.document, 'execCommand', {
+      value: undefined,
+      configurable: true,
+      writable: true,
+    })
+    await dom.click(h.container, '[data-hx-copy-entry="pub-2"]')
+    assert.ok(h.container.querySelector('[data-hx-entry-copy-feedback="pub-2"]').textContent.includes('复制失败'))
+    const first = h.container.querySelector('[data-hx-entry-copy-feedback="pub-0"]')
+    assert.ok(first, '条目的反馈互不清除')
+    assert.ok(first.textContent.includes('复制成功'))
+    assert.equal(first.textContent.includes('复制失败'), false)
+  } finally {
+    await dom.unmountAll()
+    dom.restore()
+  }
+})
+
 test('交互：复制成功与回退失败、星空码可选中、图像错误占位、倒计时每秒更新', async () => {
   const written = []
   const clipboardOk = {
@@ -874,7 +937,7 @@ test('交互：复制成功与回退失败、星空码可选中、图像错误�
   let nowValue = Date.parse('2026-12-25T09:10:00.000Z')
   try {
     const { api } = fakeApi()
-    const lines = await captureLogs(async () => {
+    const entries = await captureLogEntries(async () => {
       const h = await dom.mount({ active: true, api, now: () => nowValue, initialState: loadedState() })
       const cropCountdown = () => h.container.querySelector('[data-hx-countdown="crops"]').textContent
       assert.ok(cropCountdown().includes('50分0秒'))
@@ -925,10 +988,16 @@ test('交互：复制成功与回退失败、星空码可选中、图像错误�
       assert.ok(placeholder.getAttribute('aria-label').includes('暂无图片'))
     })
 
+    const lines = entries.map((entry) => entry.line)
     assert.ok(logLines(lines, 'market.view.mount').some((line) => line.includes('active=true hasInjectedApi=true')))
     assert.equal(logLines(lines, 'market.view.auth_card').length, 0)
-    assert.ok(logLines(lines, 'market.view.copy_code').some((line) => line.includes('outcome=ok')))
-    assert.ok(logLines(lines, 'market.view.copy_code').some((line) => line.includes('outcome=error')))
+    const copyLogs = entries.filter((entry) => entry.line.includes('event=market.view.copy_code'))
+    const copyOk = copyLogs.find((entry) => entry.line.includes('outcome=ok'))
+    const copyError = copyLogs.find((entry) => entry.line.includes('outcome=error'))
+    assert.ok(copyOk)
+    assert.ok(copyError)
+    assert.equal(copyOk.level, 'info', '复制成功日志为 info')
+    assert.equal(copyError.level, 'warn', '复制失败日志为 warn')
     for (const line of lines) {
       assert.equal(line.includes('VISIT-1234'), false, '日志不含星空码值')
       assert.equal(line.includes('CODE-'), false)
@@ -1289,7 +1358,10 @@ test('交互：重试只发送 failed/unknown 目标且同 planId、带重复公
     const retryLogs = logLines(lines, 'market.view.retry')
     assert.ok(retryLogs.some((line) => line.includes('targets=official-goods,xbgdtool')))
     assert.ok(retryLogs.some((line) => line.includes('reason=failed')))
-    assert.ok(retryLogs.some((line) => line.includes('reason=unknown')))
+    const unknownRetry = retryLogs.find((line) => line.includes('reason=unknown'))
+    assert.ok(unknownRetry)
+    assert.ok(unknownRetry.includes('targets=xbgdtool'))
+    assert.equal(unknownRetry.includes('official-goods'), false, 'unknown 日志只记录 unknown 子集')
     const publishLogs = logLines(lines, 'market.view.publish')
     assert.ok(publishLogs.some((line) => line.includes('phase=retry')))
     assert.ok(publishLogs.some((line) => line.includes('outcome=conflict')))
@@ -1303,6 +1375,239 @@ test('交互：重试只发送 failed/unknown 目标且同 planId、带重复公
     await dom.unmountAll()
     dom.restore()
   }
+})
+
+test('交互：刷新日志区分 start/ok/error，刷新失败与降级加载使用 warn', async () => {
+  const dom = await setupDom()
+  try {
+    let staleHome = true
+    let failList = false
+    const okResult = (data) => ({ ok: true, data, fromCache: false })
+    const { api } = fakeApi({
+      home: () => ({ ok: true, data: HOME, fromCache: staleHome }),
+      list: (input) => {
+        if (failList) return { ok: false, error: { kind: 'server', message: '刷新失败' } }
+        if (input?.type === 'Goods') return okResult({ ...LIST, type: 'Goods', entries: LIST.entries.slice(0, 2) })
+        return okResult({ ...LIST, type: input?.type ?? 'Crop' })
+      },
+    })
+    const entries = await captureLogEntries(async () => {
+      const h = await dom.mount({ active: true, api })
+      // 初次加载 home 为降级数据 → warn(stale)。
+      staleHome = false
+      await dom.click(h.container, '[data-hx-refresh="true"]')
+      failList = true
+      await dom.click(h.container, '[data-hx-refresh="true"]')
+    })
+    const staleLoad = entries.find(
+      (entry) => entry.line.includes('event=market.view.load') && entry.line.includes('section=home outcome=stale'),
+    )
+    assert.ok(staleLoad, '降级加载写 load 日志')
+    assert.equal(staleLoad.level, 'warn', '降级加载为 warn')
+    const refreshLogs = entries.filter((entry) => entry.line.includes('event=market.view.refresh'))
+    const startLogs = refreshLogs.filter((entry) => entry.line.includes('outcome=start'))
+    const okLogs = refreshLogs.filter((entry) => entry.line.includes('outcome=ok'))
+    const errorLogs = refreshLogs.filter((entry) => entry.line.includes('outcome=error'))
+    assert.ok(startLogs.length > 0)
+    assert.ok(okLogs.length > 0)
+    assert.ok(errorLogs.length > 0)
+    assert.ok(startLogs.every((entry) => entry.level === 'info'), '刷新开始为 info')
+    assert.ok(okLogs.every((entry) => entry.level === 'info'), '刷新成功为 info')
+    assert.ok(errorLogs.every((entry) => entry.level === 'warn'), '刷新失败为 warn')
+    assert.ok(errorLogs.some((entry) => entry.line.includes('section=board')))
+    assert.ok(errorLogs.some((entry) => entry.line.includes('section=shop')))
+  } finally {
+    await dom.unmountAll()
+    dom.restore()
+  }
+})
+
+test('交互：同键列表请求最新优先，旧响应先到被忽略，新请求照常发出并渲染', async () => {
+  const dom = await setupDom()
+  try {
+    let resolveOld
+    let resolveNew
+    const oldPromise = new Promise((resolve) => {
+      resolveOld = resolve
+    })
+    const newPromise = new Promise((resolve) => {
+      resolveNew = resolve
+    })
+    let cropListCalls = 0
+    const { api, calls } = fakeApi({
+      list: (input) => {
+        if (input?.type === 'Goods') {
+          return { ok: true, data: { ...LIST, type: 'Goods', entries: LIST.entries.slice(0, 2) }, fromCache: false }
+        }
+        if (input?.type === 'Crop') {
+          cropListCalls += 1
+          return cropListCalls === 1 ? oldPromise : newPromise
+        }
+        return { ok: true, data: { ...LIST, type: input?.type ?? 'Crop' }, fromCache: false }
+      },
+    })
+    const lines = await captureLogs(async () => {
+      const h = await dom.mount({ active: true, api, initialState: loadedState() })
+      await dom.click(h.container, '[data-hx-option="1001"]')
+      assert.deepEqual(calls.at(-1), ['list', { type: 'Crop', filterItemId: 1001 }])
+      assert.ok(h.container.querySelector('[data-hx-list-loading="Crop"]'))
+      await dom.click(h.container, '[data-hx-filter-clear="Crop"]')
+      assert.equal(cropListCalls, 2, '同一看板旧列表请求未完成时仍发出新请求')
+      assert.deepEqual(calls.at(-1), ['list', { type: 'Crop' }])
+
+      await dom.run(() => {
+        resolveOld({
+          ok: true,
+          data: { ...LIST, entries: LIST.entries.slice(0, 1) },
+          fromCache: false,
+        })
+      })
+      assert.equal(
+        h.container.querySelectorAll('[data-hx-board="Crop"] [data-hx-entry]').length,
+        10,
+        '旧响应不覆盖当前列表',
+      )
+      assert.ok(h.container.querySelector('[data-hx-list-loading="Crop"]'), '等待新响应期间仍为加载态')
+
+      await dom.run(() => {
+        resolveNew({
+          ok: true,
+          data: { ...LIST, entries: LIST.entries.slice(0, 10) },
+          fromCache: false,
+        })
+      })
+      assert.equal(h.container.querySelectorAll('[data-hx-board="Crop"] [data-hx-entry]').length, 10)
+      assert.equal(h.container.querySelector('[data-hx-list-loading="Crop"]'), null)
+      assert.equal(h.container.querySelector('[data-hx-filter-clear="Crop"]'), null)
+    })
+    assert.equal(
+      logLines(lines, 'market.view.load').filter(
+        (line) => line.includes('section=board outcome=ok'),
+      ).length,
+      1,
+      '旧响应不写成功日志',
+    )
+  } finally {
+    await dom.unmountAll()
+    dom.restore()
+  }
+})
+
+test('交互：同键选项请求最新优先，旧响应先到被忽略，新查询照常发出并渲染', async () => {
+  const dom = await setupDom()
+  try {
+    let resolveOld
+    let resolveNew
+    const oldPromise = new Promise((resolve) => {
+      resolveOld = resolve
+    })
+    const newPromise = new Promise((resolve) => {
+      resolveNew = resolve
+    })
+    let cropOptionCalls = 0
+    const { api, calls } = fakeApi({
+      options: (input) => {
+        if (input?.type === 'Goods') {
+          return {
+            ok: true,
+            data: { ...OPTIONS, type: 'Goods', items: [{ itemId: '3001', name: '木椅' }] },
+            fromCache: false,
+          }
+        }
+        if (input?.type === 'Crop') {
+          cropOptionCalls += 1
+          return cropOptionCalls === 1 ? oldPromise : newPromise
+        }
+        return { ok: true, data: { ...OPTIONS, type: input?.type ?? 'Crop' }, fromCache: false }
+      },
+    })
+    const lines = await captureLogs(async () => {
+      const h = await dom.mount({ active: true, api, initialState: loadedState() })
+      await dom.setInput(h.container, '[data-hx-options-input="Crop"]', '草')
+      await dom.submit(h.container, '[data-hx-options-form="Crop"]')
+      assert.deepEqual(calls.at(-1), ['options', { type: 'Crop', query: '草' }])
+      assert.ok(h.container.querySelector('[data-hx-options-loading="Crop"]'))
+
+      await dom.setInput(h.container, '[data-hx-options-input="Crop"]', '草莓')
+      await dom.submit(h.container, '[data-hx-options-form="Crop"]')
+      assert.equal(cropOptionCalls, 2, '旧选项请求未完成时新查询仍发出')
+      assert.deepEqual(calls.at(-1), ['options', { type: 'Crop', query: '草莓' }])
+
+      await dom.run(() => {
+        resolveOld({
+          ok: true,
+          data: {
+            ...OPTIONS,
+            type: 'Crop',
+            items: [{ itemId: '9001', name: '旧结果' }],
+            offset: 0,
+            hasMore: false,
+          },
+          fromCache: false,
+        })
+      })
+      assert.equal(h.container.querySelector('[data-hx-option="9001"]'), null, '旧响应不渲染')
+      assert.ok(h.container.querySelector('[data-hx-options-loading="Crop"]'), '等待新响应期间仍为加载态')
+
+      await dom.run(() => {
+        resolveNew({
+          ok: true,
+          data: {
+            ...OPTIONS,
+            type: 'Crop',
+            items: [{ itemId: '1002', name: '草莓' }],
+            offset: 0,
+            hasMore: false,
+          },
+          fromCache: false,
+        })
+      })
+      assert.equal(h.container.querySelector('[data-hx-option="9001"]'), null)
+      assert.ok(h.container.querySelector('[data-hx-option="1002"]'))
+      assert.equal(h.container.querySelector('[data-hx-options-loading="Crop"]'), null)
+    })
+    assert.equal(
+      logLines(lines, 'market.view.load').filter(
+        (line) => line.includes('section=options outcome=ok'),
+      ).length,
+      1,
+      '旧响应不写成功日志',
+    )
+  } finally {
+    await dom.unmountAll()
+    dom.restore()
+  }
+})
+
+test('SSR：看板 tablist 独立命名，页签 aria-controls 指向真实看板，不可用目标不使用 label', () => {
+  const html = render({ api: fakeApi().api, active: false }, previewState())
+  const window = new Window({ url: 'http://localhost/' })
+  const doc = window.document
+  doc.body.innerHTML = html
+  const tablist = doc.querySelector('.pp-hx-tabs')
+  assert.ok(tablist)
+  assert.equal(tablist.getAttribute('role'), 'tablist')
+  assert.ok(tablist.getAttribute('aria-label'))
+  assert.notEqual(tablist.getAttribute('aria-label'), '市集板块', '内层看板 tablist 不与市集页签同名')
+  for (const segment of ['Crop', 'Seed']) {
+    const tab = doc.getElementById(`pp-hx-tab-${segment}`)
+    assert.ok(tab)
+    assert.equal(tab.getAttribute('role'), 'tab')
+    const panelId = tab.getAttribute('aria-controls')
+    assert.ok(panelId)
+    const panel = doc.getElementById(panelId)
+    assert.ok(panel, `${segment} 页签的 aria-controls 有真实目标`)
+    assert.equal(panel.getAttribute('role'), 'tabpanel')
+    assert.equal(panel.getAttribute('aria-labelledby'), `pp-hx-tab-${segment}`)
+  }
+  const unavailable = doc.querySelector('[data-hx-target="official-seeds"]')
+  assert.ok(unavailable)
+  assert.equal(unavailable.querySelector('label'), null, '不可用目标不套 label')
+  assert.equal(unavailable.querySelector('input[type="checkbox"]'), null)
+  const available = doc.querySelector('[data-hx-target="official-crops"]')
+  assert.ok(available)
+  assert.ok(available.querySelector('label'), '可用目标仍由 label 包裹复选框')
+  assert.ok(available.querySelector('input[type="checkbox"]'))
 })
 
 test('SSR：预览加载/错误/发布中/结果/冲突与认证卡状态均可由 initialState 直接渲染', () => {

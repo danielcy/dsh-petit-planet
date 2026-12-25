@@ -20,7 +20,7 @@ import type {
   MarketPublishTargetResultStatus,
   MarketType,
   MarketWarning,
-} from '../market-api'
+} from '../market-api.js'
 
 export const LIST_PAGE_SIZE = 10
 
@@ -413,7 +413,7 @@ export function skippedTypeText(type: MarketPublishSkipped['type']): string {
   return '商品'
 }
 
-function hasAnyData(state: HaoxingyouViewState): boolean {
+export function hasAnyData(state: HaoxingyouViewState): boolean {
   if (state.home.data) return true
   return Boolean(
     state.boards.Crop.list ||
@@ -425,7 +425,7 @@ function hasAnyData(state: HaoxingyouViewState): boolean {
   )
 }
 
-function boardOf(state: HaoxingyouViewState, segment: HaoxingyouBoardSegment): HaoxingyouBoardState {
+export function boardOf(state: HaoxingyouViewState, segment: HaoxingyouBoardSegment): HaoxingyouBoardState {
   if (segment === 'Crop') return state.boards.Crop
   if (segment === 'Seed') return state.boards.Seed
   return state.shop
@@ -509,6 +509,7 @@ function failAuth(next: HaoxingyouViewState, error: MarketClientError, closePubl
   if (closePublish) {
     next.publish = initialPublishState()
     delete next.requests.publish
+    delete next.requests.preview
   }
   showAuth(next, error.reason ?? 'unbound', error.message)
 }
@@ -719,6 +720,7 @@ export function reduceHaoxingyou(state: HaoxingyouViewState, action: HaoxingyouA
     }
     case 'preview/result': {
       if (next.requests.preview !== action.reqId) return state
+      if (!next.publish.open || next.publish.status !== 'loading') return state
       const publish = next.publish
       if (action.result.ok) {
         const preview = action.result.data
@@ -729,7 +731,6 @@ export function reduceHaoxingyou(state: HaoxingyouViewState, action: HaoxingyouA
         publish.retryTargets = null
         publish.selectedTargets = availableTargetIds(preview)
         publish.status = 'preview'
-        publish.open = true
         publish.publishing = false
       } else {
         const error = action.result.error
@@ -740,7 +741,6 @@ export function reduceHaoxingyou(state: HaoxingyouViewState, action: HaoxingyouA
         publish.status = 'preview-error'
         publish.previewError = errorInfo(error)
         publish.publishing = false
-        publish.open = true
       }
       return next
     }
@@ -798,6 +798,7 @@ export function reduceHaoxingyou(state: HaoxingyouViewState, action: HaoxingyouA
     case 'publish/close': {
       next.publish = initialPublishState()
       delete next.requests.publish
+      delete next.requests.preview
       return next
     }
     default:
