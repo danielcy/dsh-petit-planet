@@ -167,8 +167,6 @@ async function useTempHome(t) {
   return dir
 }
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 80))
-
 function jsonResponse(status, body, setCookies = []) {
   const cookies = [...setCookies]
   const text = typeof body === 'string' ? body : JSON.stringify(body)
@@ -841,7 +839,7 @@ test('POST publish routes parse JSON bodies and reject malformed JSON with 400',
     createReq({
       method: 'POST',
       url: `${ROUTE_PREFIX}/haoxingyou/publish/preview`,
-      body: '{"broken":',
+      body: '{"cookieToken":"COOKIE_TOKEN_SECRET_ABC","broken":',
     }),
   )
   assert.equal(malformedPreview.status, 400)
@@ -854,6 +852,15 @@ test('POST publish routes parse JSON bodies and reject malformed JSON with 400',
     collector.events.some((entry) => entry.event === 'route.unexpected'),
     false,
   )
+  const malformedLogs = collector.events.filter((entry) => entry.event === 'market.request.rejected')
+  assert.equal(malformedLogs.length, 1, '非法 JSON 必须留下结构化拒绝日志')
+  assert.equal(malformedLogs[0].level, 'warn')
+  assert.deepEqual(malformedLogs[0].fields, {
+    route: 'publish/preview',
+    reason: 'invalid-json',
+    status: 400,
+  })
+  assert.equal(JSON.stringify(malformedLogs[0]).includes('COOKIE_TOKEN_SECRET_ABC'), false)
 
   const malformedPublish = await invoke(
     handler,
@@ -869,6 +876,15 @@ test('POST publish routes parse JSON bodies and reject malformed JSON with 400',
     error: { kind: 'invalid', message: '请求体不是有效的 JSON' },
   })
   assert.equal(calls.length, 2)
+  assert.deepEqual(
+    collector.events
+      .filter((entry) => entry.event === 'market.request.rejected')
+      .map((entry) => entry.fields),
+    [
+      { route: 'publish/preview', reason: 'invalid-json', status: 400 },
+      { route: 'publish', reason: 'invalid-json', status: 400 },
+    ],
+  )
 
   const getWithBody = await invoke(
     handler,
@@ -2047,7 +2063,79 @@ test('the real xbgdtool writer sends an anonymous guest publish with the exact b
   )
   assert.equal(targetLogs.length, 1)
   assert.equal(targetLogs[0].status, 'success')
-  assert.equal(JSON.stringify(writes.map((entry) => entry.init.headers)).includes('COOKIE_TOKEN'), false)
+  for (const entry of writes) {
+    const names = Object.keys(entry.init.headers).map((key) => key.toLowerCase())
+    assert.equal(names.includes('cookie'), false, '游客发布不得携带 Cookie')
+    assert.equal(names.includes('authorization'), false, '游客发布不得携带 Authorization')
+    const wire = `${JSON.stringify(entry.init.headers)}\n${entry.init.body}`
+    for (const secret of ['COOKIE_TOKEN', 'LTOKEN_SECRET', 'e_hyg_token', 'authorization']) {
+      assert.equal(wire.toLowerCase().includes(secret.toLowerCase()), false, `请求不得包含 ${secret}`)
+    }
+  }
+})
+
+test('host dispatch forwards wrong method and unknown routes to the real market router', async () => {
+  const calls = []
+  const collector = createCollector()
+  const handler = createApiHandler({}, {
+    deviceId: 'test-device',
+    log: collector.log,
+    marketRouter: createMarketRouter({
+      log: collector.log,
+      now: () => 1_766_665_000_000,
+      service: {
+        async home() {
+          calls.push('home')
+          throw new Error('unexpected service call')
+        },
+      },
+      publish: {
+        async preview() {
+          calls.push('preview')
+          throw new Error('unexpected publish call')
+        },
+        async publish() {
+          calls.push('publish')
+          throw new Error('unexpected publish call')
+        },
+      },
+    }),
+  })
+
+  const wrongMethod = await invoke(
+    handler,
+    createReq({ method: 'GET', url: `${ROUTE_PREFIX}/haoxingyou/publish/preview` }),
+  )
+  assert.equal(wrongMethod.status, 400)
+  assert.deepEqual(wrongMethod.body, {
+    ok: false,
+    error: { kind: 'invalid', message: '该接口仅支持 POST' },
+  })
+
+  const unknown = await invoke(
+    handler,
+    createReq({
+      method: 'POST',
+      url: `${ROUTE_PREFIX}/haoxingyou/unknown`,
+      headers: { 'content-type': 'application/json' },
+      body: '{"ignored":true}',
+    }),
+  )
+  assert.equal(unknown.status, 404)
+  assert.deepEqual(unknown.body, {
+    ok: false,
+    error: { kind: 'not-found', message: '未知接口 haoxingyou/unknown' },
+  })
+
+  assert.deepEqual(calls, [], '错误方法与未知路由不得触达 service/publish')
+  const apiRequests = eventFields(collector, 'market.api.request')
+  assert.deepEqual(
+    apiRequests.map((fields) => [fields.method, fields.route, fields.status]),
+    [
+      ['GET', 'publish/preview', 400],
+      ['POST', 'unknown', 404],
+    ],
+  )
 })
 
 test('the applied host maps the online gateway day context and persists a publish through the real writer', async (t) => {

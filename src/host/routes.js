@@ -445,6 +445,11 @@ export function createApiHandler(ctx, runtime) {
               request.body = await readJsonBody(req, { invalidMessage: '请求体不是有效的 JSON' })
             } catch (error) {
               if (error instanceof MiyousheError) {
+                handlerLog.warn('market.request.rejected', {
+                  route: sub,
+                  reason: 'invalid-json',
+                  status: 400,
+                })
                 sendJson(res, 400, {
                   ok: false,
                   error: { kind: 'invalid', message: '请求体不是有效的 JSON' },
