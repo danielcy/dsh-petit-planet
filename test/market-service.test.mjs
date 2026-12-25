@@ -34,6 +34,15 @@ function createGate() {
   return { promise, release: () => release() }
 }
 
+function nextTick() {
+  return new Promise((resolve) => setImmediate(resolve))
+}
+
+async function waitFor(predicate) {
+  for (let i = 0; i < 50 && !predicate(); i += 1) await nextTick()
+  assert.equal(predicate(), true)
+}
+
 function marketError(kind, message, extra = {}) {
   const error = new Error(message)
   error.name = 'MarketError'
@@ -86,7 +95,12 @@ function makeOptions(type, tag) {
   return { type, items: [{ itemId: '1', name: tag }], offset: 0, hasMore: false, tag }
 }
 
-function createHarness({ withStatus = true, accountKey = 'account-A', start = 1_700_000_000_000 } = {}) {
+function createHarness({
+  withStatus = true,
+  accountKey = 'account-A',
+  start = 1_700_000_000_000,
+  asyncStatus = false,
+} = {}) {
   const collector = createCollector()
   const clock = createClock(start)
   const calls = { home: [], list: [], options: [], runRead: 0, authInvalidate: 0 }
@@ -111,7 +125,11 @@ function createHarness({ withStatus = true, accountKey = 'account-A', start = 1_
       calls.authInvalidate += 1
     },
   }
-  if (withStatus) auth.status = () => ({ accountKey: state.accountKey })
+  if (withStatus) {
+    auth.status = asyncStatus
+      ? async () => ({ accountKey: state.accountKey })
+      : () => ({ accountKey: state.accountKey })
+  }
 
   async function respond(kind, token, params) {
     if (state.gate) await state.gate(kind, params)
@@ -261,6 +279,7 @@ test('同 key 并发请求共享一个 in-flight：冷启动与 refresh 竞争�
   const first = h.service.home()
   const second = h.service.home()
   const third = h.service.home()
+  await nextTick()
   assert.equal(h.calls.runRead, 1, '并发调用只进入一次 auth.runRead')
   assert.equal(h.calls.home.length, 1, '并发调用只进入一次 source.home')
   gate.release()
@@ -284,6 +303,7 @@ test('同 key 并发请求共享一个 in-flight：冷启动与 refresh 竞争�
   h.state.gate = () => refreshGate.promise
   const r1 = h.service.home({ refresh: true })
   const r2 = h.service.home({ refresh: true })
+  await nextTick()
   assert.equal(h.calls.home.length, 2)
   refreshGate.release()
   const [a, b] = await Promise.all([r1, r2])
@@ -306,6 +326,7 @@ test('refresh 进行中时同 key 普通读取也合并到该 in-flight，不返
   h.state.data.home = makeHome('home-v2')
   const refresh = h.service.home({ refresh: true })
   const normal = h.service.home()
+  await nextTick()
   assert.equal(h.calls.home.length, 2)
   h.clock.advance(1_000)
   gate.release()
@@ -568,6 +589,74 @@ test('auth.status 缺失或没有 accountKey 时使用常量 key，仍可缓存'
   assert.equal(blank.calls.runRead, 1)
 })
 
+test('async auth.status 提供 accountKey 时按账号隔离缓存，切回账号命中自己的条目', async () => {
+  const h = createHarness({ asyncStatus: true, accountKey: 'account-A' })
+  h.state.produce.home = () => makeHome(`home-${h.state.accountKey}`)
+
+  const a1 = await h.service.home()
+  assert.equal(a1.data.player.nickname, 'home-account-A')
+  assert.equal(h.calls.runRead, 1)
+
+  h.state.accountKey = 'account-B'
+  const b1 = await h.service.home()
+  assert.equal(b1.data.player.nickname, 'home-account-B')
+  assert.equal(h.calls.runRead, 2)
+
+  h.state.accountKey = 'account-A'
+  const a2 = await h.service.home()
+  assert.equal(a2.data.player.nickname, 'home-account-A')
+  assert.equal(a2.meta.fetchedAt, a1.meta.fetchedAt)
+  assert.equal(h.calls.runRead, 2, '不同 accountKey 不得复用或混用缓存条目')
+})
+
+test('async auth.status 下不同账号的并发读取各自独立 in-flight，不跨账号合并或混用', async () => {
+  const h = createHarness({ asyncStatus: true })
+  const queue = ['account-A', 'account-B']
+  h.auth.status = async () => ({ accountKey: queue.shift() })
+  let seq = 0
+  h.state.produce.home = () => makeHome(`home-${++seq}`)
+  const gate = createGate()
+  h.state.gate = () => gate.promise
+
+  const pendingA = h.service.home()
+  const pendingB = h.service.home()
+  try {
+    await waitFor(() => h.calls.home.length === 2)
+    assert.equal(h.calls.home.length, 2, '不同账号不应共享同一个 in-flight 任务')
+  } finally {
+    gate.release()
+  }
+  const [a, b] = await Promise.all([pendingA, pendingB])
+  assert.equal(a.data.player.nickname, 'home-1')
+  assert.equal(b.data.player.nickname, 'home-2')
+
+  queue.push('account-A', 'account-B')
+  const aCached = await h.service.home()
+  const bCached = await h.service.home()
+  assert.equal(aCached.data.player.nickname, 'home-1')
+  assert.equal(aCached.meta.fetchedAt, a.meta.fetchedAt)
+  assert.equal(bCached.data.player.nickname, 'home-2')
+  assert.equal(bCached.meta.fetchedAt, b.meta.fetchedAt)
+  assert.equal(h.calls.home.length, 2, '再次读取应命中各自账号缓存')
+})
+
+test('async auth.status 拒绝或 accountKey 为空时回退常量匿名 key，不产生未处理拒绝', async () => {
+  const h = createHarness({ asyncStatus: true })
+  h.auth.status = async () => {
+    throw new Error('binding read failed')
+  }
+  const first = await h.service.home()
+  assert.equal(first.data.player.nickname, 'home-v1')
+  const second = await h.service.home()
+  assert.equal(second.meta.fetchedAt, first.meta.fetchedAt)
+  assert.equal(h.calls.runRead, 1, '回退匿名 key 后仍命中缓存')
+
+  const blank = createHarness({ asyncStatus: true, accountKey: '' })
+  await blank.service.home()
+  await blank.service.home()
+  assert.equal(blank.calls.runRead, 1)
+})
+
 test('invalidate 清空服务缓存并调用 auth.invalidate，记录 cleared 数量', async () => {
   const h = createHarness()
   await h.service.home()
@@ -601,12 +690,14 @@ test('invalidate 丢弃在途读取：旧任务完成后不写入缓存，新调
   h.state.gate = () => gate.promise
   h.state.data.home = makeHome('home-old')
   const oldCall = h.service.home()
+  await nextTick()
   assert.equal(h.calls.home.length, 1)
 
   h.service.invalidate()
   h.state.gate = null
   h.state.data.home = makeHome('home-new')
   const newCall = h.service.home()
+  await nextTick()
   assert.equal(h.calls.home.length, 2, 'invalidate 后不加入旧 in-flight')
   const fresh = await newCall
   h.state.data.home = makeHome('home-old')

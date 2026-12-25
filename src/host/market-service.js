@@ -80,7 +80,14 @@ function warningFromError(error) {
 
 /**
  * @param {{
- *   auth: { runRead: (fn: (token: string) => Promise<unknown>) => Promise<unknown>, status?: () => { accountKey?: string } | undefined, invalidate?: () => void },
+ *   auth: {
+ *     runRead: (fn: (token: string) => Promise<unknown>) => Promise<unknown>,
+ *     status?: () =>
+ *       | { accountKey?: string }
+ *       | undefined
+ *       | Promise<{ accountKey?: string } | undefined>,
+ *     invalidate?: () => void,
+ *   },
  *   source: {
  *     home: (token: string) => Promise<unknown>,
  *     list: (token: string, params: { type: string, filterItemId: number }) => Promise<unknown>,
@@ -127,13 +134,16 @@ export function createMarketService({ auth, source, now = Date.now, log = hostLo
     })
   }
 
-  function identity() {
+  async function identity() {
     try {
-      const status = auth?.status?.()
+      // `status()` is async under the frozen contract; `await` also tolerates
+      // legacy/sync fakes in tests or older callers.
+      const status = await auth?.status?.()
       const key = status?.accountKey
       if (key !== undefined && key !== null && key !== '') return String(key)
     } catch {
-      // Status problems must not break reads; fall back to the shared identity.
+      // Status problems (including rejected async status promises) must not
+      // break reads; fall back to the shared anonymous identity.
     }
     return ANONYMOUS_IDENTITY
   }
@@ -180,7 +190,9 @@ export function createMarketService({ auth, source, now = Date.now, log = hostLo
   async function read(op, parts, { refresh } = {}) {
     const flag = Boolean(refresh)
     const startedAt = clock()
-    const key = makeCacheKey(identity(), op, parts)
+    // Await the account identity before computing the cache key or touching
+    // the in-flight map, so async `auth.status()` still isolates accounts.
+    const key = makeCacheKey(await identity(), op, parts)
 
     // A concurrent same-key call — including a refresh race — joins the one
     // in-flight read, even if a warm cache entry exists.
