@@ -9,7 +9,7 @@ import test from 'node:test'
 
 import { createWorkshopBridge, BridgeError } from '../src/workshop/bridge.js'
 import { createWorkshopMapStore } from '../src/workshop/map-store.js'
-import { MESSAGES } from '../src/workshop/constants.js'
+import { MESSAGES, PLUGIN_VERSION } from '../src/workshop/constants.js'
 
 function createCollector() {
   const events = []
@@ -80,7 +80,7 @@ test('issueEntry 生成页面 URL，新令牌使同会话旧令牌失效', async
   })
   assert.equal(newConnect.status, 200)
   assert.equal(newConnect.body.ok, true)
-  assert.equal(newConnect.body.hostVersion, '0.1.0')
+  assert.equal(newConnect.body.hostVersion, PLUGIN_VERSION)
   assert.equal(newConnect.body.protocol, 1)
   assert.equal(newConnect.body.lease.session, 's1')
   assert.ok(newConnect.body.lease.expiresAt > Date.now() - 1000)

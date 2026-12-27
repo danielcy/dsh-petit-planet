@@ -11,7 +11,7 @@ import test from 'node:test'
 import { createWorkshopBridge } from '../src/workshop/bridge.js'
 import { createWorkshopMapStore } from '../src/workshop/map-store.js'
 import { createWorkshopRoutes } from '../src/workshop/routes.js'
-import { PAGE_CSP } from '../src/workshop/constants.js'
+import { PAGE_CSP, PLUGIN_VERSION, WORKSHOP_PAGE_VERSION } from '../src/workshop/constants.js'
 
 function createCollector() {
   const events = []
@@ -76,7 +76,7 @@ async function connectPage(base, session = 's1') {
   const connect = await fetch(`${base}/petit-workshop/api/page/connect`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ session, token, pageVersion: '0.1.0', protocol: 1 }),
+    body: JSON.stringify({ session, token, pageVersion: WORKSHOP_PAGE_VERSION, protocol: 1 }),
   })
   return { token, connect }
 }
@@ -180,7 +180,7 @@ test('客户端入口与轮询：缺 session 400，entry 返回页面 URL 但不
     body: JSON.stringify({
       session: 's1',
       token: body.request.token,
-      pageVersion: '0.1.0',
+      pageVersion: WORKSHOP_PAGE_VERSION,
       protocol: 1,
     }),
   })
@@ -211,7 +211,7 @@ test('页面通道：connect/poll/result/disconnect 与错误码，响应为 JSO
   const badToken = await fetch(`${base}/petit-workshop/api/page/connect`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ session: 's1', token: 'nope', pageVersion: '0.1.0', protocol: 1 }),
+    body: JSON.stringify({ session: 's1', token: 'nope', pageVersion: WORKSHOP_PAGE_VERSION, protocol: 1 }),
   })
   assert.equal(badToken.status, 401)
   assert.deepEqual(await json(badToken), { error: 'bad_token' })
@@ -225,7 +225,7 @@ test('页面通道：connect/poll/result/disconnect 与错误码，响应为 JSO
   assert.equal(mismatch.status, 409)
   assert.deepEqual(await json(mismatch), {
     error: 'version_mismatch',
-    expected: '0.1.0',
+    expected: WORKSHOP_PAGE_VERSION,
     actual: '9.9.9',
   })
 
@@ -234,7 +234,7 @@ test('页面通道：connect/poll/result/disconnect 与错误码，响应为 JSO
   assert.equal(connect.status, 200)
   const connected = await json(connect)
   assert.equal(connected.ok, true)
-  assert.equal(connected.hostVersion, '0.1.0')
+  assert.equal(connected.hostVersion, PLUGIN_VERSION)
   assert.equal(connected.protocol, 1)
   assert.equal(connected.lease.session, 's1')
 
@@ -244,7 +244,7 @@ test('页面通道：connect/poll/result/disconnect 与错误码，响应为 JSO
   const busy = await fetch(`${base}/petit-workshop/api/page/connect`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ session: 's2', token: token2, pageVersion: '0.1.0', protocol: 1 }),
+    body: JSON.stringify({ session: 's2', token: token2, pageVersion: WORKSHOP_PAGE_VERSION, protocol: 1 }),
   })
   assert.equal(busy.status, 409)
   assert.deepEqual(await json(busy), { error: 'busy', holderSession: 's1' })

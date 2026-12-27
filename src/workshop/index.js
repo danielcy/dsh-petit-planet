@@ -10,7 +10,12 @@ import { join, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { createWorkshopBridge } from './bridge.js'
-import { PLUGIN_ID, PLUGIN_VERSION, ROUTE_PREFIX } from './constants.js'
+import {
+  PLUGIN_ID,
+  PLUGIN_VERSION,
+  ROUTE_PREFIX,
+  WORKSHOP_PAGE_VERSION,
+} from './constants.js'
 import { createWorkshopMapStore } from './map-store.js'
 import { createWorkshopRoutes } from './routes.js'
 import { registerWorkshopTools } from './tools.js'
@@ -58,7 +63,11 @@ function resolveAssetsDir() {
  */
 export function apply(ctx) {
   const mapStore = createWorkshopMapStore({ dir: resolveStoreDir() })
-  const bridge = createWorkshopBridge({ mapStore, pageVersion: PLUGIN_VERSION })
+  const bridge = createWorkshopBridge({
+    mapStore,
+    pageVersion: WORKSHOP_PAGE_VERSION,
+    hostVersion: PLUGIN_VERSION,
+  })
   const routes = createWorkshopRoutes({ bridge, mapStore, assetsDir: resolveAssetsDir() })
 
   ctx.effect(() => () => bridge.close(), 'petit-workshop: bridge')

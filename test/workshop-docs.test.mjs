@@ -144,9 +144,14 @@ test('ADR-0011 records the vendoring, host storage, bridge, tool and licence dec
   const constants = read(join(ROOT, 'src', 'workshop', 'constants.js'))
   const version = constants.match(/PLUGIN_VERSION = '([^']+)'/)?.[1]
   const protocol = constants.match(/PAGE_PROTOCOL = (\d+)/)?.[1]
-  assert.equal(pkg.version, '0.1.0')
-  assert.equal(version, '0.1.0')
+  const pageVersion = constants.match(/WORKSHOP_PAGE_VERSION = '([^']+)'/)?.[1]
+  const pagePatch = read(PATCH_FILE)
+  const pagePatchVersion = pagePatch.match(/PAGE_VERSION = '([^']+)'/)?.[1]
+  assert.equal(pkg.version, '0.2.0')
+  assert.equal(version, '0.2.0')
   assert.equal(protocol, '1')
+  assert.equal(pageVersion, '0.1.0')
+  assert.equal(pageVersion, pagePatchVersion)
 })
 
 test('workshop-upstream-sync.md documents apply, build, audit, tests, provenance and version bump steps', () => {

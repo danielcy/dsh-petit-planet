@@ -18,6 +18,7 @@ import {
   PAGE_PROTOCOL,
   PLUGIN_VERSION,
   ROUTE_PREFIX,
+  WORKSHOP_PAGE_VERSION,
 } from './constants.js'
 import { log as hostLog } from './log.js'
 
@@ -41,6 +42,7 @@ function clampWait(value, max) {
  * @param {object} options
  * @param {ReturnType<import('./map-store.js').createWorkshopMapStore>} options.mapStore
  * @param {string} [options.pageVersion]
+ * @param {string} [options.hostVersion]
  * @param {{ info: Function, warn: Function, error: Function }} [options.log]
  * @param {number} [options.leaseTtlMs]
  * @param {number} [options.connectTimeoutMs]
@@ -52,7 +54,8 @@ function clampWait(value, max) {
  */
 export function createWorkshopBridge({
   mapStore,
-  pageVersion = PLUGIN_VERSION,
+  pageVersion = WORKSHOP_PAGE_VERSION,
+  hostVersion = PLUGIN_VERSION,
   log = hostLog,
   leaseTtlMs = LEASE_TTL_MS,
   connectTimeoutMs = CONNECT_TIMEOUT_MS,
@@ -507,7 +510,7 @@ export function createWorkshopBridge({
       status: 200,
       body: {
         ok: true,
-        hostVersion: pageVersion,
+        hostVersion: hostVersion,
         protocol: PAGE_PROTOCOL,
         lease: { session: sessionId, expiresAt: lease.expiresAt },
       },

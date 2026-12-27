@@ -30,7 +30,7 @@ const ROUTE_PREFIX = '/petit-workshop'
 const RUN_SCRIPT_TOOL = 'planet_workshop_run_script'
 const GUIDE_TOOL = 'planet_workshop_guide'
 const GUIDE_SECTIONS = ['script', 'rules', 'traits', 'catalog', 'skills', 'tools', 'capabilities']
-const PLUGIN_VERSION = '0.1.0'
+const PLUGIN_VERSION = '0.2.0'
 
 const FROZEN_CSP = [
   "default-src 'self'",
