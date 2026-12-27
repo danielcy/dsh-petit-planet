@@ -1,7 +1,7 @@
 {
   "name": "dsh-petit-planet",
-  "version": "0.1.0",
-  "description": "星布谷地游戏伴侣：谷地助理、档案、图鉴、攻略、联机行情与工坊地图编辑。",
+  "version": "0.2.0",
+  "description": "星布谷地游戏伴侣：谷地助理、档案、图鉴、攻略、市集与工坊地图编辑。",
   "license": "MIT",
   "author": "danielcy",
   "homepage": "https://github.com/danielcy/dsh-petit-planet#readme",

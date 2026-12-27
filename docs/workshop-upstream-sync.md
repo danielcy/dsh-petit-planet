@@ -7,7 +7,7 @@
 - 上游 tag `v2.5.882`，commit `b334d02681a93476af30f55582883b2c6470b141`
 - 补丁 `tools/petit-workshop/patches/dsh-edition.patch`（66 个文件：21 个修改、45 个新增）
 - 页面 `361` 个文件 / `83,661,772` 字节（约 79.8 MB）
-- 页面版本 `PAGE_VERSION=0.1.0`，协议 `1`；宿主插件版本 `0.1.0`
+- 页面版本 `PAGE_VERSION=0.1.0`，宿主校验版本 `WORKSHOP_PAGE_VERSION=0.1.0`，协议 `1`；宿主插件版本 `0.2.0`（独立更新）
 
 ## 何时需要同步
 
@@ -76,7 +76,8 @@ npx vitest run --project 'unit-*' \
 如果页面版本或协议发生变化：
 
 - 修改补丁中的 `src/dsh/bridge.ts` 的 `PAGE_VERSION`（当前 `0.1.0`）与连接时的 `protocol`（当前 `1`）；
-- 同步修改 `src/workshop/constants.js` 的 `PLUGIN_VERSION` / `PAGE_PROTOCOL`，以及根集成测试中固定为 `0.1.0` 的版本断言；
+- 同步修改 `src/workshop/constants.js` 的 `WORKSHOP_PAGE_VERSION` / `PAGE_PROTOCOL`，以及根集成测试中与页面版本相关的断言；`PLUGIN_VERSION` 跟随 package.json 版本独立更新；
+- 仅升级插件版本时不需要重建页面或修改 `PAGE_VERSION`；
 - 页面会向父窗口发送 `petit-workshop:version-mismatch`，宿主对不匹配返回 `409 version_mismatch`；修改握手字段时必须同时更新 `test/workshop-integration.test.mjs`、`test/workshop-client-integration.test.mjs` 与插件测试。
 - 重建宿主 bundle：`npm run build:workshop`（`node build.mjs`，写入根 `lib/host.js`，需随提交更新）。
 

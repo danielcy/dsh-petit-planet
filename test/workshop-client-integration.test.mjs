@@ -15,7 +15,7 @@ import { buildSync } from 'esbuild'
 
 import { apply } from '../src/workshop/index.js'
 import { configureLogMode } from '../src/workshop/log.js'
-import { MESSAGES, PLUGIN_VERSION, ROUTE_PREFIX } from '../src/workshop/constants.js'
+import { MESSAGES, ROUTE_PREFIX, WORKSHOP_PAGE_VERSION } from '../src/workshop/constants.js'
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
 const tmpDir = mkdtempSync(join(ROOT, 'test', '.tmp-workshop-client-it-'))
@@ -222,7 +222,7 @@ async function connectFromPublishedRequest(base, state) {
   const connect = await postJson(base, '/petit-workshop/api/page/connect', {
     session: state.activeRequest.sessionId,
     token,
-    pageVersion: PLUGIN_VERSION,
+    pageVersion: WORKSHOP_PAGE_VERSION,
     protocol: 1,
   })
   assert.equal(connect.status, 200)
@@ -402,7 +402,7 @@ test('occupied state through the real host: second session poll sees occupiedByO
   const connectA = await postJson(base, '/petit-workshop/api/page/connect', {
     session: 'sA',
     token: tokenA,
-    pageVersion: PLUGIN_VERSION,
+    pageVersion: WORKSHOP_PAGE_VERSION,
     protocol: 1,
   })
   assert.equal(connectA.status, 200)

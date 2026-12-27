@@ -4,7 +4,7 @@ A [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) plugin for
 
 English | [简体中文](README.md)
 
-> Bring the game's profile archive, codex, guides, online market data and workshop map editor into the DSH right sidebar — plus a **谷地助理** workspace where the Agent queries and edits all of it through tools.
+> Bring the game's profile archive, codex, guides, market data and workshop map editor into the DSH right sidebar — plus a **谷地助理** workspace where the Agent queries and edits all of it through tools.
 
 ![谷地助理 chat](images/assistant-chat.png)
 
@@ -14,7 +14,7 @@ After the plugin is enabled, DSH prepares a workspace named **谷地助理** (`$
 
 - **Query the codex and wiki directly**: search 3051 entries, read entry details, browse by category, or refresh the local codex snapshot.
 - **Read guides directly**: flower breeding, fishing, money making and Starsea travel; the Agent and the panel read the same data.
-- **Read online data directly**: look up public star codes and prices from the Starsea market, 格连商店, consignment and blueprints by item name.
+- **Read Starsea data directly**: look up public star codes and prices from the Starsea market, 格连商店, consignment and blueprints by item name.
 - **Edit the workshop map by conversation**: the Agent runs scripts in the PetitMaker editor through tools; calling them opens the workshop page automatically. Keep the page open to continue editing, and failed scripts roll back.
 - **12 Agent tools**: codex, guides, online data and workshop capabilities are all exposed as `planet_*` tools, not only as sidebar UI.
 
@@ -32,9 +32,9 @@ Try these in the 谷地助理 workspace:
 
 ![Workshop](images/workshop.png)
 
-### Codex and online market
+### Codex and market
 
-<img src="images/codex.png" alt="Codex" width="360"> <img src="images/online.png" alt="Online market" width="360">
+<img src="images/codex.png" alt="Codex" width="360"> <img src="images/online.png" alt="Market" width="360">
 
 ## Features
 
@@ -45,7 +45,7 @@ The plugin adds one panel with five tabs to the DSH right sidebar.
 - Bind a miHoYo account by scanning a QR code in the miHoYo app, or paste a cookie manually if scanning is unavailable.
 - Shows stay days, the Luca tree level, neighbors, housing score and codex progress, plus the neighbor roster.
 - A failing section does not break the whole panel; an expired login guides you to bind again.
-- One DSH installation holds one binding. The login is stored locally; online lookups do not need an account.
+- One DSH installation holds one binding. The login is stored locally. Starsea lookups do not need an account; the 好星友市集 reuses the same binding.
 
 ### Codex
 
@@ -63,17 +63,18 @@ Four modules, shared with the Agent tools:
 - **Money making**: daily order, one-time early income, repeatable loops and long-term routes.
 - **Starsea travel**: unlock, zones, regions and islands, with island output for normal, rich and bounty states.
 
-### Online
+### Market
 
-- Read-only view of public Starsea data from 星布终端 ([xbgdtool.com](https://xbgdtool.com)): Starsea market, 格连商店, consignment, blueprints and the wishlist tab.
-- Search by 8-character star code or item name to see which planets have stock, prices, notes and update times.
-- The wishlist tab is a local list: mark items, then opening the tab or refreshing checks whether 格连商店 or consignment has them.
-- Data is collected by the player community and is not official. A star code may be closed by its owner. Only the China server is covered today.
+- **好星友市集** (default): reuses the miHoYo binding from Profile to show your current crops, seeds and 格连商店 goods, with the official crop and shop boards and refresh countdowns below.
+- **One-click publishing**: after preview and confirmation, share the whole board's crops, seeds and store goods to both the official 好星友市集 and 星布终端. Each target reports its own result; failures and unknown outcomes are not retried automatically.
+- **Starsea market / 格连商店 / consignment / blueprints / wishlist**: read-only public data from 星布终端 ([xbgdtool.com](https://xbgdtool.com)); search by 8-character star code or item name for planets, prices, notes and update times.
+- The wishlist is a local list: mark items, then opening Market or refreshing checks whether 格连商店 or consignment has them.
+- The 好星友市集 integration uses a non-public event-page API and may change with official updates; published content is public, so preview before confirming. 星布终端 data is community-maintained and not official; a star code may be closed by its owner. Only the China server is covered today.
 
 ### Workshop
 
 - A DSH edition of the open-source [PetitMaker](https://github.com/Stry233/PetitMaker), with 2D/3D viewing and editing of planet layouts.
-- It sits beside the profile, codex, guides and online tabs as the fifth panel section.
+- It sits beside the profile, codex, guides and market tabs as the fifth panel section.
 - 谷地助理 can read and write the map through `planet_workshop_guide` and `planet_workshop_run_script`. Scripts only edit the map — no app actions or commands — and roll back on failure.
 
 ## Agent tools
@@ -114,7 +115,7 @@ dsh plugin add dsh-petit-planet
 If the version was published less than 24 hours ago, DSH may not select it automatically — pin it explicitly:
 
 ```sh
-dsh plugin add dsh-petit-planet@0.1.0
+dsh plugin add dsh-petit-planet@0.2.0
 ```
 
 Or install directly from GitHub (the repository commits the built `lib/`):
@@ -139,7 +140,9 @@ After installation, open the 「星布谷地」 panel in the DSH right sidebar; 
 
 - This is an unofficial player tool, not affiliated with miHoYo or the game's official team. In-game names and images belong to their respective rights holders.
 - Codex data comes from the `planet_wiki` public-test codex, the BWIKI codex and game data. Guide recipes, pond parameters and prices come from community collections or player measurements; they can change between versions — trust the game.
-- Online data comes from 星布终端 (xbgdtool.com), maintained by the player community, not official.
+- The 好星友市集 integration uses a non-public event-page API and reuses the existing binding; the short-lived event credential stays in host memory.
+- Starsea data comes from 星布终端 (xbgdtool.com), maintained by the player community, not official.
+- Publishing to 好星友市集 exposes content publicly under your account; review the preview before confirming. Publishing to 星布终端 is an anonymous public write.
 - Character data is read through miHoYo APIs, and the login stays on your machine. The plugin never uploads your credentials.
 
 ## Development

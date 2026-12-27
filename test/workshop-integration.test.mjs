@@ -17,6 +17,7 @@ import {
   MESSAGES,
   PLUGIN_VERSION,
   ROUTE_PREFIX,
+  WORKSHOP_PAGE_VERSION,
 } from '../src/workshop/constants.js'
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
@@ -86,7 +87,11 @@ function mountWithTimeouts(t, bridgeOptions = {}) {
   t.after(() => rmSync(home, { recursive: true, force: true }))
   const host = fakeCtx()
   const mapStore = createWorkshopMapStore({ dir: join(home, 'petit_workshop') })
-  const bridge = createWorkshopBridge({ mapStore, pageVersion: PLUGIN_VERSION, ...bridgeOptions })
+  const bridge = createWorkshopBridge({
+    mapStore,
+    pageVersion: WORKSHOP_PAGE_VERSION,
+    ...bridgeOptions,
+  })
   const handler = createWorkshopRoutes({ bridge, mapStore, assetsDir: ASSETS_DIR })
   registerWorkshopTools(host.ctx, { bridge })
   host.home = home
@@ -159,7 +164,7 @@ async function connectWithToken(base, session, token, overrides = {}) {
   const { status, body } = await postJson(base, '/petit-workshop/api/page/connect', {
     session,
     token,
-    pageVersion: overrides.pageVersion ?? PLUGIN_VERSION,
+    pageVersion: overrides.pageVersion ?? WORKSHOP_PAGE_VERSION,
     protocol: overrides.protocol ?? 1,
   })
   return { status, body, token }
@@ -618,7 +623,7 @@ test('version mismatch: tool returns readable version error, protocol mismatch, 
   assert.equal(wrongVersion.status, 409)
   assert.deepEqual(wrongVersion.body, {
     error: 'version_mismatch',
-    expected: PLUGIN_VERSION,
+    expected: WORKSHOP_PAGE_VERSION,
     actual: '9.9.9',
   })
   assert.equal(await first, MESSAGES.versionMismatch)

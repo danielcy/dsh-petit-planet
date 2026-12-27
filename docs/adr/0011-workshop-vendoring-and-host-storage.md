@@ -30,7 +30,7 @@
 - 能力裁剪依赖上游模块边界与审计脚本：`tools/petit-workshop/audit-page-assets.mjs` 必须保持 0 findings，禁止目录/扩展名/代码标记（模型目录、适配器、直播链接、审核、应用安装等）一旦回流就会让测试失败。
 - 地图只有一份宿主文件，多个会话不会各自持有副本；并发保存靠 `expectedRevision` 拒绝陈旧写入，页面在不同窗口编辑前必须刷新到最新修订，冲突时保留旧地图并提示刷新。
 - 桥接只支持一个活跃工坊页面；另一会话占用时需要在原会话关闭页面或等待租约超时。页面刷新、标签页隐藏或网络中断超过租约/调用超时都会让当前编辑操作失败，已提交的 `run_script` 由页面侧自动回滚。
-- 契约（路由前缀、JSON 字段、错误码、`pageVersion`/`protocol`）成为宿主模块、客户端与页面之间的冻结边界；修改它需要同时更新 `src/workshop/`、客户端、页面补丁与集成测试。升级页面版本时需把 `src/dsh/bridge.ts` 的 `PAGE_VERSION` 与 `src/workshop/constants.js` 的 `PLUGIN_VERSION` 一起改动。
+- 契约（路由前缀、JSON 字段、错误码、`pageVersion`/`protocol`）成为宿主模块、客户端与页面之间的冻结边界；修改它需要同时更新 `src/workshop/`、客户端、页面补丁与集成测试。升级页面版本时需把补丁中的 `PAGE_VERSION` 与 `src/workshop/constants.js` 的 `WORKSHOP_PAGE_VERSION` 一起改动；`PLUGIN_VERSION` 跟随 npm 包版本独立更新，不参与页面握手。
 - 日志默认关闭，排障需显式打开 `PETIT_WORKSHOP_LOG=1` / `DSH_PETIT_WORKSHOP_LOG=1`、客户端 `localStorage['petit-planet:log']='1'`、页面 `globalThis.__PETIT_WORKSHOP_LOG__=true` 或 `localStorage['petit-workshop:log']='1'`。宿主与客户端日志默认静默及打开后的事件序列由 `test/workshop-integration.test.mjs`、`test/workshop-client-integration.test.mjs` 行为断言；页面侧 3 个日志事件（`workshop.bridge.connect`、`workshop.call.complete`、`workshop.map.save`）只在页面构建产物中发出，打开开关后在生产压缩产物中也可输出（DSH 补丁对 `dsh` 关闭了 `dropConsole`）。t4 集成测试通过 HTTP 驱动页面而不执行页面代码，因此其覆盖是 `test/workshop-build-audit.test.mjs` 的**静态守卫**（断言构建产物保留 3 个事件字面量、页面日志开关与受开关控制的 `console.info` 日志调用，防改名/删除与 `dropConsole` 回归，只证明存在、不是运行时行为覆盖）加上合并上游同步前必须运行的上游 Vitest 页面测试（见 `docs/workshop-upstream-sync.md` 的页面侧日志点门禁）。
 
 ## 后续更新
