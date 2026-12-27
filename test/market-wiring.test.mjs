@@ -2042,14 +2042,14 @@ test('the real xbgdtool writer sends an anonymous guest publish with the exact b
     code: input.code,
     shareSanha: input.shareSanha,
     day: input.day,
-    prices: input.prices,
-    seeds: input.seeds,
-    shop: input.shop,
+    prices: Object.fromEntries(input.prices.map((entry) => [entry.name, entry.price])),
+    seeds: input.seeds.map((entry) => entry.onlineItemId),
+    shop: input.shop.map((entry) => entry.onlineItemId),
   })
   assert.equal(payload.code, 'ABCD1234')
   assert.equal(payload.shareSanha, true)
   assert.equal(payload.day, '2026-12-25')
-  assert.equal(payload.prices.length > 0, true)
+  assert.equal(Object.keys(payload.prices).length > 0, true)
   assert.equal(payload.seeds.length > 0, true)
   assert.equal(payload.shop.length > 0, true)
   assert.equal(init.body.toLowerCase().includes('consign'), false)
@@ -2219,9 +2219,9 @@ test('the applied host maps the online gateway day context and persists a publis
     const xbgBody = JSON.parse(xbgCall.init.body)
     assert.equal(xbgBody.code, 'ABCD1234')
     assert.equal(xbgBody.shareSanha, true)
-    assert.equal(xbgBody.day, '123')
-    assert.deepEqual(xbgBody.prices, [{ name: '小麦', onlineItemId: 424, price: 120 }])
-    assert.deepEqual(xbgBody.seeds, [{ name: '小麦种子', onlineItemId: 8815 }])
+    assert.equal(xbgBody.day, 123)
+    assert.deepEqual(xbgBody.prices, { 小麦: 120 })
+    assert.deepEqual(xbgBody.seeds, [8815])
     assert.deepEqual(xbgBody.shop, [])
     assert.equal(xbgCall.init.body.toLowerCase().includes('consign'), false)
 

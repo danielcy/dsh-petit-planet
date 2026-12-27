@@ -44,10 +44,57 @@ function numeric(value) {
   return undefined
 }
 
+function normalizeDay(value) {
+  if (typeof value !== 'string') return value
+  const trimmed = value.trim()
+  // The xbgdtool frontend sends `config.day` as a number. Keep that wire
+  // contract even though the online gateway exposes gameDay as a string.
+  return /^\d+$/.test(trimmed) ? Number(trimmed) : value
+}
+
 function defaultHttpMessage(status) {
   return typeof status === 'number' && status >= 400
     ? `星布终端发布失败（HTTP ${status}）`
     : '星布终端发布失败，请稍后重试'
+}
+
+function positiveIntegerId(value) {
+  const parsed = numeric(value)
+  return parsed !== undefined && Number.isInteger(parsed) && parsed > 0 ? parsed : undefined
+}
+
+// The xbgdtool frontend sends prices as a name -> price map and seeds/shop as
+// numeric item-id arrays. Its account save and guest publish share this wire
+// shape, so adapt our internal entries at the boundary.
+function serializePrices(entries) {
+  const prices = {}
+  for (const entry of entries) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+      throw marketError('invalid', '星布终端发布参数不正确')
+    }
+    const name = typeof entry.name === 'string' ? entry.name.trim() : ''
+    const price = numeric(entry.price)
+    if (!name || price === undefined) {
+      throw marketError('invalid', '星布终端发布参数不正确')
+    }
+    prices[name] = price
+  }
+  return prices
+}
+
+function serializeIds(entries) {
+  const ids = []
+  for (const entry of entries) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+      throw marketError('invalid', '星布终端发布参数不正确')
+    }
+    const id = positiveIntegerId(entry.onlineItemId)
+    if (id === undefined) {
+      throw marketError('invalid', '星布终端发布参数不正确')
+    }
+    ids.push(id)
+  }
+  return ids
 }
 
 function normalizeInput(input) {
@@ -55,9 +102,9 @@ function normalizeInput(input) {
     throw marketError('invalid', '星布终端发布参数不正确')
   }
   const { code, day, shareSanha } = input
-  const prices = input.prices === undefined ? [] : input.prices
-  const seeds = input.seeds === undefined ? [] : input.seeds
-  const shop = input.shop === undefined ? [] : input.shop
+  const priceEntries = input.prices === undefined ? [] : input.prices
+  const seedEntries = input.seeds === undefined ? [] : input.seeds
+  const shopEntries = input.shop === undefined ? [] : input.shop
   if (typeof code !== 'string' || code.trim().length === 0) {
     throw marketError('invalid', '星布终端发布参数不正确')
   }
@@ -65,16 +112,24 @@ function normalizeInput(input) {
     (typeof day === 'string' && day.trim().length > 0) ||
     (typeof day === 'number' && Number.isFinite(day))
   if (!dayValid) throw marketError('invalid', '星布终端发布参数不正确')
-  if (!Array.isArray(prices) || !Array.isArray(seeds) || !Array.isArray(shop)) {
+  if (!Array.isArray(priceEntries) || !Array.isArray(seedEntries) || !Array.isArray(shopEntries)) {
     throw marketError('invalid', '星布终端发布参数不正确')
   }
+  const prices = serializePrices(priceEntries)
+  const seeds = serializeIds(seedEntries)
+  const shop = serializeIds(shopEntries)
   return {
     code,
-    day,
+    day: normalizeDay(day),
     shareSanha: shareSanha === undefined ? true : Boolean(shareSanha),
     prices,
     seeds,
     shop,
+    counts: {
+      prices: Object.keys(prices).length,
+      seeds: seeds.length,
+      shop: shop.length,
+    },
   }
 }
 
@@ -189,8 +244,7 @@ export function createXbgdtoolWriter({
   }
 
   async function publish(input) {
-    const { code, day, shareSanha, prices, seeds, shop } = normalizeInput(input)
-    const counts = { prices: prices.length, seeds: seeds.length, shop: shop.length }
+    const { code, day, shareSanha, prices, seeds, shop, counts } = normalizeInput(input)
     const url = `${normalizedBaseUrl}${API_BASE_PATH}${PUBLISH_PATH}`
     const controller = new AbortController()
     let timer

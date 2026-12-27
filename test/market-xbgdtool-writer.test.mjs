@@ -57,7 +57,7 @@ function setup({ fetchImpl, timeoutMs = 10000, baseUrl, now } = {}) {
 
 const PAYLOAD = {
   code: 'ABCD1234',
-  day: '2026-12-25',
+  day: '20814',
   prices: [{ name: '苹果', onlineItemId: 1001, price: 10 }],
   seeds: [{ name: '土豆种子', onlineItemId: 2002 }],
   shop: [{ name: '小圆凳', onlineItemId: 3003, price: 100 }],
@@ -85,10 +85,11 @@ test('publish 只 POST /9QOGpLQP5SxypD4W/v1/guest/publish，credentials omit，�
   assert.equal(body.shareSanha, true)
   assert.equal(typeof body.shareSanha, 'boolean')
   assert.equal('consign' in body, false)
-  assert.deepEqual(body.prices, PAYLOAD.prices)
-  assert.deepEqual(body.seeds, PAYLOAD.seeds)
-  assert.deepEqual(body.shop, PAYLOAD.shop)
-  assert.equal(body.day, '2026-12-25')
+  assert.deepEqual(body.prices, { 苹果: 10 })
+  assert.deepEqual(body.seeds, [2002])
+  assert.deepEqual(body.shop, [3003])
+  assert.equal(body.day, 20814)
+  assert.equal(typeof body.day, 'number')
   assert.deepEqual(result, { counts: { prices: 1, seeds: 1, shop: 1 } })
   assert.equal('remoteIds' in result, false)
   const request = log.events('market.xbgdtool.request')
@@ -116,7 +117,9 @@ test('shareSanha 显式 false 仍以 boolean 发送；未传的块补空数组�
   assert.deepEqual(Object.keys(body).sort(), ['code', 'day', 'prices', 'seeds', 'shareSanha', 'shop'])
   assert.equal(body.shareSanha, false)
   assert.equal(typeof body.shareSanha, 'boolean')
-  assert.deepEqual(body.prices, [])
+  assert.equal(body.day, 3)
+  assert.equal(typeof body.day, 'number')
+  assert.deepEqual(body.prices, {})
   assert.deepEqual(body.seeds, [])
   assert.deepEqual(body.shop, [])
 })
@@ -310,6 +313,10 @@ test('参数不合法 → MarketError invalid，不发请求', async () => {
     { code: 'X', day: '', prices: [], seeds: [], shop: [] },
     { code: 'X', day: 1, prices: null, seeds: [], shop: [] },
     { code: 'X', day: 1, prices: {}, seeds: [], shop: [] },
+    { code: 'X', day: 1, prices: [{ name: '', price: 1 }], seeds: [], shop: [] },
+    { code: 'X', day: 1, prices: [{ name: '苹果' }], seeds: [], shop: [] },
+    { code: 'X', day: 1, prices: [], seeds: [{}], shop: [] },
+    { code: 'X', day: 1, prices: [], seeds: [], shop: [{ onlineItemId: 0 }] },
   ]
   for (const input of invalidInputs) {
     await assert.rejects(
